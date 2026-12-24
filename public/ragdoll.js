@@ -176,7 +176,7 @@
     head.node.scale.setScalar(.001);followCamera.aspect=camera.aspect;followCamera.fov=camera.fov;followCamera.updateProjectionMatrix();return followCamera;
   }
   function localCameraEntry(){
-    if(window.PVP_KILLER_VIEW)return null;                           // watching whoever killed you: no falling-head camera
+    if(window.PVP_KILLER_VIEW||match?.over)return null;              // watching whoever killed you, or the last hit of the match (a blast can have thrown you over the roofs)
     const entry=active.find(e=>e.id===myId);if(!entry)return null;
     if(entry.dead && entry.age>=3 && match?.type==='elim' && match.roundActive && !match.over && getLiveAllies().length)return null;
     return entry;

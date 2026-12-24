@@ -22731,8 +22731,7 @@ function rocketExplode(pos, weaponId, excludePid, opts = {}) {
     }
   }
   if (damagePlayer && camera.position.distanceTo(pos.clone().setY(camera.position.y)) <= radius && reaches(camera.position.x, camera.position.y - .6, camera.position.z)) {
-    if(opts.bossOwner)botHitsMe(opts.bossOwner,splashId,false);
-    else applyBotDamageToPlayer(splashId, null);
+    botHitsMe(opts.by || null, splashId, false);
   }
 }
 // Relative-motion CCD catches two fast projectiles crossing between frames.
@@ -22768,7 +22767,7 @@ function interceptConeRockets(dt) {
     scene.remove(cone.mesh); scene.remove(rocket.mesh);
     if (rocket.botId || !socket.connected) {
       rocketExplode(pos, 'rpg', null, { damageRemotes: rocket.isOwn,
-        damagePlayer: !rocket.isOwn && !friendlyFireBlocked(myId, rocket.botId) });
+        damagePlayer: !!rocket.botId, by: rocket.botId });
     } else {
       socket.emit('projectileIntercept', { coneId: cone.id, rocketId: rocket.id, rocketOwnerId: rocket.ownerId,
         x: pos.x, y: pos.y, z: pos.z });
@@ -23321,7 +23320,7 @@ function updateBullets(dt) {
           if (b.skinLook && b.skinLook.hit && wallHitPt.distanceToSquared(camera.position) < 3600) skinHitFX(b.skinLook.hit, wallHitPt.clone(), false);   // their Hacker rounds puff on the wall too (close enough to see)
           spawnHitParticle(wallHitPt);
           if (b._booms) {
-            rocketExplode(wallHitPt.clone().addScaledVector(wallHitNormal, .25), b.weaponId, null, { damageRemotes: false, damagePlayer: true, skinLook: b.skinLook, bossOwner:b.bossOwner });
+            rocketExplode(wallHitPt.clone().addScaledVector(wallHitNormal, .25), b.weaponId, null, { damageRemotes: false, damagePlayer: !!b.botId, skinLook: b.skinLook, by: b.botId });      // (a real player's burst is dealt by whoever shot it)
           } else {
             spawnImpactMark(wallHitPt, wallHitNormal, b.weaponId);
           }
@@ -26145,7 +26144,7 @@ socket.on('projectileIntercept', data => {
   }
   rocketExplode(new THREE.Vector3(data.x, data.y, data.z), 'rpg', null, {
     damageRemotes: data.ownerId === myId,
-    damagePlayer: data.ownerId !== myId && !friendlyFireBlocked(myId, data.ownerId)
+    damagePlayer: data.ownerId !== myId, by: data.ownerId
   });
 });
 socket.on('mapPropDestroyed', data => {
@@ -27162,7 +27161,7 @@ function explodeSupport(g) {
         playSoundEvent('air_launch', { volume: 1.0, minGap: 90 });
         flashScreen('rgba(170,204,255,0.2)', 250);
       }
-      if (!g.visualOnly) applyBotDamageToPlayer(item.id, null);
+      if (!g.visualOnly) applyBotDamageToPlayer(item.id, g.ownerId || null);
     }
     return;
   }
