@@ -71,7 +71,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
           const target=new THREE.Group();remoteMeshes.fx_test=target;
           check(playBloodstormFinisher('fx_test'),'Missing elimination effect');
           check(playBloodstormFinisher('fx_test'),'Elimination echo was not consumed');
-          time+=700;frame();
+          time+=700;updateFinishers(.016);
           delete remoteMeshes.fx_test;
 
           const stage=new THREE.Scene();stage.background=new THREE.Color(0x2e323a);
