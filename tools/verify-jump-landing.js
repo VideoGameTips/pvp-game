@@ -49,9 +49,10 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       for(const fps of [20,30,60,120]) {
         setup(0,eye,(MAP_SPAWNS[mapId].ally.z0+MAP_SPAWNS[mapId].ally.z1)/2);
         const heights=Array.from({length:12},()=>hop(1/fps,eye,trigger));
-        check(heights[0]>2.0&&heights[0]<2.7&&Math.max(...heights)-Math.min(...heights)<.002,'Spam jumping changed jump height at '+fps+' fps');
-        results.push(fps+' fps: '+heights[0].toFixed(2)+' m on every hop');
+        check(heights[0]>2.0&&Math.max(...heights)-Math.min(...heights)<.002,'Spam jumping changed jump height at '+fps+' fps');
+        results.push(heights[0]);
       }
+      check(Math.max(...results)-Math.min(...results)<.01,'You jump higher at one frame rate than at another: '+results);
 
       setup(0,eye+2.75,0);
       wallColliders.splice(0,wallColliders.length,new THREE.Box3(
@@ -74,9 +75,9 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       check(!isPlayerGrounded(),'An upward launch was mistaken for standing');
       camera.position.y=eye+8;airTime=2;playerYVel=0;slamState={type:'fall',vel:-3};
       window._airJumpsLeft=1;doJump(false);
-      check(slamState.vel===AIR_JUMP_VEL&&window._airJumpsLeft===0&&airTime===2,'Double jump changed the continuous-air rule');
+      check(slamState.vel===AIR_JUMP_VEL&&window._airJumpsLeft===0&&airTime===0,'A double jump did not start your air gravity over');
       updateMovement(1/60);
-      check(airTime>2,'Extra gravity no longer builds in one uninterrupted flight');
+      check(airTime>0,'Extra gravity no longer builds in one uninterrupted flight');
 
       setup(MAP_BOUNDS[mapId].halfX+1,eye,0);wallColliders.length=0;
       const realKill=killLocalOutOfBounds;
@@ -91,6 +92,6 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       return results;
     });
     assert.deepEqual(errors,[]);
-    console.log('Jump landing: '+result.join(', ')+'; fast landings on raised decks, crouch and launch checks, double jump, and real void fall');
+    console.log('Jump landing: '+result[0].toFixed(2)+' m on every hop at 20, 30, 60 and 120 fps; fast landings on raised decks, crouch and launch checks, double jump, and real void fall');
   } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1;});

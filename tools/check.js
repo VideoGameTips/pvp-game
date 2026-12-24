@@ -5,7 +5,7 @@
 //   npm test -- --only shop,ranked   only those with one of these words in their name (what they print is shown)
 //   npm test -- --jobs 2             how many browsers at once (3)
 //
-// First the ones that need no browser, then the others. A check passes when it ends with exit code 0; what it needs from here it reads from
+// First the ones that need no browser, then the others; what failed gets a second try by itself at the end, for a busy computer (it says so when that helped). A check passes when it ends with exit code 0; what it needs from here it reads from
 // PVP_TEST_URL (the page) and PVP_URL (the same without the last slash). The browser ones want Playwright: npm install, npx playwright install chromium.
 const fs = require('fs'), net = require('net'), os = require('os'), path = require('path'), { spawn } = require('child_process');
 const ROOT = path.join(__dirname, '..'), LIMIT = 150_000;                                  // a check that takes longer than this is stuck
@@ -18,9 +18,11 @@ const SWITCHES = [...new Set([...fs.readFileSync(path.join(__dirname, 'verify-bo
 const BOOT = [[], ...SWITCHES.filter(s => !NOT_CHECKS.includes(s)).map(s => [s])];
 const SLOW = ['sheet-characters', 'arsenal-remodels', 'art-wraps', 'loadout-hub'];         // these first, so that nobody waits for one of them at the end
 
+const PARTS = { 'verify-modes.js': ['1/3', '2/3', '3/3'].map(part => ['--part', part]) };   // too long for one run: its parts, side by side
+
 const files = fs.readdirSync(__dirname).filter(f => /^verify-.*\.js$/.test(f)).sort();
 const text = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
-const checks = files.flatMap(file => (file === 'verify-boot.js' ? BOOT : [[]]).map(args => ({ file, args, name: [file.slice(7, -3), ...args].join(' '), browser: /playwright/i.test(text(file)) })))
+const checks = files.flatMap(file => (file === 'verify-boot.js' ? BOOT : PARTS[file] || [[]]).map(args => ({ file, args, name: [file.slice(7, -3), ...args].join(' '), browser: /playwright/i.test(text(file)) })))
   .filter((c, _, all) => !only.length || only.some(word => all.some(o => o.name === word) ? c.name === word : c.name.includes(word)));      // a whole name is that one only
 
 const freePort = () => new Promise((done, fail) => { const s = net.createServer().once('error', fail).listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => done(port)); }); });
@@ -50,7 +52,7 @@ function run(check, env) {
     const late = setTimeout(() => { said = `TOO SLOW: stopped after ${LIMIT / 1000} s\n` + said; try { process.kill(-child.pid, 'SIGKILL'); } catch {} }, LIMIT);
     child.on('close', code => {
       clearTimeout(late);
-      Object.assign(check, { ok: code === 0, seconds: (Date.now() - from) / 1000, why: code === 0 ? '' : reason(said) });
+      Object.assign(check, { ok: code === 0, tries: (check.tries || 0) + 1, seconds: (Date.now() - from) / 1000, why: code === 0 ? '' : reason(said) });
       console.log(`${check.ok ? '✓' : '✗'} ${check.name} (${check.seconds.toFixed(0)} s)${check.why ? '  ' + check.why : ''}`);
       done();
     });
@@ -72,9 +74,13 @@ async function several(list, n, env) { const left = [...list]; await Promise.all
   const env = { PVP_TEST_URL: url + '/', PVP_URL: url }, slow = c => SLOW.findIndex(s => c.name.includes(s)) >>> 0;
   await several(checks.filter(c => !c.browser), Math.max(jobs, 4), env);
   await several(checks.filter(c => c.browser).sort((a, b) => slow(a) - slow(b)), jobs, env);
+  const again = checks.filter(c => !c.ok);
+  if (again.length && !only.length && !gone) { console.log('\nOnce more, one by one:'); await several(again, 1, env); }
   if (gone) console.log('✗ the server stopped on the way:\n' + heard);
   const bad = checks.filter(c => !c.ok), time = Math.round((Date.now() - from) / 1000);
   console.log(`\n${checks.length} checks, ${checks.length - bad.length} pass, ${Math.floor(time / 60)} min ${time % 60} s.` + (bad.length ? `\nNot: ${bad.map(c => c.name).join(', ')}` : ' All green.'));
+  const second = checks.filter(c => c.ok && c.tries > 1);
+  if (second.length) console.log('Only on the second try: ' + second.map(c => c.name).join(', '));
   stopAll(); await wait(200); fs.rmSync(data, { recursive: true, force: true });
   process.exit(bad.length || gone ? 1 : 0);
 })();

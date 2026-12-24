@@ -3056,6 +3056,8 @@ if (ok && process.argv.includes('--equip')) {
                     started: gameStarted, dead: isDead, held: _heldEquipKey, ready: equipReadyAt, dur: _equipDur, match, mode: selectedModeConfig,
                     sound: playSoundEvent, anim: showAnnouncement };
     playSoundEvent = () => {}; showAnnouncement = () => {};
+    const clock = performance.now, stand = performance.now();
+    performance.now = () => stand;                            // (the clock stands still: on a busy computer the building of a gun is no part of its draw)
     try {
       const gunMs = id => equipMsFor(WEAPONS.find(w => w.id === id), WEAPONS.find(w => w.id === id).slot);
       const all = [];
@@ -3102,6 +3104,7 @@ if (ok && process.argv.includes('--equip')) {
       if (equipReadyAt - performance.now() > 20) issues.push('quick melee should take no equip time (sledge: ' + Math.round(equipReadyAt - performance.now()) + ' ms)');
       _quickMeleeReturn = null;
     } finally {
+      performance.now = clock;
       playSoundEvent = saved.sound; showAnnouncement = saved.anim;
       activeSlot = saved.slot; selectedPrimaryIdx = saved.pri; selectedSecondaryIdx = saved.sec; selectedMeleeIdx = saved.mel; selectedSupportIdx = saved.sup;
       gameStarted = saved.started; isDead = saved.dead; _heldEquipKey = saved.held; equipReadyAt = saved.ready; _equipDur = saved.dur; match = saved.match;

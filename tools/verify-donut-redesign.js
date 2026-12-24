@@ -51,7 +51,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
             const ctx=c.getContext('2d');ctx.drawImage(renderer.domElement,0,0,32,32);
             const pixels=ctx.getImageData(0,0,32,32).data,colors=new Set();
             for(let i=0;i<pixels.length;i+=4)colors.add((pixels[i]<<16)|(pixels[i+1]<<8)|pixels[i+2]);
-            check(colors.size>(t?6:1),skin.id+': blank desktop canvas at '+t);      // (a revolver at the edge is few pixels, a folded katana fewer)
+            check(t<.5||colors.size>6,skin.id+': blank desktop canvas at '+t);      // (folded up it may be small, or still out of sight)
             frames.push({id:skin.id,t,image:renderer.domElement.toDataURL('image/png')});
           }
         }

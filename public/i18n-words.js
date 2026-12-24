@@ -1324,4 +1324,14 @@ I18N.add({
   'FIRST MATCHES': '新手局', 'Enemy': '敌方', 'Balanced': '普通', 'YOU · {rest}': '你 · {rest}',
   // ── p09 ── bots
   'Grenade!': '手雷！', 'Enemy · {style}': '敌方 · {style}',
+  // ── p16 ── what tools/verify-chinese.js found
+  'Change Loadout': '换装备', 'DICE': '骰子', 'Bots': '机器人', 'Lobby': '大厅', 'Grenade fuse': '手雷引信', 'Previous player': '上一个人', 'Next player': '下一个人',
+  'Loadout slots': '装备栏', 'Search this slot': '在这一栏里找', 'Previous slot': '上一栏', 'Locked': '还没有', 'Camera': '镜头',
+  'Unlock {skin} for {n} donuts? It can be worn on every weapon.': '花 {n} 个甜甜圈解锁{skin}吗？每把武器都能用。',
+  'Your password is weak. {why} Change it now?': '你的密码太简单。{why} 现在换一个吗？',
+  'Jax / {n} HP': 'Jax / 血量 {n}', 'Jax / {n} HP / must survive': 'Jax / 血量 {n} / 他必须活着', 'Jax / DOWN': 'Jax / 倒下了', 'Jax / DOWN / must survive': 'Jax / 倒下了 / 他必须活着',
+  'NEW BEST · {gun} · {n} damage': '新纪录 · {gun} · {n} 伤害', 'DAMAGE': '伤害',
+  'THIS MATCH AGAINST YOUR LAST {n} MATCH': '这一局，和你上 {n} 局比', 'THIS MATCH AGAINST YOUR LAST {n} MATCHES': '这一局，和你前 {n} 局比',
+  'A Remembrance Day skin: dark wood, charcoal metal, a bronze band, and a red poppy on the receiver. LEST WE FORGET along the stock, 11 · 11 by the barrel. Inspect it and the poppy drops a few petals.': '阵亡将士纪念日皮肤：深色木头、炭黑金属、一道铜箍，机身上一朵红罂粟。枪托上写着「永志不忘」，枪管旁是 11 · 11。检视时会落下几片花瓣。',
+  'Ruins: an open jungle temple: a raised sanctuary in a ringed court, broken arches and wide flanking wings.': '遗迹：丛林里的露天神庙。中间是高起来的圣坛，外面一圈院子，有断掉的拱门，两边很宽，可以绕过去。',
 });

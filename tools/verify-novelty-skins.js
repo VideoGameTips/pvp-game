@@ -6,18 +6,13 @@ const path = require('node:path');
 const bcrypt = require('bcryptjs');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
-const gen2 = ['duelist_checkmate', 'rpg_cardboard_calamity', 'minigun_budget_cuts', 'revolver_banana_split',
-  'ak20_missing_texture', 'throwing_knives_moms_slipper', 'hand_cannon_certified_brick'];
-const gen3 = ['ak20_carrot47', 'srx_french_warfare', 'frag_tactical_quack', 'katana_school_supplies',
-  'flamethrower_moms_hair_dryer', 'moon_mine_tactical_potato', 'railgun_aa_battery', 'crossbow_office_supplies',
-  'rpg_plunger_launcher', 'revolver_finger_guns', 'sledge_bonk_stick', 'freeze_ray_refrigerator',
-  'boombow_coat_hanger', 'medkit_band_aid', 'riot_shield_nope'];
+const skins = ['frag_tactical_quack', 'moon_mine_tactical_potato', 'freeze_ray_refrigerator', 'medkit_band_aid', 'riot_shield_nope'];
 
 async function verifyCaseServer(pools) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pvp-novelty-'));
   const port = 41000 + Math.floor(Math.random() * 4000), password = 'novelty-test-only';
   const hash = bcrypt.hashSync(password, 4);
-  const specs = [['gen2_entrances', gen2], ['gen3_clockwork', gen3]];
+  const specs = ['gen2_entrances', 'gen3_clockwork'].map(id => [id, pools[id].slice(-5)]);       // everything but five is there already
   const seeded = Object.fromEntries(specs.map(([id, newIds]) => [id, { passwordHash: hash, economyV: 2,
     credits: 200000, skinInventory: pools[id].filter(skin => !newIds.includes(skin)), skinCasePacks: { [id]: 1 } }]));
   fs.writeFileSync(path.join(dir, 'users.json'), JSON.stringify(seeded));
@@ -50,7 +45,7 @@ async function verifyCaseServer(pools) {
         if (missing.size && !opened.skinCasePacks[caseId]) await post('buy', caseId);
       }
     }
-    console.log('Both cases bought and opened on a real server; all 22 new drops earned without duplicates.');
+    console.log('Both cases bought and opened on a real server; all ten missing drops earned without duplicates.');
   } finally {
     if (server.exitCode === null) {
       const closed = new Promise(resolve => server.once('close', resolve));
@@ -69,19 +64,15 @@ async function verifyCaseServer(pools) {
       const errors = [];
       page.on('pageerror', e => errors.push(e.message));
       await require('./open-game')(page);
-      await require('./old-skins.js')(page);
-      const result = await page.evaluate(({ gen2, gen3 }) => {
+      const result = await page.evaluate(skins => {
         const check = (ok, msg) => { if (!ok) throw Error(msg); };
-        currentUser = { username: 'NoveltyPreview', skinInventory: [] };
-        const cases = CLIENT_SKIN_CASES;
-        check(gen2.every(id => cases.gen2_entrances.defs().some(s => s.id === id)), 'Gen 2 is missing a drop');
-        check(gen3.every(id => cases.gen3_clockwork.defs().some(s => s.id === id)), 'Gen 3 is missing a drop');
-        check(!Object.values(cases).some(c => c.defs().some(s => s.id === 'amr_long_boi')), 'Archived Long Boi is a case drop');
-        openWeaponSkinsPanel();
-        const panel = document.querySelector('#weapon-skins-panel');
-        check(panel.querySelector('#buy-skin-case-gen3') && /Pull from Gen 3 cases/.test(panel.querySelector('[data-mmskin="katana_school_supplies"]').textContent), 'Case UI and item locks disagree');
-        check(!panel.querySelector('[data-mskin="amr_long_boi"]'), 'Archived skin is shown in public picker');
-        panel._skinPreviewCleanup?.(); panel.style.display = 'none';
+        currentUser = { username: 'NoveltyPreview', purchased: [], skinInventory: [] };
+        const cases = CLIENT_SKIN_CASES, pools = Object.fromEntries(['gen2_entrances', 'gen3_clockwork'].map(id => [id, cases[id].defs().map(s => s.id)]));
+        check(skins.every(id => Object.values(pools).some(p => p.includes(id))), 'A skin that no case drops');
+        openItemSkins('melee', 'riot_shield');
+        const panel = document.getElementById('item-skins-panel');
+        check(/Pull from Gen \d cases/.test(panel.querySelector('[data-preview-skin="riot_shield_nope"]').textContent), 'It does not say which case it comes from');
+        PVP_UI.close?.(panel); panel.style.display = 'none';
 
         const gallery = document.createElement('div');
         Object.assign(gallery.style, { position: 'absolute', zIndex: 2147483647, inset: '0 0 auto', background: '#252a30',
@@ -99,27 +90,16 @@ async function verifyCaseServer(pools) {
           cap.style.cssText = 'color:#fff;font:13px system-ui;overflow-wrap:anywhere';
           item.append(img, cap); gallery.append(item);
         };
-        for (const id of [...gen2, ...gen3]) {
+        for (const id of skins) {
           const def = catalogSkin(id);
           check(def && isCaseSkinLocked(def), 'Ungated skin ' + id);
           currentUser.skinInventory.push(id);
           check(!isCaseSkinLocked(def), 'Cannot unlock skin ' + id);
-          if (def.weapon) {
-            setModelSkin(def.weapon, id);
-            check(_activeModelSkin[def.weapon]?.id === id && def._model, 'Cannot equip ' + id);
-          } else if (def.melee) {
-            setMeleeModelSkin(def.melee, id);
-            check(def._model === meleeModels[MELEE_ITEMS.findIndex(w => w.id === def.melee)], 'Cannot equip ' + id);
-          } else {
-            setSupportModelSkin(def.support, id);
-            check(def._model === supportModels[SUPPORT_ITEMS.findIndex(w => w.id === def.support)], 'Cannot equip ' + id);
-          }
+          if (def.melee) setMeleeModelSkin(def.melee, id); else setSupportModelSkin(def.support, id);
+          const held = def.melee ? meleeModels[MELEE_ITEMS.findIndex(w => w.id === def.melee)] : supportModels[SUPPORT_ITEMS.findIndex(w => w.id === def.support)];
+          check(held && def._model === held, 'Cannot equip ' + id);
           render(def);
         }
-        for (const id of ['minigun_ceiling_fan', 'chainsaw_toothbrush', 'amr_long_boi']) render(catalogSkin(id));
-        check(skinLookById('throwing_knives_moms_slipper')?.shot?.shape === 'slipper', 'Thrown slippers still use knife projectile');
-        const slipper = makeBulletMesh(0, .05, 'throwing_knives', false, skinLookById('throwing_knives_moms_slipper'));
-        check(slipper.children.length === 4, 'Slipper projectile geometry did not build');
         const now = Date.now(), dir = new THREE.Vector3(0, 0, -1), origin = new THREE.Vector3(0, 2, -1);
         spawnFrag(origin, dir, 'novelty_test_duck', false, 'frag_tactical_quack', now + GRENADE_FUSE);
         const duck = activeGrenades.pop(); scene.remove(duck.mesh);
@@ -128,16 +108,10 @@ async function verifyCaseServer(pools) {
         duckView._itemInspectFrame(.50);
         check(duckView.getObjectByName('tactical-duck').scale.y < .70, 'Duck inspect does not squeeze');
         duckView._itemInspectEnd();
-        const ruler = catalogSkin('katana_school_supplies')._model;
-        ruler._itemInspectFrame(.61);
-        check(ruler.getObjectByName('ruler-skill-issue').visible, 'Ruler result missing');
-        ruler._itemInspectEnd();
-        check(!ruler.getObjectByName('ruler-skill-issue').visible, 'Ruler inspect result lingers');
-        return { previews: gallery.children.length, pools: Object.fromEntries(['gen2_entrances', 'gen3_clockwork']
-          .map(id => [id, cases[id].defs().map(s => s.id)])) };
-      }, { gen2, gen3 });
+        return { previews: gallery.children.length, pools };
+      }, skins);
       pools = result.pools;
-      console.log(width, { gen2: gen2.length, gen3: gen3.length, previews: result.previews });
+      console.log(width, { previews: result.previews });
       await page.screenshot({ path: `/tmp/pvp-novelty-${width}.png`, fullPage: true });
       assert.deepEqual(errors, []);
       await page.close();

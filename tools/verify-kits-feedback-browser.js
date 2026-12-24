@@ -35,6 +35,7 @@ const selectedIds = page => page.evaluate(() => {
       const primary = id => page.locator('#loadout-primary-list [data-item-id="' + id + '"]');
       const panel = page.locator('#best-loadouts-panel');
       await require('./open-game')(page);
+      await require('./open-game').menusOnly(page);
       await openLoadout(page);
       const first = await selectedIds(page);
       const alt = first[0] === 'sg8' ? 'ak20' : 'sg8';
@@ -74,7 +75,8 @@ const selectedIds = page => page.evaluate(() => {
       assert.deepEqual(await selectedIds(page), first);
       assert.equal(await panel.isVisible(), false);
 
-      await page.reload({waitUntil: 'domcontentloaded'});
+      await require('./open-game')(page);
+      await require('./open-game').menusOnly(page);
       await openLoadout(page);
       assert.equal(await favorite.getAttribute('aria-pressed'), 'true', 'Favorites must survive reload');
       await button('Saved kits').click();

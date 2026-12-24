@@ -27,6 +27,8 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const BASELINE = {
   space: 11, volcano: 5,   // (space: 4 more asteroids since its LOOK pass -- counted now that the check sees upgraded maps)
   dreamscape: 5, big_harbor: 4, skydock: 2, flying_moai: 1,
+  infinity: 10,      // rocks drifting in the void around it, five on each side
+  arena: 1,          // (an old map: a flag pole half a metre above its tower)
 };
 
 (async () => {
@@ -50,7 +52,7 @@ const BASELINE = {
       // without this the check never saw any of them (#82)
       try { _upgradeMap(id); } catch (e) { out.push({ id, upgradeError: String(e.message || e) }); continue; }
       G.updateMatrixWorld(true);
-      const parts = [];
+      const parts = [], big = [];
       const shown = o => { for (let p = o; p && p !== G; p = p.parent) if (p.visible === false) return false; return true; };
       G.traverse(o => {
         if (!o.isMesh || !o.geometry || !shown(o)) return;          // (a gimmick's train waits hidden)
@@ -61,7 +63,7 @@ const BASELINE = {
         const b = new THREE.Box3().setFromObject(o);
         if (!isFinite(b.min.y) || !isFinite(b.max.y)) return;
         const s = new THREE.Vector3(); b.getSize(s);
-        if (s.x > 150 || s.z > 150) return;
+        if (s.x > 150 || s.z > 150) { big.push(o); return; }           // (a ground plane, or many pieces drawn as one)
         if (b.min.y > 20) return;
         if (s.x * s.y * s.z < 1e-4) return;
         parts.push({ o, b, s });
@@ -77,6 +79,12 @@ const BASELINE = {
           if (q.b.max.y < p.b.min.y - E || q.b.min.y > p.b.max.y + E) continue;
           if (q.b.max.z < p.b.min.z - E || q.b.min.z > p.b.max.z + E) continue;
           touches = true; break;
+        }
+        // It may stand on, hang from or lean against one of the big ones: feel for it from the middle, all six ways.
+        const mid = p.b.getCenter(new THREE.Vector3());
+        for (const [x, y, z, half] of [[0, -1, 0, p.s.y], [0, 1, 0, p.s.y], [1, 0, 0, p.s.x], [-1, 0, 0, p.s.x], [0, 0, 1, p.s.z], [0, 0, -1, p.s.z]]) {
+          if (touches) break;
+          touches = new THREE.Raycaster(mid, new THREE.Vector3(x, y, z), 0, half / 2 + E).intersectObjects(big, false).length > 0;
         }
         if (!touches) found.push({
           kind: p.o.geometry.type.replace('Geometry', ''),

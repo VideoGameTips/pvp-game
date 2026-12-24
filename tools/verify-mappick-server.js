@@ -5,16 +5,16 @@
 // wins) and King of the Hill, which has its own arena and skips it.
 // Starts its own server on a spare port with an empty data directory. Needs socket.io-client
 // (a dev dependency of the server's own socket.io install).
-const { spawn } = require('child_process');
+const { spawn, execFileSync } = require('child_process');
 const fs = require('fs'), os = require('os'), path = require('path');
 const { io } = require('socket.io-client');
+// The maps the game itself says a mode has: the server must offer the same ones.
+if (process.argv[2] === 'pools') { const run = require('./booted-game')(); console.log(run("JSON.stringify([mapPoolForMode('1v1'), mapPoolForMode('ffa5')])")); process.exit(); }
+const [oneOnOne, ffaMaps] = JSON.parse(execFileSync(process.execPath, [__filename, 'pools'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim().split('\n').pop());
 const PORT = 3900 + Math.floor(Math.random() * 90);
 const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'pvp-mappick-'));
 const server = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: { ...process.env, PORT: String(PORT), DATA_DIR: DATA }, stdio: 'ignore' });
 const URL = 'http://localhost:' + PORT;
-const oneOnOne = ['corner_yard','split_plaza','warehouse_box','overlook','shift_maze','launch_pad','rotator','low_grav',
-  'bridgeworks','courtyard','double_ramp','atrium','multi_level_yard','reactor_core','grid_trenches','skybridge'];
-const ffaMaps = ['iron_harbor','siegebreaker','dead_city','fracture_canyon','megaforge','titan_carrier'];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const log = [];
 const fail = m => { log.push('FAIL: ' + m); };
@@ -27,7 +27,6 @@ function client(name) {
 }
 const until = async (f, ms = 20000) => { const t = Date.now(); while (Date.now() - t < ms) { if (f()) return true; await sleep(50); } return false; };
 (async () => {
-  await sleep(2500);   // the server is starting
   // A: two humans, different votes
   {
     const a = client('A'), b = client('B');
@@ -39,15 +38,14 @@ const until = async (f, ms = 20000) => { const t = Date.now(); while (Date.now()
     else {
       if (!a.ev.mapPickStart.vs || !b.ev.mapPickStart.vs) fail('A: vs should be a person');
       if (a.ev.lobbyStart) fail('A: lobbyStart arrived before the vote');
-      a.emit('mapPickVote', { mapId: 'shift_maze' });
-      await sleep(150);
-      if (!b.ev.mapPickLocked) fail('A: b was not told a locked in');
-      b.emit('mapPickVote', { mapId: 'courtyard' });
+      a.emit('mapPickVote', { mapId: oneOnOne[0] });
+      if (!await until(() => b.ev.mapPickLocked, 3000)) fail('A: b was not told a locked in');
+      b.emit('mapPickVote', { mapId: oneOnOne[1] });
       if (!await until(() => a.ev.mapPickResult && b.ev.mapPickResult, 3000)) fail('A: no result');
       else {
         const r = a.ev.mapPickResult;
         if (!r.coin) fail('A: different votes should be a coin flip');
-        if (!['shift_maze', 'courtyard'].includes(r.mapId)) fail('A: winner not one of the votes: ' + r.mapId);
+        if (![oneOnOne[0], oneOnOne[1]].includes(r.mapId)) fail('A: winner not one of the votes: ' + r.mapId);
         if (a.ev.mapPickResult.mapId !== b.ev.mapPickResult.mapId) fail('A: players got different results');
       }
       if (!await until(() => a.ev.lobbyStart && b.ev.lobbyStart, 5000)) fail('A: no lobbyStart after the result');
@@ -73,13 +71,13 @@ const until = async (f, ms = 20000) => { const t = Date.now(); while (Date.now()
       if (JSON.stringify(a.ev.mapPickStart.options.slice().sort()) !== JSON.stringify(oneOnOne.slice().sort())) fail('B: options ' + a.ev.mapPickStart.options);
       const t0 = Date.now();
       a.emit('mapPickVote', { mapId: 'gb_duel_yard' }); // archived and must not lock the vote
-      a.emit('mapPickVote', { mapId: 'bridgeworks', botMapId: 'split_plaza' });
-      a.emit('mapPickVote', { mapId: 'atrium', botMapId: 'atrium' });   // a second vote must be ignored
+      a.emit('mapPickVote', { mapId: oneOnOne[0], botMapId: oneOnOne[1] });
+      a.emit('mapPickVote', { mapId: oneOnOne[2], botMapId: oneOnOne[2] });   // a second vote must be ignored
       if (!await until(() => a.ev.mapPickResult, 5000)) fail('B: no result');
       else {
         const r = a.ev.mapPickResult;
         if (Date.now() - t0 < 1500) fail('B: the bot was not given time to be seen deciding');
-        if (!r.coin || !r.picks.some(p => p.bot && p.mapId === 'split_plaza') || !r.picks.some(p => !p.bot && p.mapId === 'bridgeworks')) fail('B: picks wrong ' + JSON.stringify(r));
+        if (!r.coin || !r.picks.some(p => p.bot && p.mapId === oneOnOne[1]) || !r.picks.some(p => !p.bot && p.mapId === oneOnOne[0])) fail('B: picks wrong ' + JSON.stringify(r));
       }
       if (!await until(() => a.ev.lobbyStart, 5000)) fail('B: no lobbyStart');
       else {
@@ -99,18 +97,18 @@ const until = async (f, ms = 20000) => { const t = Date.now(); while (Date.now()
     await sleep(300);
     a.emit('setLobbyReady', { ready: true, fillBots: true }); b.emit('setLobbyReady', { ready: true, fillBots: true });
     await until(() => a.ev.mapPickStart && b.ev.mapPickStart, 3000);
-    a.emit('mapPickVote', { mapId: 'overlook' });
+    a.emit('mapPickVote', { mapId: oneOnOne[0] });
     await sleep(200);
     b.emit('leaveMapPick');
     if (!await until(() => a.ev.lobbyStart, 7000)) fail('C: nobody started after the opponent left');
-    else if (a.ev.lobbyStart.mapId !== 'overlook') fail('C: the remaining vote should stand, got ' + a.ev.lobbyStart.mapId);
+    else if (a.ev.lobbyStart.mapId !== oneOnOne[0]) fail('C: the remaining vote should stand, got ' + a.ev.lobbyStart.mapId);
     else if (a.ev.lobbyStart.enemyBots + a.ev.lobbyStart.allyBots !== 1) fail('C: a bot should take the place');
     if (b.ev.lobbyStart) fail('C: the leaver was started anyway');
     a.close(); b.close();
   }
   await sleep(300);
-  // D: nobody votes: random after the timer
-  {
+  // D: nobody votes: random after the timer. (That takes the whole timer: the lobbies of other modes, E to G, go on meanwhile.)
+  const nobodyVotes = (async () => {
     const a = client('A');
     await until(() => a.connected);
     a.emit('joinStagingLobby', { mode: '1v1', map: null }); await sleep(100);
@@ -125,7 +123,7 @@ const until = async (f, ms = 20000) => { const t = Date.now(); while (Date.now()
       if (!oneOnOne.includes(a.ev.lobbyStart.mapId)) fail('D: map ' + a.ev.lobbyStart.mapId);
     }
     a.close();
-  }
+  })();
   await sleep(300);
   // E: a free-for-all with one human: the vote is over the whole pool (not the duel maps) and the pick is final
   {
@@ -139,10 +137,10 @@ const until = async (f, ms = 20000) => { const t = Date.now(); while (Date.now()
       if (JSON.stringify(o.slice().sort()) !== JSON.stringify(ffaMaps.slice().sort())) fail('E: FFA map pool changed: ' + o);
       if (o.some(id => id.startsWith('duel_'))) fail('E: duel maps are 1v1 only');
       if (a.ev.mapPickStart.vsBot) fail('E: bots do not vote outside 1v1');
-      a.emit('mapPickVote', { mapId: 'dead_city' });
+      a.emit('mapPickVote', { mapId: ffaMaps[0] });
       if (!await until(() => a.ev.lobbyStart, 6000)) fail('E: never started');
       else {
-        if (a.ev.lobbyStart.mapId !== 'dead_city') fail('E: a lone voter\'s pick is final, got ' + a.ev.lobbyStart.mapId);
+        if (a.ev.lobbyStart.mapId !== ffaMaps[0]) fail('E: a lone voter\'s pick is final, got ' + a.ev.lobbyStart.mapId);
         if (a.ev.lobbyStart.enemyBots < 1) fail('E: bots should still fill the match');
         if (a.ev.mapPickResult.coin) fail('E: one vote is not a coin flip');
       }
@@ -160,11 +158,11 @@ const until = async (f, ms = 20000) => { const t = Date.now(); while (Date.now()
     if (!await until(() => a.ev.mapPickStart && b.ev.mapPickStart && c.ev.mapPickStart, 3000)) fail('F: not every human was asked');
     else {
       if ((a.ev.mapPickStart.others || []).length !== 2) fail('F: a should be told about 2 others');
-      a.emit('mapPickVote', { mapId: 'iron_harbor' }); b.emit('mapPickVote', { mapId: 'iron_harbor' }); c.emit('mapPickVote', { mapId: 'dead_city' });
+      a.emit('mapPickVote', { mapId: ffaMaps[1] }); b.emit('mapPickVote', { mapId: ffaMaps[1] }); c.emit('mapPickVote', { mapId: ffaMaps[0] });
       if (!await until(() => a.ev.lobbyStart && b.ev.lobbyStart && c.ev.lobbyStart, 6000)) fail('F: never started');
       else {
         const r = a.ev.mapPickResult;
-        if (r.mapId !== 'iron_harbor' || r.coin) fail('F: two votes beat one, got ' + JSON.stringify({ m: r.mapId, coin: r.coin }));
+        if (r.mapId !== ffaMaps[1] || r.coin) fail('F: two votes beat one, got ' + JSON.stringify({ m: r.mapId, coin: r.coin }));
         if (new Set([a, b, c].map(x => x.ev.lobbyStart.mapId)).size !== 1) fail('F: players got different maps');
       }
     }
@@ -181,6 +179,7 @@ const until = async (f, ms = 20000) => { const t = Date.now(); while (Date.now()
     else if (a.ev.mapPickStart) fail('G: koth has its own arena and should not vote');
     a.close();
   }
+  await nobodyVotes;
   server.kill();
   try { fs.rmSync(DATA, { recursive: true, force: true }); } catch (e) {}
   console.log(log.length ? log.join('\n') : 'map vote server checks: two humans, a bot, a leaver, a timeout: all OK (plus free-for-all and koth)');
