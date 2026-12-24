@@ -41710,13 +41710,16 @@ function updateMovement(dt, socialBlocked = false) {
     playerFrostSlow = 0;
     applyBotDamageToPlayer('frost_freeze', null); // routes through death handler
   }
-  // Track player velocity (smoothed) for bot bullet leading
+  // How fast you go (smoothed): bots aim ahead of you by it, the gun sways with it, white lines rush past when it is a lot.
   if (dt > 0.001) {
     const vx = (camera.position.x - lastPlayerPos.x) / dt;
     const vz = (camera.position.z - lastPlayerPos.z) / dt;
-    const k = easeBy(18, dt);
-    playerVelocity.x += (vx - playerVelocity.x) * k;
-    playerVelocity.z += (vz - playerVelocity.z) * k;
+    if (Math.hypot(vx, vz) > 120) { playerVelocity.set(0, 0, 0); playerPosHistory.length = 0; }      // put down somewhere else (a new round, a blink): that is not running
+    else {
+      const k = easeBy(18, dt);
+      playerVelocity.x += (vx - playerVelocity.x) * k;
+      playerVelocity.z += (vz - playerVelocity.z) * k;
+    }
   }
   // EXPERT: keep a rolling history of player positions for trajectory prediction
   const spot = playerPosHistory.length >= 8 ? playerPosHistory.shift() : {};
