@@ -31489,15 +31489,16 @@ function emitHit(pid, bulletId, weaponId, hitWorldPos, headshot = false, opts = 
 }
 
 // A bot brought down another bot on this screen. fatal: the server works damage out differently, and a bot it thinks alive is never brought
-// back: it lay there for the rest of the match. If the server says nothing for a second (a flame's last tick), it is settled here.
+// back: it lay there for the rest of the match. If the server says nothing for a second (a flame's last tick, a bot it has dead already), the
+// fall is settled here, in every mode: on the hill one that nobody had counted kept its lives, and the match had no end.
 function botFellsBot(victim, killer, weaponId, bulletId) {
   victim.dead = true;
   socket.emit('hitBot', { botId: victim.id, weapon: weaponId, bulletId, killerId: killer.id, instakill: true, fatal: true });
-  if (victim.zombie || match?.jugg || ['br', 'elim', 'laststand', 'boss', 'campaign'].includes(match?.type)) return;   // (there the fallen stay down)
   const m = match, fell = performance.now();
   setTimeout(() => {
-    if (match !== m || !victim.dead || _diedAt.get(victim.id) >= fell) return;
+    if (match !== m || !victim.dead || _diedAt.get(victim.id) >= fell || resolveBot(victim.id) !== victim) return;
     dropBody(victim.id); onEntityDied(victim.id, killer.id);
+    if (victim.zombie || m?.jugg || modeRules().botBack?.(victim) === false) return;      // (the mode brings its bots back itself, or not at all)
     setTimeout(() => { if (match === m && victim.dead) socket.emit('forceRespawnBot', { id: victim.id, hp: victim.maxHp || 300 }); }, 2000);
   }, 1000);
 }
