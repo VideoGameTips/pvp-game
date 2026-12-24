@@ -72016,6 +72016,7 @@ function initMatch() {
   const cfg = selectedModeConfig;
   if (!cfg) return;
   contractState.life = 0;               // a new match is a new life
+  myKills = 0; document.getElementById('kill-count').textContent = 'Kills: 0'; _diedAt.clear();
   frontlineState = null;
   lastStandState = null;
   match = {
@@ -72046,8 +72047,7 @@ function initMatch() {
     active: false,
     over: false,
     tiebreaker: false,
-    // This match's own tally for the end screen (myKills runs for the whole session)
-    killsAtStart: myKills,
+    killsAtStart: myKills,                 // (0: the count starts again with every match)
     deaths: 0,
     startedAt: Date.now(),                 // (the match analysis: how long it ran)
     stats: newMatchStats(),                // shots, hits, headshots, damage, kills, per weapon
@@ -73216,18 +73216,18 @@ function polishCountdownGo(overlay, generation) {
   setTimeout(() => { if (countdownGeneration === generation) overlay.style.display = 'none'; }, 700);
 }
 
+// A death can reach us twice: played out here, and then the server's echo of it. Twice would be two kills. (Nobody is back before 3 s.)
+const _diedAt = new Map();
+function diedJustNow(id) {
+  const now = performance.now(), before = _diedAt.get(id);
+  if (now - before < 2500) return true;
+  _diedAt.set(id, now); return false;
+}
 function onEntityDied(targetId, killerId) {
+  if (match && !match.over && diedJustNow(targetId)) return;
   if (targetId===myId) resetFragWindup();
   ragdollDeath(targetId);
   if (!match || match.over) return;
-  if (mpMatch() || match.type === 'br') {
-    // (King of the Hill too: a death played out here is echoed back by the server, and counted twice it cost two lives)
-    // With other real players a death can reach us twice — played out here, then the
-    // server's echo of it (#48). Once is a death; twice would be two kills.
-    const now = performance.now(), seen = match._diedAt || (match._diedAt = {});
-    if (seen[targetId] && now - seen[targetId] < 2500) return;
-    seen[targetId] = now;
-  }
   pushKillfeed(targetId, killerId);
   feelNoteKill(targetId, killerId);
   if (match.type === 'campaign') { window.PVP_UNDERWORLD?.death(targetId); return; }
