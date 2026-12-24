@@ -1,6 +1,7 @@
 // What each mode does at the moments of a match. game.js runs the match (countdown, every frame, a death, the end) and asks this table:
 // it knows no mode by name. A mode's row stands beside the mode's own code; here are the rounds, the races and King of the Hill,
 // party-modes.js has the small ones, and dice, zombies, juggernaut, frontlines, bosses, Hold the Farm and D-Day are in game.js.
+//   map, enter(), botSpot(i, team)   its own map; puts you in your place; where bot number i of a side begins ({ x, z })
 //   init()               the match has just been made, the countdown is still to come
 //   start()              the countdown is over
 //   kill(id, killer)     somebody died
@@ -18,6 +19,7 @@
 //   practice, teamMvp, liveLoadout: nothing is won here | the winners' best player is shown | the kit can be changed at the start
 const MODE_RULES = { campaign: { own: true, kill: id => window.PVP_UNDERWORLD?.death(id) }, backrooms: { own: true, holds: () => ({ melee: 'fists' }) } }, NO_RULES = {};
 function modeRules() { return (match && MODE_RULES[match.arcade || match.type]) || NO_RULES; }
+const rulesOf = cfg => MODE_RULES[cfg?.subtype || cfg?.type] || NO_RULES;      // (before there is a match)
 function modeName() { return PVP_SETS.label(currentModeId()); }
 
 // A timer that belongs to this match: once it is over, left or played again, nothing happens.
@@ -266,9 +268,10 @@ MODE_RULES.ffa = {
 
 // ── King of the Hill: a few lives each, the last one standing wins. (Squads count their own dead: squad-mode.js) ────
 MODE_RULES.br = {
+  enter() { const at = brSpawnSpot(); camera.position.set(at.x, at.y + PLAYER_EYE_HEIGHT, at.z); faceToward(0, 0); },
   botBack: () => false,
   back: () => match.cfg.squad ? null : match.lives[myId] > 0
-    ? { ms: 4000, lives: match.lives[myId], shield: 3000, place() { const at = brSpawnSpot(); camera.position.set(at.x, at.y + PLAYER_EYE_HEIGHT, at.z); faceToward(0, 0); } }
+    ? { ms: 4000, lives: match.lives[myId], shield: 3000, place: MODE_RULES.br.enter }
     : { watch: 3000 },
   init() { match.lives[myId] = match.cfg.livesPerPlayer || 3; },
   start() {
@@ -291,9 +294,12 @@ MODE_RULES.br = {
 // ── Places to practise ──────────────────────────────────────────────────────────────────────────────────────────────
 MODE_RULES.range = {
   practice: true,
+  map: 'range',
+  enter() { camera.position.set(0, 1.65, 38); faceToward(0, 0); },
   init: () => initRange(),
+  clean() { rangeTargets = []; document.getElementById('range-hud').style.display = 'none'; },
   start() { showAnnouncement(match.cfg.rangeTitle || 'SHOOTING RANGE', match.cfg.rangeSub || 'Hit the targets · No enemies!', '#44ddff', 2800); grantSpawnShield(0); },
-  back: () => ({ ms: 1, place() { camera.position.set(0, 1.65, 38); faceToward(0, 0); } }),
+  back: () => ({ ms: 1, place: MODE_RULES.range.enter }),
   kill(id) {
     if (id === myId) return;
     RANGE_SESSION.kills++;
@@ -309,6 +315,7 @@ MODE_RULES.range = {
 };
 MODE_RULES.obby = {
   practice: true,
+  enter() { setObbyStage(obbyStageIndex, false); resetObbyPlayer(false); },
   start() { showAnnouncement('OBBY', '10 stages · double jump · lasers · floor kills', '#88ff99', 2800); grantSpawnShield(0); },
   back: () => ({ ms: 1000, place: () => resetObbyPlayer(false) }),
   bar: () => [`STAGE ${obbyStageIndex + 1}/${OBBY_STAGES.length || 10}`, 'OBBY', OBBY_STAGES[obbyStageIndex]?.name?.replace(/^\d+\/\d+\s+/, '') || ''],
