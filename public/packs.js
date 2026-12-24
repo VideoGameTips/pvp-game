@@ -19,7 +19,7 @@ const PACKS = {
     'chronos-engine.js', 'clockwork-requiem.js', 'stealth-series.js', 'emotes.js', 'finisher-packs.js'],                                    // looks.js: and these after them
   // what one kind of match needs (MATCH_PACKS, below)
   war: ['vehicle-hud.css', 'vehicle-models.js', 'aircraft-models.js', 'emplacement-models.js', 'artillery-cannon.js',
-    'vehicle-blasts.js', 'vehicle-ride.js', 'vehicles.js', 'air-wing.js'],
+    'vehicle-blasts.js', 'vehicle-ride.js', 'vehicles.js', 'air-wing.js', 'koth-crowd.js'],
   squads: ['squad-mode.js'],
   nightmare: ['nightmare-ai.js'],
   // what one weapon needs (WEAPON_PACKS, below)
@@ -95,7 +95,7 @@ function withPack(name, go) {
 
 // ── what a match needs before it begins ──
 const MATCH_PACKS = {
-  war: () => HILL_MAPS.has(mapOfMatch()),                                       // vehicles, aircraft and manned guns: only the big open maps have them
+  war: () => HILL_MAPS.has(mapOfMatch()),                                       // vehicles, aircraft, manned guns, and a hundred people at once: only the big open maps have them
   squads: () => !!selectedModeConfig.squad,
   nightmare: () => selectedDifficulty === 'nightmare',
 };
