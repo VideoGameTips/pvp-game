@@ -52,6 +52,7 @@ window.PVP_SQUAD = (() => {
   function form() {
     const size = match.cfg.squad;
     owner = match; of = new Map([[myId, 0]]); deaths = new Map(); due = new Map(); spots = new Map(); announced = false;
+    match.squads = { of, deaths, due, spots };        // (with the match's own notes: after a lost connection you are somebody new, and all of them are told: line-cut.js)
     gameBots.forEach((bot, i) => of.set(bot.id, Math.floor((i + 1) / size)));
     for (const id of of.keys()) match.lives[id] = 1;   // 1 = still in the match
     const leaders = new Map([[0, { x: camera.position.x, y: camera.position.y - PLAYER_EYE_HEIGHT, z: camera.position.z }]]);
