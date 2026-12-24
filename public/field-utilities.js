@@ -220,6 +220,7 @@
   socket.on('fieldUtility',d=>{
     if(d.action==='place')place(d.field);
     else if(d.action==='remove')remove(d.id,d.snap);
+    else if(d.action==='notYours')showAnnouncement('NOT YOURS YET','Get it in the shop first','#ffd24a',1400);
     else if(d.action==='trigger'){
       const e=entries.get(d.id);if(e){e.field.remaining=d.remaining;e.cooldown=Date.now()+800;}
       effect(d);

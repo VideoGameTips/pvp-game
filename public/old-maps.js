@@ -3356,7 +3356,7 @@ function buildCarrierLayout() {
 function buildPearlHarborLayout() {
   const name = 'pearl_harbor', K = _bkBegin(name, 160, 170, 0x8a8a7a);
   K.perim(7, 0x7a8a96);
-  const hull = 0x5a6a76, deckC = 0x8a8a7a;
+  const hull = 0x5a6a76;
   // the battleship, moored along the east side
   K.box(26, 0, 0, 20, 3.2, 100, hull);                                                      // hull and main deck, y = 3.2
   K.box(26, 3.2, -20, 6, 1.6, 6, 0x4a5a66); K.box(26, 3.2, 20, 6, 1.6, 6, 0x4a5a66); K.box(26, 3.2, 38, 6, 1.6, 6, 0x4a5a66);   // turrets (the barrels: the long boxes)
@@ -3870,7 +3870,7 @@ function buildBigHarborLayout() {
       for (const a of [-14, 14]) F.box(a - 1.2, a + 1.2, -6, 6, top - 0.6, 0.6, C.yellow);
       F.deco(-4, 4, -1.2, 1.2, top, 2.0, C.orange);                                                 // the trolley
       F.deco(-0.2, 0.2, -0.2, 0.2, top - 8, 7.6, C.dark); F.deco(-1.2, 1.2, -1.2, 1.2, top - 9.6, 1.6, C.red);   // hook line and block
-      const cl = _osClimb(F, { u0: -17, v0: 8.0, levels: 3, rise: top / 3, c: C.dark, lc: C.yellow,
+      _osClimb(F, { u0: -17, v0: 8.0, levels: 3, rise: top / 3, c: C.dark, lc: C.yellow,
         attach: k => (k === 2 ? { u0: -15.6, u1: 15.6, vEdge: 7.2 } : null) });
       { const [px, pz] = F.W(0, -6); K.poi('gantry', px, pz, top); }
     }
@@ -3927,7 +3927,6 @@ function buildBigHarborLayout() {
   side(1); side(-1);
 
   // ── the ship in the channel: the same at both ends, a house amidships ──
-  const hullBox = (x, w) => K.box(x, -1.6, 0, w, 5.6, 18, C.hull);
   K.box(0, -1.6, 0, 126, 2.4, 18.4, C.red); K.box(0, 0.8, 0, 126, 3.2, 18, C.hull);
   for (const s of [-1, 1]) { K.box(s * 67, -1.6, 0, 8, 5.6, 11, C.hull); K.box(s * 73.5, -1.6, 0, 5, 5.6, 5, C.hull); }
   const rampXs = [-26, 26];
@@ -5912,7 +5911,7 @@ GIM.carnival = (X) => {
   const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); spin.add(m); return m; };
   const deck = add(new THREE.CylinderGeometry(R, R, 0.2, 28), _gimLam(0xd8a0c8), 0, 0.12, 0);
   add(new THREE.CylinderGeometry(0.4, 0.4, 5, 10), _gimLam(0xe8d8a0), 0, 2.6, 0);
-  const cano = add(new THREE.ConeGeometry(R + 0.9, 1.8, 16), _gimLam(0xc83a3a), 0, 5.9, 0);
+  add(new THREE.ConeGeometry(R + 0.9, 1.8, 16), _gimLam(0xc83a3a), 0, 5.9, 0);
   for (let k = 0; k < 8; k++) {
     const a = k / 8 * Math.PI * 2, x = Math.cos(a) * (R - 1.4), z = Math.sin(a) * (R - 1.4);
     add(new THREE.CylinderGeometry(0.06, 0.06, 4.6, 6), _gimLam(0xe8d8a0), x, 2.5, z);
@@ -7090,6 +7089,7 @@ OLD_MAPS.blank = () => {
 const OLD_MAP_EFFECTS = {
   // DOOMSDAY: every couple of seconds a block comes down somewhere. Within three metres it takes 120 off a bot, and you are dead.
   doomsday() {
+    const shape = [new THREE.BoxGeometry(1.5, 1.5, 1.5), new THREE.MeshLambertMaterial({ color: 0x6a4a3a })];
     let wait = 2; const blocks = [], drop = b => { b.mesh.removeFromParent(); blocks.splice(blocks.indexOf(b), 1); };
     return {
       reset() { while (blocks.length) drop(blocks[0]); wait = 2; },
@@ -7097,7 +7097,7 @@ const OLD_MAP_EFFECTS = {
         wait -= dt;
         if (wait <= 0) {
           wait = 1.5 + Math.random() * 1.5;
-          const mesh = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 1.5), new THREE.MeshLambertMaterial({ color: 0x6a4a3a }));
+          const mesh = new THREE.Mesh(...shape);
           mesh.position.set((Math.random() - 0.5) * 60, 25, (Math.random() - 0.5) * 60);
           MAP_GROUPS.doomsday.add(mesh); blocks.push({ mesh, vy: 0, lies: 0 });
         }

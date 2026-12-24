@@ -297,7 +297,7 @@ function buildHeli() {
     for (const sx of [-1, 1]) box(fus, dark, .2, .08, .2, sx * 1.32, .12, z);
   }
   // main rotor: transmission fairing, mast, head, pitch links, flybar with paddles, two long blades
-  const mastY = 2.75, headY = 4.12;
+  const headY = 4.12;
   cyl(fus, panelMat(), .72, .65, 0, 2.95, 0, null, 24, .46); cyl(fus, steel, .11, 1.0, 0, 3.62, 0, null, 12);
   cyl(fus, dark, .26, .1, 0, 3.52, 0, null, 18);                                                                     // the swashplate
   const rotor = new THREE.Group(); rotor.position.set(0, headY, 0); fus.add(rotor); refs.rotor = rotor;
@@ -536,7 +536,7 @@ function buildJet() {
   box(F, dark, 1.1, .4, .35, 0, 3.35, -6.5, [-.4, 0, 0]); box(F, dark, .7, .3, .02, 0, 3.78, -6.3, [-.5, 0, 0]).material = new THREE.MeshStandardMaterial({ color: 0x80c8a0, transparent: true, opacity: .4 });
   box(F, new THREE.MeshStandardMaterial({ color: 0x2a2d31, roughness: .7 }), 1.0, .5, .08, 0, 3.4, -3.85);
   // wings with their flaps and ailerons, tails, stabilators
-  const sides = [-1, 1], sfs = [];
+  const sides = [-1, 1];
   for (const sx of sides) {
     const mx = (pts) => pts.map(([x, z]) => [sx * x, z]);
     const wing = surface(mx([[1, -3.2], [6.5, .4], [6.5, 1.8], [1, 4.6]]), .17, panelMat(), [0, 2.35, 0]); F.add(wing);

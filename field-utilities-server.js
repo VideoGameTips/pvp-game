@@ -72,7 +72,9 @@ module.exports=function({io,players,emit,blocked,canUse,weaponDamage,damage,hub,
   io?.on('connection',socket=>{
     socket.on('placeFieldUtility',d=>{
       const owner=players[socket.id],bot=players[d?.botId];
-      place(bot?.isBot&&bot.ownerId===socket.id?bot:owner,d);
+      const by=bot?.isBot&&bot.ownerId===socket.id?bot:owner;
+      if(by&&specs[d?.kind]&&!canUse(by,d.kind))return socket.emit('fieldUtility',{action:'notYours',kind:d.kind});     // say so: a button that does nothing looks broken
+      place(by,d);
     });
     socket.on('getFieldUtilities',()=>{
       const p=players[socket.id];if(!p)return;
