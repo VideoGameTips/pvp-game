@@ -5538,6 +5538,11 @@ function buildMapGlow(name) {
 
 camera.add(_vmKey); camera.add(_vmFill);
 scene.add(camera);   // lights parented to the camera only render if it is in the scene
+// Every gun that was ever held hangs here, hidden: a hundred of them are five thousand parts. Where those are only matters once they show.
+camera.updateMatrixWorld = function (force) {
+  const all = this.children; this.children = all.filter(o => o.visible);
+  try { THREE.PerspectiveCamera.prototype.updateMatrixWorld.call(this, force); } finally { this.children = all; }
+};
 
 // ── Weapon view models ─────────────────────────────────────────────────────
 const sMat  = new THREE.MeshLambertMaterial({ color: 0x4a2a0e });
@@ -9074,6 +9079,12 @@ function makeRealWorldGun(weaponId, skinId, wrap) {
   gun.userData.hoseEnd = made.userData.hoseEnd;
   gun.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.userData.sharedGeo = true; } });
   return gun;
+}
+// What the bots carry, and its picture for the kill feed, one after the other before the round: made in the fight, each stopped the picture for a moment.
+function makeBotGuns() {
+  const ids = [...new Set(gameBots.flatMap(b => [b.weaponId, b.primaryId, b.secondaryId, b.meleeId]))].filter(Boolean), jobs = [...ids.map(id => () => makeRealWorldGun(id)), ...ids.map(id => () => weaponIconURL(id))];
+  const next = () => { const until = performance.now() + 5; while (jobs.length && performance.now() < until) try { jobs.shift()(); } catch (e) { console.warn('[gun]', e); } if (jobs.length) setTimeout(next, 30); };
+  whenLooks('guns', next);
 }
 function _worldGun(weaponId, skinId, wrap) {
   const src = modelSeen(weaponId, skinId); if (!src) return null;
@@ -22512,7 +22523,6 @@ function sightTargetPoints(target) {
   const id = sightTargetId(target), local = target.isPlayer;
   const mesh = local ? null : remoteMeshes[id], rig = mesh?._rig;
   if (rig?.head && rig.torso && rig.armL && rig.armR && rig.pelvis) {
-    mesh.updateWorldMatrix(true, true);
     return [rig.head, rig.torso, rig.armL, rig.armR, rig.pelvis].map(part => part.getWorldPosition(new THREE.Vector3()));
   }
   // The local first-person body is hidden; derive its pose from the same eye
@@ -22529,7 +22539,7 @@ function sightTargetPoints(target) {
 }
 function botSightEye(bot) {
   const mesh = remoteMeshes[bot.id];
-  if (mesh?._rig?.head) { mesh.updateWorldMatrix(true, true); return mesh._rig.head.getWorldPosition(new THREE.Vector3()); }
+  if (mesh?._rig?.head) return mesh._rig.head.getWorldPosition(new THREE.Vector3());
   return new THREE.Vector3(bot.x, (bot.y || 0) + 1.65, bot.z);
 }
 function botWeaponOrigin(bot) {
@@ -22584,7 +22594,7 @@ function botPerceivedTarget(bot) {
   return s.target;
 }
 function sightWeaponClear(eye, origin, point, weaponId) {
-  if (!point || wallColliders.some(box => box.containsPoint(origin))) return false;
+  if (!point || wallsAt(origin.x, origin.z).some(box => box.containsPoint(origin))) return false;
   // Penetrating rounds retain their existing collision/damage rules, but still
   // require visual acquisition. This is not permission to see through a wall.
   return gatecrasherPiercesWalls(weaponId) || (sightRayClear(eye, origin) && sightRayClear(origin, point));

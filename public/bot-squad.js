@@ -352,7 +352,7 @@ function spawnGameBots() {
     grantSpawnShield(0);
     return;
   }
-  tellOfBots(bots);
+  tellOfBots(bots); makeBotGuns();
   inLobby = false;
   initMatch();
   arrivals.forEach((words, i) => inMatch(1200 + i * 700, () => showAnnouncement(...words)));
