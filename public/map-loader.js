@@ -12,6 +12,7 @@
 //   needMap(id).then(...)         fetch it, and build it a little at a time, so that the page stays alive. It fails when the line is down.
 //   withMap(id, go)               the same with a screen meanwhile, that says so and tries again when the line is down
 //   fetchSoon(id)                 only its files, quietly, ahead of time: a map that may well be next
+//   buildSoon(id)                 the same, and while nobody is playing it is built as well, a few milliseconds at a time
 //   finishMap(id)                 build it now, all of it: activateMap does this, so a map can never be seen half built
 //
 // A step may be a generator: it is paused at every `yield`, and `yield 0.4` says it is 40% done.
@@ -106,18 +107,29 @@ function buildSomeOfMap(id, ms) {
   }
   return Math.min(0.99, plan.at || 0);
 }
+// The same with what is parked there: a hill map is six tenths land, and the rest of the bar is for its vehicles.
+let parking = null;                                                     // { id, cars }: the ones that are being made
+function buildSomeOfAll(id, ms) {
+  const land = HILL_MAPS.has(id) ? .6 : 1, at = buildSomeOfMap(id, ms);
+  if (at < 1 || land === 1) return at * land;
+  if (parking?.id !== id) parking = { id, cars: window.PVP_VEHICLES?.stockUp(id) || [].values() };
+  for (const end = performance.now() + ms; ;) {
+    const { done, value } = parking.cars.next();
+    if (done) { parking = null; return 1; }
+    if (performance.now() >= end) return land + (1 - land) * value;
+  }
+}
 function buildMapSlowly(id, onProgress) {
   return new Promise(done => {
-    const land = HILL_MAPS.has(id) ? .6 : 1; let cars = null;           // (the rest of the bar is for what is parked there)
-    const park = () => {
-      cars ||= window.PVP_VEHICLES?.stockUp(id) || [].values();
-      const end = performance.now() + 24; let next;
-      do { next = cars.next(); if (next.done) return 1; } while (performance.now() < end);
-      return land + (1 - land) * next.value;
-    };
-    const turn = () => { let at = buildSomeOfMap(id, 24) * land; if (at >= land && land < 1) at = park(); onProgress?.(at); if (at >= 1) done(); else setTimeout(turn, 0); };
+    const turn = () => { const at = buildSomeOfAll(id, 24); onProgress?.(at); if (at >= 1) done(); else setTimeout(turn, 0); };
     turn();
   });
+}
+// The first screen and the results have time: whoever presses PLAY a few seconds later goes straight in.
+function buildSoon(id) {
+  const idle = window.requestIdleCallback || (go => setTimeout(go, 50)), playing = () => match ? !match.over : gameStarted;
+  const turn = time => { if (!playing() && buildSomeOfAll(id, Math.min(30, time?.timeRemaining() || 10)) < 1) idle(turn); };
+  fetchMap(id).then(() => idle(turn), () => {});
 }
 // For the tools that look at all of them: every map as its own file draws it (the passes follow when it is activated).
 function drawEveryMap() {

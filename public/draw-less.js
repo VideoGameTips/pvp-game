@@ -5,7 +5,15 @@
 //   joinParts   the parts of a model that shine alike become one mesh, their own colours go along in the points
 //   sheet       the six pictures of a box go on one, and the box becomes one draw
 window.PVP_DRAW = (() => {
+  // A copy of a ball, a tube or a box: three.js first makes a new one of its own default size, 500 points, only to throw them away. Copies are made by the
+  // hundred when guns, vehicles and maps are built.
+  THREE.BufferGeometry.prototype.clone = function () {
+    const g = new THREE.BufferGeometry().copy(this); g.type = this.type;
+    if (this.parameters) g.parameters = { ...this.parameters };
+    return g;
+  };
   // list: [{ geometry, matrix, tint }]. The new shape carries `uv` (for pictures) and `color` (the parts' colours) if asked to.
+  const v = new THREE.Vector3(), facing = new THREE.Matrix3();
   function join(list, { uv = false, color = false } = {}) {
     let points = 0, corners = 0;
     for (const { geometry: g } of list) { points += g.attributes.position.count; corners += (g.index || g.attributes.position).count; }
@@ -15,9 +23,14 @@ window.PVP_DRAW = (() => {
     const index = new (points > 65535 ? Uint32Array : Uint16Array)(corners);
     let at = 0, turn = 0;
     for (const { geometry, matrix, tint } of list) {
-      const g = geometry.clone().applyMatrix4(matrix), a = g.attributes, n = a.position.count, end = turn + (g.index || a.position).count;
-      if (!a.normal) g.computeVertexNormals();
-      pos.set(a.position.array, at * 3); nor.set(a.normal.array, at * 3);
+      const bare = !geometry.attributes.normal, g = bare ? geometry.clone().applyMatrix4(matrix) : geometry;
+      if (bare) g.computeVertexNormals();
+      const a = g.attributes, n = a.position.count, end = turn + (g.index || a.position).count, turned = facing.getNormalMatrix(matrix);
+      if (bare) { pos.set(a.position.array, at * 3); nor.set(a.normal.array, at * 3); }
+      else for (let i = 0, k = at * 3; i < n; i++, k += 3) {
+        v.fromBufferAttribute(a.position, i).applyMatrix4(matrix); pos[k] = v.x; pos[k + 1] = v.y; pos[k + 2] = v.z;
+        v.fromBufferAttribute(a.normal, i).applyNormalMatrix(turned); nor[k] = v.x; nor[k + 1] = v.y; nor[k + 2] = v.z;
+      }
       if (pic && a.uv) pic.set(a.uv.array, at * 2);
       if (col) for (let i = 0, c = at * 3; i < n; i++) {
         col[c++] = (tint ? tint.r : 1) * (a.color ? a.color.getX(i) : 1);
@@ -27,7 +40,7 @@ window.PVP_DRAW = (() => {
       const first = turn;
       for (; turn < end; turn++) index[turn] = at + (g.index ? g.index.array[turn - first] : turn - first);
       if (matrix.determinant() < 0) for (let i = first; i < end; i += 3) [index[i], index[i + 1]] = [index[i + 1], index[i]];   // mirrored: or its faces look inwards
-      at += n; g.dispose();
+      at += n;
     }
     out.setIndex(new THREE.BufferAttribute(index, 1));
     out.computeBoundingBox(); out.computeBoundingSphere();

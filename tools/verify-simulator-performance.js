@@ -6,7 +6,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     const page=await browser.newPage({viewport:{width:1280,height:850}}),errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     await require('./open-game')(page);
-    await page.waitForFunction(()=>myId); await page.evaluate(()=>needPack('battle_simulator'));
+    await page.waitForFunction(()=>myId); await page.evaluate(async()=>{await needPack('battle_simulator');await needMap('blank');});      // (no battle starts before its map is here)
     await page.evaluate(()=>{requestAnimationFrame=()=>0;});await page.waitForTimeout(100);
     const result=await page.evaluate(()=>{
       document.getElementById('overlay').style.display='none';document.body.classList.remove('login-open');

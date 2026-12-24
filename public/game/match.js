@@ -44,7 +44,7 @@ function initMatch() {
   window.PVP_PARTY?.dress();
 }
 
-// ── Pre-round 5-second countdown, then fires callback ─────────────────────
+// ── The countdown before a round, then fires callback   ─────────────────────
 // Helper: true if the loadout screen is currently visible (player is mid-pick)
 function isLoadoutOpen() {
   const el = document.getElementById('loadout-screen');
@@ -161,7 +161,7 @@ function startMatchRound() {
     // waiting anyway — loadout, waiting, end (#29, showFunFact).
   };
   if (modeRules().practice) { countdownActive = false; doStart(); }      // nobody to wait for
-  else runCountdown(liveLoadoutAllowed()?3:5, doStart);
+  else runCountdown(liveLoadoutAllowed() || !mpMatch() ? 3 : 5, doStart);      // (five seconds are for real people, who are not all here at the same moment)
 }
 
 // The handful of announcements that still flash over the world. Everything else —
