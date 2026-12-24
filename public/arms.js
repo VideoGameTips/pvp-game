@@ -64,8 +64,8 @@ function sleeveShape() {
   return _armShapes.sleeve ||= PVP_DRAW.join([
     armBlock([0, 0, 3], [38, 36, 28], 'wrist'),
     armTube([[0.006, 0.040, 0.038, cuff + 1], [0.006, 0.074, 0.070, cuff + 1], [0.040, 0.079, 0.075, cuff + 15], [0.040, 0.060, 0.058, cuff + 15]]),
-    armTube([[0.034, 0.064, 0.061, fore - 1], [0.150, 0.076, 0.072, fore * 0.72], [0.300, 0.084, 0.079, fore * 0.36], [0.440, 0.086, 0.081, 1]]),
-    armTube([[0.440, 0.086, 0.081, cuff - 1], [1.100, 0.092, 0.087, fore + 1]]),
+    armTube([[0.034, 0.066, 0.063, fore - 1], [0.120, 0.086, 0.081, fore * 0.70], [0.220, 0.104, 0.097, fore * 0.36], [0.310, 0.108, 0.101, 1]]),
+    armTube([[0.310, 0.108, 0.101, cuff - 1], [0.900, 0.118, 0.110, fore + 1]]),
   ], { uv: true });
 }
 function handShape(pose, left) {
@@ -180,7 +180,7 @@ function holdThrowable(root, weaponId) {
 }
 // Where the elbows are: on the screen (x to the side and y, 1 being its edge), then metres ahead.
 // `out`: the right elbow behind a long gun, lifted to the side, so that the arm shows beside the stock.
-const ELBOW = { left: [-1.25, -1.70, 0.24], right: [1.25, -1.60, 0.22], out: [1.55, -0.95, 0.24] };
+const ELBOW = { left: [-0.92, -1.95, 0.24], right: [1.25, -1.60, 0.22], out: [1.55, -0.95, 0.24] };
 const _armTo = new THREE.Vector3(), _armUp = new THREE.Vector3(), _armSide = new THREE.Vector3(), _armIn = new THREE.Matrix4(), _armTurn = new THREE.Matrix4();
 const _armTan = () => Math.tan(THREE.MathUtils.degToRad(camera.fov || 75) / 2);
 function aimArm(hand, elbow) {
