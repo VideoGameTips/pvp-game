@@ -12,6 +12,7 @@
     run: null, bossAt: 0,                               // things come in runs of one idea: { left, kinds, theme }
     glow: 0, glowAt: 0, lastGlow: -9,                   // the background lights up for a moment
     said: 0, demonSaid: false, extreme: false, slashes: [], crash: 0,
+    waiting: true, over: false,                         // nothing comes at you until your first press; the last picture stays behind the results
   };
   const RISE = 410, SIZE = 7, MARGIN = 18;              // how fast you rise and dive; how big you are; how near the edge is the end
 
@@ -347,8 +348,15 @@
       if (wave.crash > .75) endMatch(null, match.waveRecord ? 'A new best!' : '');
       return;
     }
+    const up = wave.keys.size || wave.fingers.size;
+    if (wave.waiting && !up) {
+      wave.y = wave.h * .52 + Math.sin(wave.t * 2.4) * 16; wave.vy = 0;
+      leaveTrail(dt); runTrail(dt); draw();
+      return;
+    }
+    if (wave.waiting) { wave.waiting = false; wave.menu.style.display = 'none'; }
     const d = hardness();
-    wave.vy = wave.keys.size || wave.fingers.size ? -RISE : RISE;
+    wave.vy = up ? -RISE : RISE;
     wave.y += wave.vy * dt; wave.dist += d.speed * dt; wave.nextX -= d.speed * dt;
     leaveTrail(dt); runTrail(dt);
     for (const o of wave.things) {
@@ -421,12 +429,12 @@
     for (const p of wave.trail) { const left = 1 - p.age / p.life; ball(p.x, p.y, p.r * (2.6 + left), p.hue, .75 * left); }
     pen.globalCompositeOperation = 'source-over';
     if (!wave.crash) drawShip();
-    drawScore(w);
+    if (wave.waiting) drawHowTo(w, h); else if (!wave.over) drawScore(w);
   }
   function drawShip() {
     const { glow, hues } = TRAILS[wave.trailTheme];
     ball(wave.px, wave.y, 44, hues[0], .55);
-    placed(wave.px, wave.y, wave.vy < 0 ? -.72 : .72, () => {
+    placed(wave.px, wave.y, wave.waiting ? Math.cos(wave.t * 2.4) * .16 : wave.vy < 0 ? -.72 : .72, () => {
       pen.scale(1.38, 1.38);
       shape([18, 0, -11, -11, -5, 0, -11, 11], '#ffffff', '#05060a', 5); shape([18, 0, -11, -11, -5, 0, -11, 11], '#ffffff', null);
       shape([-8, -7, -20, 0, -8, 7], glow, null);
@@ -445,11 +453,20 @@
     pen.font = '800 40px system-ui, sans-serif'; pen.lineWidth = 6; pen.strokeStyle = 'rgba(4,6,12,.75)'; pen.strokeText(now, w / 2, top); pen.fillStyle = '#ffffff'; pen.fillText(now, w / 2, top);
     const best = I18N.t('Best {n}', { n: Math.max(wave.best, now) });
     pen.font = '700 15px system-ui, sans-serif'; pen.lineWidth = 4; pen.strokeText(best, w / 2, top + 24); pen.fillStyle = now > wave.best && wave.best ? '#ffd45e' : '#b9cbda'; pen.fillText(best, w / 2, top + 24);
-    if (wave.dist < 1500) {
-      pen.font = `800 ${w < 700 ? 18 : 24}px system-ui, sans-serif`; pen.fillStyle = `rgba(255,255,255,${Math.min(1, (1500 - wave.dist) / 500)})`;
-      pen.fillText(I18N.t(isTouchUI() ? 'Press: up · Let go: down' : 'Hold the mouse or Space: up · Let go: down'), w / 2, wave.h * .78);
-    }
     if (wave.extreme) { pen.font = '900 16px system-ui, sans-serif'; pen.fillStyle = '#ff3355'; pen.fillText(I18N.t('EXTREME DEMON'), w / 2, top + 48); }
+    pen.textAlign = 'start';
+  }
+
+  function drawHowTo(w, h) {
+    const write = (words, size, y, fill) => {
+      pen.font = `800 ${size}px system-ui, sans-serif`;
+      const fits = Math.min(size, size * (w - 32) / pen.measureText(words).width);        // (one line, on the narrowest phone too)
+      pen.font = `800 ${fits}px system-ui, sans-serif`;
+      pen.lineWidth = fits / 6; pen.strokeStyle = 'rgba(4,6,12,.8)'; pen.strokeText(words, w / 2, y); pen.fillStyle = fill; pen.fillText(words, w / 2, y);
+    };
+    pen.textAlign = 'center';
+    write(I18N.t('Hold to rise, let go to dive'), Math.min(56, h * .11), h * .34, '#ffffff');
+    write(I18N.t(isTouchUI() ? 'Put a finger on the screen to begin' : 'Space or the mouse: press to begin'), Math.min(26, h * .06), h * .34 + Math.min(44, h * .1), '#b9e9f5');
     pen.textAlign = 'start';
   }
 
@@ -489,7 +506,7 @@
       const id = e.target.closest('[data-trail]')?.dataset.trail;
       if (!id) return;
       wave.trailTheme = id; try { localStorage.setItem('pvp_wave_trail', id); } catch (err) {}
-      markTrail(); if (countdownActive) draw();
+      markTrail();
     });
     document.body.append(c, menu);
   }
@@ -515,15 +532,19 @@
       if (!TRAILS[wave.trailTheme]) wave.trailTheme = 'comet';
       wave.w = 0; wave.h = 1; resize();
       Object.assign(wave, { t: 0, drawnAt: 0, y: wave.h * .52, vy: 0, dist: 0, things: [], trail: [], nextX: wave.w + 220, gapY: wave.h * .52, spawned: 0, run: null, bossAt: 5200,
-        glow: 0, glowAt: 850 + Math.random() * 550, lastGlow: -9, said: 0, demonSaid: false, extreme: false, slashes: [], crash: 0 });
+        glow: 0, glowAt: 850 + Math.random() * 550, lastGlow: -9, said: 0, demonSaid: false, extreme: false, slashes: [], crash: 0, waiting: true, over: false });
       wave.keys.clear(); wave.fingers.clear();
       match.waveScore = 0;
       while (wave.nextX < wave.w + 260) addThing();
       show(true); markTrail(); draw(); releasePointer();
     },
-    start: () => inMatch(5000, () => { wave.menu.style.display = 'none'; }),
     tick,
-    clean() { if (wave.dist) keepBest(); show(false); },
+    clean() {                                             // your last moment stays, dimmed, behind the results
+      if (wave.dist) keepBest();
+      wave.over = true; wave.menu.style.display = 'none'; draw();
+      document.getElementById('match-over-screen').style.background = 'rgba(6,8,16,.62)';
+    },
+    gone() { show(false); document.getElementById('match-over-screen').style.background = ''; },
     score: () => `Wave Dash score: ${match.waveScore || 0} · Best: ${wave.best}`,
   };
 })();

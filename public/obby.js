@@ -118,6 +118,7 @@
     tick(dt) {
       if (isDead) return;
       obby.clock += dt;
+      if (!obby.at && Math.hypot(camera.position.x - START.x, camera.position.z - START.z) < .05) obby.since = obby.clock;      // (your time starts with your first step)
       const stage = obby.stages[obby.at], p = camera.position, f = stage.finish, now = performance.now();
       for (const l of stage.lasers) l.group.rotation.y = l.turn + obby.clock * l.speed;
       if (now < safeUntil) return;

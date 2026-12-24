@@ -35602,6 +35602,7 @@ function initMatch() {
   if (!cfg) return;
   contractState.life = 0;               // a new match is a new life
   myKills = 0; document.getElementById('kill-count').textContent = 'Kills: 0'; _diedAt.clear();
+  document.getElementById('kill-count').hidden = !!rulesOf(cfg).noFight;
   match = {
     type: cfg.type,                        // 'elim' | 'race' | 'ffa' | 'frontlines' | 'laststand' | 'br'
     cfg,
@@ -37845,6 +37846,7 @@ function teardownMatchWorld() {
   gameStarted = false;
   inLobby = false;
   cleanMatch();
+  if (match) modeRules().gone?.();       // (what a mode left standing behind the results)
   match = null;
   pvpMatch = null; // else the next non-lobby mode spawns the previous lobby's bot counts
   try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}

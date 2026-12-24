@@ -1431,7 +1431,8 @@ I18N.add({
   "Finisher Pack: Execution Premium": "终结动作包：豪华处决", "Finisher Pack: Total Humiliation": "终结动作包：丢脸到家",
   // ── p01 ──
   "EFFECTS": "音效",
-  "Best {n}": "最好 {n}", "A new best!": "新纪录！", "Press: up · Let go: down": "按住往上，松手往下", "Hold the mouse or Space: up · Let go: down": "按住鼠标或空格往上，松手往下",
+  "Best {n}": "最好 {n}", "A new best!": "新纪录！", "Hold to rise, let go to dive": "按住往上，放开往下",
+  "Space or the mouse: press to begin": "按空格或鼠标，开始", "Put a finger on the screen to begin": "手指按住屏幕，开始",
   "COMET": "彗星", "INFERNO": "烈火", "TOXIC": "毒液", "ROYAL": "皇家", "VOID": "虚空",
   "All ten in {t}: your best time": "十关用了 {t}，最快的一次！", "All ten in {t} · best {b}": "十关用了 {t} · 最快 {b}",
 });
