@@ -4147,6 +4147,7 @@ function updateMapLadderMove(dt, input) {
     camera.position.z = p.z+p.normal.z*(top ? -1 : .85);
     camera.position.y = (top ? p.top+.04 : p.bottom)+eye;
     resolveWallCollisions();
+    if (top) ladder.stepOff?.(ladder);
     window._mapLadder = null; window._climbing = false; window._ladderDetachUntil = Date.now()+400;
   }
   return true;

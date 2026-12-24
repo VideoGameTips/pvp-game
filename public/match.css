@@ -39,7 +39,7 @@ body:has(#story-overlay:not([hidden])) :is(#spawn-shield, #match-hud) { visibili
 #story-overlay > small { position: absolute; left: 0; right: 0; bottom: 25%; text-align: center; font-size: 17px; color: #fff; text-shadow: 0 1px 4px #000; animation: storySkip 1.6s ease-in-out infinite alternate; }
 @keyframes storySkip { from { opacity: .45; } }
 #tower-goal { position: absolute; left: 50%; top: 92px; transform: translateX(-50%); padding: 6px 16px; border-radius: 9px; background: rgba(12, 14, 22, .72); color: #fff; font-size: 17px; white-space: nowrap; pointer-events: none; }
-#tower-goal i { display: inline-block; font-style: normal; margin-left: 8px; color: #39ff88; }
+#tower-goal i { display: inline-block; width: 14px; height: 16px; margin-left: 8px; vertical-align: -2px; background: #39ff88; clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%); }
 #zombie-prompt { position: fixed; left: 50%; bottom: 24%; transform: translateX(-50%); z-index: 70; padding: 8px 18px; border-radius: 9px; background: rgba(0, 0, 0, .72); border: 2px solid currentColor; font-size: 18px; font-weight: 700; pointer-events: none; }
 body.touch-ui #tower-goal { top: 118px; font-size: 15px; }
 @media (max-height: 440px) { body.touch-ui #tower-goal { top: 62px; } #story-overlay .face { width: 48px; height: 48px; } }
