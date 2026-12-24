@@ -25,7 +25,7 @@ function openKillLogList() {
     ${killLog.map((k, i) => `<div class="set kill"><button class="kl-watch" data-watch="${i}">${icon(k.kind === 'melee' ? 'knife' : k.kind === 'explosive' ? 'grenade' : 'gun')}<span><b data-no-i18n>${escHtml(k.victim)}</b><small>${[escHtml(k.weapon), new Date(k.ts).toLocaleTimeString(I18N.lang === 'zh' ? 'zh-CN' : 'en', { hour: '2-digit', minute: '2-digit' }), ...how(k)].join(' · ')}</small></span></button>
       ${mark('keep', 'star', 'Favorite', i, k.favorite)}${mark('pin', 'pin', 'Pin', i, k.pinned)}${mark('drop', 'trash', 'Delete', i)}</div>`).join('') || '<p class="win-note">No kills recorded yet — go get some!</p>'}`);
   const done = () => { saveKillLogToDisk(); openKillLogList(); };
-  PVP_UI.on(panel, 'watch', i => { withPack('theater', () => { closeDialog('kill-log-panel'); openKillTheater(+i); }); });
+  PVP_UI.on(panel, 'watch', i => { withPack('theater', () => { closeDialog('kill-log-panel'); THEATER.open(+i); }); });
   PVP_UI.on(panel, 'keep', i => { killLog[i].favorite = !killLog[i].favorite; done(); });
   PVP_UI.on(panel, 'pin', i => { killLog[i].pinned = !killLog[i].pinned; autoCleanupKillLog(); done(); });
   PVP_UI.on(panel, 'drop', async i => { if (killLog[i].favorite && !await uiConfirm('This replay is favorited. Delete anyway?')) return; killLog.splice(i, 1); done(); });
