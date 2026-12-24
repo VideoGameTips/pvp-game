@@ -63104,6 +63104,15 @@ function dryFire() {
   _lastDryFire = now;
   playSoundEvent('dry_fire', { volume: 0.9, minGap: 200 });
   updateAmmoHint();
+  leaveEmptyGun();
+}
+// Not a round left for this gun, and the trigger pulled again: the other gun comes to hand, or else the melee. (You get your first gun back when you respawn.)
+function leaveEmptyGun() {
+  const has = i => (weaponAmmo[i]?.ammo || 0) + (weaponAmmo[i]?.reserve || 0) > 0;
+  if (document.getElementById('ammo-hint')?.className !== 'out' || fixedKitModeActive() || rngKit() || ['arcade', 'range', 'campaign'].includes(match?.type)) return;
+  const other = activeSlot === 'primary' ? ['secondary', selectedSecondaryIdx] : ['primary', selectedPrimaryIdx];
+  activeSlot = has(other[1]) ? other[0] : 'melee';
+  equipActiveSlot(); updateAmmoHint();
 }
 
 // A floating number for things with no running total (destructibles). Players, bots and dummies
@@ -68959,6 +68968,7 @@ socket.on('playerRespawned', p => {
   // Elim modes (1v1, 2v2, 3v3): bots stay dead until the round ends. Ignore server auto-respawns.
   if (p.autoRespawn && p.isBot && (match?.type === 'br' || match?.type === 'elim' || match?.jugg || match?.type === 'laststand' || match?.type === 'boss')) return;   // (Last Stand: the fallen come back when the wave is over)
   if (players[p.id]?.dead) _killConfirms.delete(p.id);
+  _diedAt.delete(p.id);   // (alive again: the next death counts, however soon)
   players[p.id]=p;
   if (p.id===myId) {
     isDead = false;
