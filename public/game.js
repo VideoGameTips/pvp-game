@@ -64967,9 +64967,6 @@ function updateMeleeSwing(dt) {
   meleeSwingT = Math.min(1, meleeSwingT + dt * 1000 / meleeSwingDur);
   const t = meleeSwingT;
   if (model._meleeSwingFrame) { model._meleeSwingFrame(t); return; }
-  const lerp = (a, b, s) => a + (b - a) * s;
-  let px, py, pz, rx, rz;
-
   const prof = MELEE_SWING[_meleeSwingId(selectedMeleeIdx)];
   if (prof) {
     // YXZ: turn about the vertical first, then tip up or down, then roll -- the order a wrist swings in.
@@ -64986,282 +64983,30 @@ function updateMeleeSwing(dt) {
   }
   model.rotation.order = 'XYZ';
 
-  if (meleeSwingType === 'punch' && MELEE_ITEMS[selectedMeleeIdx]?.dual && model._offHand) {
-    // DUAL PUNCH — two real objects, not one box sliding sideways. Whichever
-    // side threw last time's punch (decided once in tryMelee) sits back as
-    // the active hand; the other holds a guard pose with a small idle bob.
-    const left = !!model._punchLeft;
-    const side = left ? -1 : 1;
-    const active = left ? model._offHand : model;
-    const guard   = left ? model : model._offHand;
-    guard.position.set(-side * 0.115, -0.11 + Math.sin(t * Math.PI * 2) * 0.006, -0.235);
-    guard.rotation.set(0.05, 0, -side * 0.12);
-    if (t < 0.18) {
-      const s = t / 0.18, e = s * s;
-      px = lerp(side * 0.115, side * 0.05, e);
-      py = lerp(-0.11, -0.07, e);
-      pz = lerp(-0.235, -0.10, e);
-      rx = lerp(0.05, 0.10, e); rz = 0;
-    } else if (t < 0.40) {
-      const s = (t - 0.18) / 0.22, e = 1 - Math.pow(1 - s, 3); // explosive forward jab
-      px = lerp(side * 0.05, side * 0.09, e);
-      py = lerp(-0.07, -0.12, e);
-      pz = lerp(-0.10, -0.44, e);
-      rx = lerp(0.10, -0.05, e); rz = 0;
-    } else if ((MELEE_ITEMS[selectedMeleeIdx]?.baseId || MELEE_ITEMS[selectedMeleeIdx]?.id)==='fists' && t < .56 + (model._punchDelay || 0)*2) {
-      px=side*.09;py=-.12;pz=-.44;rx=-.05;rz=0;
-    } else {
-      const recovery=(MELEE_ITEMS[selectedMeleeIdx]?.baseId || MELEE_ITEMS[selectedMeleeIdx]?.id)==='fists' ? .56+(model._punchDelay || 0)*2 : .40;
-      const s = Math.max(0,(t - recovery) / (1-recovery)), e = s * (2 - s);
-      px = lerp(side * 0.09, side * 0.115, e);
-      py = lerp(-0.12, -0.11, e);
-      pz = lerp(-0.44, -0.235, e);
-      rx = lerp(-0.05, 0.05, e); rz = 0;
-    }
-    active.position.set(px, py, pz);
-    active.rotation.set(rx, 0, rz);
-    if (t >= 1) { active.position.set(side * 0.115, -0.11, -0.235); active.rotation.set(0.05, 0, 0); }
-    return; // both hands fully positioned already — skip the shared setter below
-
-  } else if (meleeSwingType === 'thrust') {
-    // THRUST — a lunge with real body weight behind it: winds up with a
-    // shoulder twist and a downward dip (loading the back leg), untwists
-    // through the strike, settles with a small counter-sway. Alternates the
-    // twist direction each swing so repeated thrusts don't look robotic.
-    const dir = model._thrustDir || 1;
-    if (t < 0.24) {
-      const s = t / 0.24;
-      const e = s * s;
-      px = lerp(0.10, 0.10 + 0.05 * dir, e);
-      py = lerp(-0.12, -0.15, e);            // dip — loading the strike
-      pz = lerp(-0.20, -0.07, e);            // pull back
-      rx = lerp(0, 0.20, e);
-      rz = lerp(0, 0.10 * dir, e);           // shoulder winds up
-    } else if (t < 0.55) {
-      const s = (t - 0.24) / 0.31;
-      const e = 1 - Math.pow(1 - s, 3); // cubic ease-out: fast lunge
-      px = lerp(0.10 + 0.05 * dir, 0.10 - 0.04 * dir, e); // body rotates through the thrust
-      py = lerp(-0.15, -0.10, e);            // rises as the body extends
-      pz = lerp(-0.07, -0.46, e);            // lunge forward
-      rx = lerp(0.20, -0.10, e);
-      rz = lerp(0.10 * dir, -0.08 * dir, e); // untwisting through the strike
-    } else {
-      const s = (t - 0.55) / 0.45;
-      const e = s * (2 - s); // ease in-out: smooth pull back to rest
-      px = lerp(0.10 - 0.04 * dir, 0.10, e);
-      py = lerp(-0.10, -0.12, e);
-      pz = lerp(-0.46, -0.20, e);
-      rx = lerp(-0.10, 0, e);
-      rz = lerp(-0.08 * dir, 0, e);
-    }
-
-  } else if (meleeSwingType === 'slam') {
-    // Raise up high, then crash straight down, then bounce back up to rest
-    if (t < 0.40) {
-      const s = t / 0.40;
-      const e = s * s; // ease-in: slow heavy raise
-      px = lerp(0.10, 0.07, e);
-      py = lerp(-0.12, 0.10, e);  // lift high
-      pz = lerp(-0.20, -0.15, e);
-      rx = lerp(0, -1.5, e);  // tilt all the way back over head
-      rz = lerp(0, 0.18, e);
-    } else if (t < 0.65) {
-      const s = (t - 0.40) / 0.25;
-      const e = 1 - Math.pow(1 - s, 2); // ease-out: fast slam
-      px = lerp(0.07, 0.10, e);
-      py = lerp(0.10, -0.22, e);  // crash down
-      pz = lerp(-0.15, -0.34, e);
-      rx = lerp(-1.5, 0.75, e);   // swing way forward
-      rz = lerp(0.18, 0, e);
-    } else {
-      const s = (t - 0.65) / 0.35;
-      const e = s * (2 - s);
-      px = lerp(0.10, 0.10, e);
-      py = lerp(-0.22, -0.12, e);
-      pz = lerp(-0.34, -0.20, e);
-      rx = lerp(0.75, 0, e);  rz = 0;
-    }
-
-  } else if (meleeSwingType === 'punch') {
-    // PUNCH (non-dual fallback) — fast straight jab, side alternates each
-    // swing (decided once in tryMelee, not re-toggled every frame here).
-    const side = model._punchLeft ? -1 : 1;
-    if (t < 0.18) {
-      const s = t / 0.18;
-      const e = s * s;
-      px = lerp(0.10, 0.04 * side, e);   // pull back slightly to the side
-      py = lerp(-0.12, -0.08, e);
-      pz = lerp(-0.20, -0.10, e);
-      rx = lerp(0, 0.10, e);  rz = 0;
-    } else if (t < 0.40) {
-      const s = (t - 0.18) / 0.22;
-      const e = 1 - Math.pow(1 - s, 3); // explosive forward jab
-      px = lerp(0.04 * side, 0.08, e);
-      py = lerp(-0.08, -0.12, e);
-      pz = lerp(-0.10, -0.42, e);
-      rx = lerp(0.10, -0.05, e);  rz = 0;
-    } else {
-      const s = (t - 0.40) / 0.60;
-      const e = s * (2 - s);
-      px = lerp(0.08, 0.10, e);
-      py = lerp(-0.12, -0.12, e);
-      pz = lerp(-0.42, -0.20, e);
-      rx = lerp(-0.05, 0, e);  rz = 0;
-    }
-
-  } else if (meleeSwingType === 'spin') {
-    // SPIN — full 360° rotation around the Z axis (nunchucks, yo-yo, screwdriver)
-    // No wind-up; just whip through one or two revolutions.
-    const fullRot = Math.PI * 2 * 1.5; // 1.5 spins
-    const e = t; // linear spin
-    px = 0.10 + Math.sin(t * Math.PI * 2) * 0.04;
-    py = -0.12 + Math.sin(t * Math.PI * 4) * 0.03;
-    pz = lerp(-0.20, -0.30, t * (1 - t) * 4); // push forward at mid-swing
-    rx = 0;
-    rz = fullRot * e;
-
-  } else if (meleeSwingType === 'stab') {
-    // STAB — very fast forward jab. Minimal wind-up, snap forward, snap back.
-    if (t < 0.15) {
-      const s = t / 0.15;
-      const e = s * s;
-      px = lerp(0.10, 0.12, e);
-      py = lerp(-0.12, -0.10, e);
-      pz = lerp(-0.20, -0.14, e); // tiny pull back
-      rx = lerp(0, 0.12, e);  rz = 0;
-    } else if (t < 0.45) {
-      const s = (t - 0.15) / 0.30;
-      const e = 1 - Math.pow(1 - s, 4); // very fast lunge
-      px = lerp(0.12, 0.09, e);
-      py = lerp(-0.10, -0.14, e);
-      pz = lerp(-0.14, -0.48, e); // explosive forward stab
-      rx = lerp(0.12, -0.10, e); rz = 0;
-    } else {
-      const s = (t - 0.45) / 0.55;
-      const e = s * (2 - s);
-      px = lerp(0.09, 0.10, e);
-      py = lerp(-0.14, -0.12, e);
-      pz = lerp(-0.48, -0.20, e);
-      rx = lerp(-0.10, 0, e); rz = 0;
-    }
-
-  } else if (meleeSwingType === 'bash') {
-    // BASH — shield/umbrella forward shove. Push the whole model forward without rotation.
-    if (t < 0.20) {
-      const s = t / 0.20;
-      const e = s * s;
-      px = lerp(0.10, 0.10, e);
-      py = lerp(-0.12, -0.10, e);
-      pz = lerp(-0.20, -0.10, e); // pull back to wind up
-      rx = lerp(0, -0.15, e); rz = 0;
-    } else if (t < 0.50) {
-      const s = (t - 0.20) / 0.30;
-      const e = 1 - Math.pow(1 - s, 3);
-      px = lerp(0.10, 0.10, e);
-      py = lerp(-0.10, -0.12, e);
-      pz = lerp(-0.10, -0.42, e); // explosive shield push
-      rx = lerp(-0.15, 0.05, e); rz = 0;
-    } else {
-      const s = (t - 0.50) / 0.50;
-      const e = s * (2 - s);
-      px = lerp(0.10, 0.10, e);
-      py = lerp(-0.12, -0.12, e);
-      pz = lerp(-0.42, -0.20, e);
-      rx = lerp(0.05, 0, e); rz = 0;
-    }
-
-  } else if (meleeSwingType === 'chop') {
-    // CHOP — fast vertical down-strike, less wind-up than slam (for crowbar/fire axe)
-    if (t < 0.22) {
-      const s = t / 0.22;
-      const e = s * s;
-      px = lerp(0.10, 0.09, e);
-      py = lerp(-0.12, 0.04, e);    // raise modest amount
-      pz = lerp(-0.20, -0.18, e);
-      rx = lerp(0, -0.90, e);        // tilt back ~50°
-      rz = lerp(0, 0.10, e);
-    } else if (t < 0.50) {
-      const s = (t - 0.22) / 0.28;
-      const e = 1 - Math.pow(1 - s, 3);
-      px = lerp(0.09, 0.10, e);
-      py = lerp(0.04, -0.20, e);     // chop down
-      pz = lerp(-0.18, -0.32, e);
-      rx = lerp(-0.90, 0.50, e);
-      rz = lerp(0.10, 0, e);
-    } else {
-      const s = (t - 0.50) / 0.50;
-      const e = s * (2 - s);
-      px = lerp(0.10, 0.10, e);
-      py = lerp(-0.20, -0.12, e);
-      pz = lerp(-0.32, -0.20, e);
-      rx = lerp(0.50, 0, e); rz = 0;
-    }
-
-  } else {
-    // SLASH — the default type, so this is most of the roster (bat, sabre,
-    // katana, cricket bat, golf club, and anything else not explicitly
-    // assigned one of the other types above).
-    //
-    // A diagonal wind-up-and-whack, not a flat horizontal slice: cock the
-    // weapon UP on whichever side it's currently parked, then chop diagonally
-    // DOWN and across to the other side — and STAY there. No snap back to a
-    // neutral center between swings. So a combo reads as a continuous
-    // alternating weave (parked left -> whack -> parked right -> whack ->
-    // parked left...), the way someone actually swings a bat or blade,
-    // instead of a sawtooth that resets to dead-center every single hit.
-    const side = model._slashSide || 1; // the side THIS swing ends parked on
-    const from = -side;                  // the side it starts cocked on
-    // Bigger than the first pass on every axis — wider sweep, more raise,
-    // and a much bigger blade-angle change both mid-swing and at rest.
-    const PARK_X = 0.24, COCK_X = 0.36;
-    const PARK_Y = -0.28, COCK_Y = 0.05;
-    const PARK_Z = -0.29, COCK_Z = -0.12;
-    const PARK_RX = 0.36, COCK_RX = -0.52;
-    const PARK_RZ = 1.20, COCK_RZ = 1.60;   // ~69° parked, ~92° cocked — was 47°/60°
-    if (t < 0.22) {
-      // Wind-up: raise and cock further back on the starting side. Starts
-      // from the exact values the PREVIOUS swing's settle phase ends on
-      // so back-to-back swings connect with zero pop — on the very first
-      // swing after equipping, that's just a hair off MELEE_REST_POS, not
-      // worth special-casing.
-      const s = t / 0.22;
-      const e = s * s;
-      px = lerp(0.10 + PARK_X * from, 0.10 + COCK_X * from, e);
-      py = lerp(PARK_Y, COCK_Y, e);   // raise up high
-      pz = lerp(PARK_Z, COCK_Z, e);
-      rx = lerp(PARK_RX, COCK_RX, e); // tilt back over the shoulder
-      rz = lerp(PARK_RZ * from, COCK_RZ * from, e);
-    } else if (t < 0.58) {
-      // The whack: a real diagonal chop down and across, not a lateral pass.
-      const s = (t - 0.22) / 0.36;
-      const e = 1 - Math.pow(1 - s, 2.4); // ease-out: fast, decisive
-      px = lerp(0.10 + COCK_X * from, 0.10 + PARK_X * side, e);
-      py = lerp(COCK_Y, PARK_Y, e);   // the actual downward whack
-      pz = lerp(COCK_Z, PARK_Z, e);
-      rx = lerp(COCK_RX, PARK_RX, e);
-      rz = lerp(COCK_RZ * from, PARK_RZ * side, e);
-    } else {
-      // Settle: a small bounce, then HOLD parked on `side` — no return to
-      // center. The next swing's wind-up picks up from exactly here.
-      const s = (t - 0.58) / 0.42;
-      const bump = s < 0.3 ? Math.sin((s / 0.3) * Math.PI) * 0.06 : 0;
-      px = 0.10 + PARK_X * side;
-      py = PARK_Y + bump;
-      pz = PARK_Z + bump * 0.4;
-      rx = PARK_RX - bump * 0.6;
-      rz = PARK_RZ * side;
-    }
-    model.position.set(px, py, pz);
-    model.rotation.set(rx, 0, rz);
-    return; // parked pose is the resting pose now — skip the rest-snap below
+  const mix = (from, to, s) => from.map((v, i) => v + (to[i] - v) * s), put = (m, [x, y, z, rx, rz]) => { m.position.set(x, y, z); m.rotation.set(rx, 0, rz); };
+  if (meleeSwingType === 'punch' && model._offHand) {
+    // Two fists, two real objects. The side that throws was decided once, in tryMelee; the other holds a guard with a small bob.
+    const side = model._punchLeft ? -1 : 1, item = MELEE_ITEMS[selectedMeleeIdx], hold = (item.baseId || item.id) === 'fists' ? .56 + (model._punchDelay || 0) * 2 : .40;
+    const rest = [side * .115, -.11, -.235, .05, 0], back = [side * .05, -.07, -.10, .10, 0], out = [side * .09, -.12, -.44, -.05, 0];
+    put(side < 0 ? model : model._offHand, [-side * .115, -.11 + Math.sin(t * Math.PI * 2) * .006, -.235, .05, -side * .12]);
+    const s = Math.max(0, (t - hold) / (1 - hold));
+    put(side < 0 ? model._offHand : model, t < .18 ? mix(rest, back, (t / .18) ** 2) : t < .40 ? mix(back, out, 1 - (1 - (t - .18) / .22) ** 3) : mix(out, rest, s * (2 - s)));
+    return;
   }
-
-  model.position.set(px, py, pz);
-  model.rotation.set(rx, 0, rz);
-
-  if (t >= 1) {
-    model.position.copy(MELEE_REST_POS);
-    model.rotation.set(0, 0, 0);
+  if (meleeSwingType === 'chop') {          // the trowel: up over the shoulder, straight down, back to rest
+    const rest = [.10, -.12, -.20, 0, 0], up = [.09, .04, -.18, -.90, .10], down = [.10, -.20, -.32, .50, 0], s = Math.max(0, (t - .5) / .5);
+    put(model, t < .22 ? mix(rest, up, (t / .22) ** 2) : t < .50 ? mix(up, down, 1 - (1 - (t - .22) / .28) ** 3) : mix(down, rest, s * (2 - s)));
+    return;
+  }
+  // The baguette: cocked up on the side it is parked, whacked down and across to the other, and it stays there. The next one
+  // starts from exactly that spot: a weave from side to side, the way somebody really swings a bat.
+  const side = model._slashSide || 1;
+  const parked = s => [.10 + .24 * s, -.28, -.29, .36, 1.20 * s], cocked = s => [.10 + .36 * s, .05, -.12, -.52, 1.60 * s];
+  if (t < .22) put(model, mix(parked(-side), cocked(-side), (t / .22) ** 2));
+  else if (t < .58) put(model, mix(cocked(-side), parked(side), 1 - (1 - (t - .22) / .36) ** 2.4));
+  else {
+    const s = (t - .58) / .42, bump = s < .3 ? Math.sin(s / .3 * Math.PI) * .06 : 0, [x, y, z, rx, rz] = parked(side);
+    put(model, [x, y + bump, z + bump * .4, rx - bump * .6, rz]);
   }
 }
 
