@@ -86,7 +86,6 @@
     'Medkit: heals you': '医疗包：回血', 'Grenade: hold the button, let go to throw': '手雷：按住，松开就扔', 'Hit them': '用近战打', 'Change your weapons': '换武器',
     // the screens every player passes: first screen, lobby, settings, record, modes, countdown, end
     'STEALTH': '潜行', 'STATS': '战绩',
-    'WASD · MOVE | SPACE · JUMP | SHIFT · SLIDE | CTRL/C · CROUCH | MOUSE · AIM | LMB · USE | E · ADS | Q / 1-4 · SLOTS | R · RELOAD | G · ABILITY | Z / X · CHAT | TAB · SCORES | F · USE VEH/C4 | 📱 JOYSTICK + JUMP / SLIDE / CROUCH BUTTONS': 'WASD 走路 | 空格 跳 | Shift 滑铲 | Ctrl/C 蹲下 | 鼠标 瞄准 | 左键 使用 | E 开镜 | Q / 1-4 换武器 | R 换弹 | G 技能 | Z / X 聊天 | Tab 比分 | F 上车 / C4 | 📱 摇杆 + 跳 / 滑 / 蹲 按钮',
     'THE NEXUS': '枢纽大厅', 'Elevators on both sides': '两边有电梯', 'Training downstairs': '楼下是训练场', 'Sky Deck upstairs': '楼上是天台',
     'HYPERREALISTIC': '超真实', 'For fun: huge shake, flash, smoke, impacts, and pressure. Not recommended for competitive play.': '好玩用的：晃动、闪光、烟雾、冲击都很夸张。认真比赛别开。',
     'MUSIC': '音乐', 'Off unless you choose: see the skins other players have painted themselves. Off, everyone is in the standard skins.': '打开就能看到别的玩家自己画的皮肤。关着的时候，大家都穿标准皮肤。',
@@ -130,7 +129,7 @@
     'Got him on the ropes!': '他撑不住了！', 'Pressing the advantage!': '趁机追上去！', "Now's the time!": '就是现在！', 'MELEE!': '近战！', 'RAAAH!': '哇呀呀！', 'INCOMING!': '来了！', 'Behind cover!': '我躲好了！', 'Hiding!': '藏起来！', 'Wait...': '等等……',
     'I see him!': '看到他了！', 'Target!': '发现目标！', 'There!': '在那儿！', 'GOT ONE!': '打倒一个！', 'Down!': '倒了！', 'Kill confirmed!': '确认击倒！', 'Holding position': '守在这儿', 'Long range': '远距离', 'Scoping in': '开镜了', 'Holding here': '我守这里', 'Defensive': '防守中', 'Where are you...': '你在哪儿……', 'Hunting': '找人中', 'Come out!': '出来！',
     // lobby bar, backpack and wrap boxes
-    'WEAPONS': '武器',
+    'OPEN ({n})': '打开（{n}）', 'None yet': '还没有', 'Scores': '比分', 'Use': '使用',     'WEAPONS': '武器',
     'BACKPACK': '背包',
     'SETTINGS': '设置',
     'Lobby menu': '大厅菜单',
@@ -165,7 +164,7 @@
     'Clear all': '全部清除',
         'Fighter {n}': '战士 {n}',
     'Deployment: {n} / {max}': '部署：{n} / {max}',
-    'BLUE {n}': '蓝队 {n}',
+    'BLUE {n}': '蓝队 {n}', 'press {k} to start': '按 {k} 开打', 'tap START to start': '点「开打」',
     'RED {n}': '红队 {n}',
     'Battle paused': '战斗已暂停',
     'Battle in progress': '战斗进行中',
@@ -724,7 +723,6 @@
     'KILLCAM (AFTER YOU DIE)': '击杀回放（阵亡后）', 'REPLAY': '回放', 'LIVE VIEW': '实时视角',
     'That key is reserved.': '这个键已被保留。',
     'Click a key, then press the new one. Esc cancels. Taking a key that is already in use swaps the two actions.': '点一个键，再按下新的键。按 Esc 取消。如果新键已经有别的用处，两个会互换。',
-    '🗑 F · SWAP WEAPONS': '🗑 F · 换武器',
     'SCOREBOARD': '计分板', 'NAME': '名字', 'KILLS': '击杀', 'DEATHS': '阵亡', 'HP': '生命',
     'YOU DIED': '你阵亡了',
     'Respawning in 3s...': '3 秒后复活…',
@@ -765,8 +763,6 @@
     'played with you': '一起打过',
     'Chill zone · ⚔️ DUEL picks your 1V1 · the blue/red pads run 2V2 and 3V3':
       '休闲区 · 点「⚔️ 约战」挑人单挑 · 站上红蓝台子打 2V2 / 3V3',
-    '⚔️ {area} · 🟦 {b}/{n} · 🟥 {r}/{n} · press F to start': '⚔️ {area} · 🟦 {b}/{n} · 🟥 {r}/{n} · 按 F 开打',
-    '⚔️ {area} · 🟦 {b}/{n} · 🟥 {r}/{n} · tap START to start': '⚔️ {area} · 🟦 {b}/{n} · 🟥 {r}/{n} · 点「开打」',
     // ⚔️ challenging a real player in The Nexus (#46)
     'REAL PLAYERS HERE ({n})': '大厅里的真人玩家（{n}）',
     'Nobody else is in The Nexus right now — send a friend the link.': '枢纽大厅现在只有你——把链接发给朋友一起玩。',

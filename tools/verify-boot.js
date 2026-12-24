@@ -7332,8 +7332,8 @@ if (ok && process.argv.includes('--mobile')) {
   need(/body\.touch-ui #match-loadout-btn \{[^}]*top: 8px; bottom: auto; transform: none/.test(html), 'Loadout sits in the top-left corner on a phone');
   need(/body\.touch-ui #killfeed\{[^}]*right:auto/.test(js), 'the kill feed is on the left on a phone');
   need(/\.lobby-actions \{ position: sticky/.test(fs.readFileSync(path.join(__dirname, '..', 'public', 'windows.css'), 'utf8')), 'READY stays on screen in the match lobby');
-  need(/body\.touch-ui #lobby-record-btn \{ top: 54px; left: 8px/.test(hub), 'STATS has a row of its own');
-  need(/max-height: 500px\)[\s\S]*grid-auto-rows: 100px/.test(hub), 'small loadout tiles on a sideways phone');
+  need(/#lobby-top, #lobby-bar \{ position: fixed/.test(fs.readFileSync(path.join(__dirname, '..', 'public', 'lobby-menu.css'), 'utf8')), 'MODES, DUEL and STATS stand in one row');
+  need(/max-height: 500px\)[\s\S]*\.loadout-card \{ height: 104px/.test(hub), 'small loadout tiles on a sideways phone');
   // a button the code binds at load must exist, or every control bound after it dies
   for (const m of js.matchAll(/^document\.getElementById\('([\w-]+)'\)\.addEventListener/gm)) need(html.includes('id="' + m[1] + '"'), 'index.html is missing #' + m[1]);
   console.log('MOBILE checks: no zoom-out after turning the phone, nothing in the middle of the view, READY and the loadout on screen');

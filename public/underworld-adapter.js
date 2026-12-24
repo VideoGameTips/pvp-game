@@ -203,7 +203,7 @@
       if(!loadoutReady()){const d=defaultLoadoutIdx();selectedPrimaryIdx=d.p;selectedSecondaryIdx=d.s;selectedMeleeIdx=d.m;selectedSupportIdx=d.u;}
       sanitizeLoadoutSlots();gameStarted=true;isDead=false;inLobby=false;if(players[myId])players[myId].team='ally';resetCombatResources();clearPlayerStatusEffects();
       for(const id of ['mode-screen','overlay','match-over-screen','death-screen','waiting-screen','loadout-screen']){const e=document.getElementById(id);if(e)e.style.display='none';}
-      spawnGameBots();equipActiveSlot();startLoop();showLobbyModesButton(false);showLobbyDuelButton(false);showFloatingSettingsButton(true);
+      spawnGameBots();equipActiveSlot();startLoop();showLobbyModesButton(false);showFloatingSettingsButton(true);
     },
     routes,place(p){camera.position.set(p.x,1.65,p.z);faceToward(0,0);slamState=null;playerYVel=0;socket.emit('resetSelf',{x:p.x,z:p.z,mode:'underworld'});grantSpawnShield(2500);},
     companion(name,p){

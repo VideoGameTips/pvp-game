@@ -1,47 +1,31 @@
-/* 🛋️ The lobby's bottom bar and the backpack (lobby-menu.js). */
-#lobby-bar { position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 90; display: flex; gap: 8px; }
-#lobby-bar[hidden] { display: none; }
-#lobby-bar button { display: flex; align-items: center; justify-content: center; gap: 9px; min-width: 150px; min-height: 52px; padding: 8px 16px; background: #0d1420e6; color: #eef4ff; border: 2px solid #5b83c4; border-radius: 8px; font: 700 14px/1 system-ui, sans-serif; letter-spacing: 2px; cursor: pointer; box-shadow: 0 3px 14px #0008; touch-action: manipulation; }
-#lobby-bar button:hover, #lobby-bar button:focus-visible { background: #1b2b47; border-color: #8fb6ff; }
-#lobby-bar button { white-space: nowrap; }
-#lobby-bar #lobby-sushi-btn { min-width: 0; border-color: #ff7a59; background: #241610e6; }
-#lobby-bar #lobby-sushi-btn kbd { background: #ff7a59; }
-body.touch-ui #lobby-bar #lobby-sushi-btn { min-width: 48px; }
-body.touch-ui #lobby-bar #lobby-sushi-btn span { display: none; }
-#lobby-bar kbd { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 4px; background: #5b83c4; color: #0d1420; font: 700 12px/1 system-ui, sans-serif; letter-spacing: 0; }
+/* The lobby (lobby-menu.js): MODES, DUEL, STATS along the top, WEAPONS, BACKPACK, SETTINGS along the bottom, and the keys. Buttons: .hud-btn in windows.css. */
+#lobby-top, #lobby-bar { position: fixed; z-index: 90; display: flex; gap: 8px; }
+#lobby-top[hidden], #lobby-bar[hidden] { display: none; }
+#lobby-top { z-index: 60; left: max(14px, env(safe-area-inset-left)); top: max(14px, env(safe-area-inset-top)); }
+#lobby-bar { left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); }
+#lobby-bar .hud-btn { min-width: 150px; min-height: 52px; }
+#lobby-bar #lobby-sushi-btn { min-width: 0; }
+#controls-hint { position: absolute; left: 50%; bottom: 76px; transform: translateX(-50%); display: flex; gap: 14px; padding: 6px 12px; border-radius: var(--w-r); background: var(--h-bg); color: var(--w-text); font: 600 14px/22px var(--w-face); white-space: nowrap; }
+#controls-hint span { display: flex; align-items: center; gap: 6px; }
+@media (max-width: 1150px) { #controls-hint span:nth-child(n + 5) { display: none; } }
 /* Phones: JUMP and SLIDE are bottom right, so the bar sits a little left of centre; held upright it goes above them. */
-body.touch-ui #lobby-bar { left: calc(50% - 38px); gap: 5px; bottom: max(8px, env(safe-area-inset-bottom)); }
-body.touch-ui #lobby-bar button { min-width: 0; min-height: 44px; padding: 6px 8px; font-size: 14px; letter-spacing: 0; }
-@media (orientation: portrait) { body.touch-ui #lobby-bar { left: 50%; bottom: calc(196px + env(safe-area-inset-bottom)); } }
-body.touch-ui #lobby-bar kbd { display: none; }
+body.touch-ui #lobby-top { left: max(8px, env(safe-area-inset-left)); top: max(6px, env(safe-area-inset-top)); gap: 6px; }
+body.touch-ui #lobby-bar { left: calc(50% - 38px); gap: 6px; bottom: max(8px, env(safe-area-inset-bottom)); }
+body.touch-ui #lobby-bar .hud-btn { min-width: 48px; min-height: 44px; }
+body.touch-ui #lobby-bar #lobby-sushi-btn span { display: none; }
+@media (orientation: portrait) { body.touch-ui #lobby-bar { left: 50%; bottom: calc(196px + env(safe-area-inset-bottom)); } body.touch-ui.lobby-unarmed #btn-interact { bottom: calc(254px + env(safe-area-inset-bottom)); } body.touch-ui.lobby-unarmed #lobby-prompt { bottom: calc(326px + env(safe-area-inset-bottom)); } }
+body.touch-ui #controls-hint { display: none; }
+#lobby-prompt { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); z-index: 55; }
 
 /* Nothing in your hands: no ammo, no weapon slots, no fire / aim / reload buttons. Settings lives on the bar. */
-body.lobby-unarmed #ammo, body.lobby-unarmed #ammo-hint, body.lobby-unarmed #weapon-selector, body.lobby-unarmed #floating-settings-btn,
+body.lobby-unarmed #kills, body.lobby-unarmed #ammo, body.lobby-unarmed #ammo-hint, body.lobby-unarmed #weapon-selector, body.lobby-unarmed #floating-settings-btn,
 body.lobby-unarmed #btn-fire, body.lobby-unarmed #btn-ads, body.lobby-unarmed #btn-reload-mobile, body.lobby-unarmed #btn-ability,
 body.lobby-unarmed #btn-prev-weapon, body.lobby-unarmed #btn-next-weapon { display: none !important; }
-body.lobby-unarmed:not(.touch-ui) #lobby-prompt { bottom: 96px !important; }
+body.lobby-unarmed:not(.touch-ui) #lobby-prompt { bottom: 122px; }
 
-#backpack-panel { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 9940; width: min(880px, calc(100vw - 20px)); max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px); display: none; flex-direction: column; background: #11151d; border: 2px solid #5b83c4; border-radius: 10px; color: #eef4ff; font-family: system-ui, sans-serif; box-shadow: 0 10px 40px #000a; }
-#backpack-panel header { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-bottom: 1px solid #2c3a52; }
-#backpack-panel h2 { margin: 0; font-size: 18px; letter-spacing: 4px; }
-#backpack-panel .bp-donuts { margin-left: auto; color: #ffd476; font-weight: 700; }
-#backpack-panel button { font-family: inherit; cursor: pointer; touch-action: manipulation; }
-#backpack-panel button:disabled { opacity: .4; cursor: not-allowed; }
-#backpack-panel [data-close] { min-width: 40px; min-height: 40px; background: #3a1a1a; color: #ff9a9a; border: 1px solid #ff5555; border-radius: 5px; }
-#backpack-panel .bp-body { overflow-y: auto; overscroll-behavior: contain; padding: 14px 16px; }
-#backpack-panel .bp-boxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
-#backpack-panel article { background: #182030; border: 2px solid var(--accent); border-radius: 8px; padding: 12px; text-align: center; }
-#backpack-panel .bp-crate { width: 64px; height: 46px; margin: 2px auto 8px; border-radius: 6px; background: linear-gradient(#2d3a4f 0 38%, var(--accent) 38% 46%, #232d40 46%); box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 60%, transparent); }
-#backpack-panel article h3 { margin: 0; font-size: 14px; letter-spacing: 1px; }
-#backpack-panel article p { margin: 5px 0; font-size: 13px; color: #a9b6ca; }
-#backpack-panel .bp-count b { color: #fff; font-size: 13px; }
-#backpack-panel .bp-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 8px; }
-#backpack-panel .bp-actions button { min-height: 38px; padding: 6px 12px; background: #22304a; color: #eef4ff; border: 1px solid var(--accent); border-radius: 5px; font-size: 13px; font-weight: 700; }
-#backpack-panel .bp-head { margin: 18px 0 8px; font-size: 13px; letter-spacing: 3px; color: #8fb6ff; }
-#backpack-panel .bp-wraps { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
-#backpack-panel .bp-wraps button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px; background: #182030; color: #eef4ff; border: 1px solid var(--accent); border-radius: 6px; font-size: 12px; }
-#backpack-panel .bp-wraps button[aria-pressed="true"] { outline: 3px solid #7cf0c8; outline-offset: 1px; }
-#backpack-panel .bp-wraps i { display: block; width: 100%; height: 22px; border-radius: 4px; }
-#backpack-panel .bp-wraps span { font-size: 13px; color: #a9b6ca; }
-#backpack-panel .bp-wraps em { font-size: 13px; font-style: normal; color: #7cf0c8; letter-spacing: 1px; }
-#backpack-panel .bp-empty { color: #a9b6ca; font-size: 14px; }
+/* The backpack: a window of windows.css. */
+.bp-boxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.bp-box { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px; border: 1px solid var(--w-line); border-top: 4px solid var(--tint); border-radius: var(--w-r); background: var(--w-raise); text-align: center; }
+.bp-box > .ico { width: 44px; height: 44px; color: var(--tint); } .bp-box h3 { margin: 0; color: var(--w-text); font-size: 16px; } .bp-box p { margin: 0; color: var(--w-dim); font-size: 14px; }
+.bp-box .btn { width: 100%; min-height: 44px; padding: 0 10px; } .bp-box p + .btn { margin-top: auto; }
+@media (max-width: 700px) { .bp-boxes { grid-template-columns: 1fr 1fr; } }

@@ -61959,7 +61959,7 @@ function syncLobbyStats(on) {
   const fill = document.getElementById('ls-fill'); if (fill) fill.style.width = Math.round(into / span * 100) + '%';
   const st = u.winStreak || 0;
   set('ls-n', String(st));
-  set('ls-fire', st >= 10 ? '🔥🔥🔥' : st >= 5 ? '🔥🔥' : st >= 1 ? '🔥' : '🧊');
+  const flames = document.getElementById('ls-fire'); if (flames) flames.innerHTML = PVP_ICON('bolt').repeat(st >= 10 ? 3 : st >= 5 ? 2 : 1);
   set('ls-best', (u.bestStreak || 0) > 0 ? 'BEST ' + u.bestStreak : '');
   const row = document.getElementById('ls-streak');
   if (row) { row.classList.toggle('hot', st >= 3); row.classList.toggle('cold', st === 0); }
@@ -69657,7 +69657,9 @@ function updateTrashcanProximity() {
 
 function setInteractVisible(v) {
   const hint = document.getElementById('interact-hint');
-  if (hint) hint.style.display = v ? 'block' : 'none';
+  if (!hint) return;
+  hint.style.display = v ? 'flex' : 'none';
+  if (v) hint.innerHTML = `<kbd data-no-i18n>${keyLabel(keyBoundTo('interact'))}</kbd><span>Change your weapons</span>`;
 }
 // The on-screen stand-in for F (runs every frame; writes only on change): SWAP at a
 // trashcan, DUEL in The Nexus wherever F would start a duel. Phones had no way to duel.
@@ -80336,7 +80338,6 @@ function teardownMatchWorld() {
     const el = document.getElementById(id); if (el) el.style.display = 'none';
   }
   showLobbyModesButton(false);
-  showLobbyDuelButton(false);
   showFloatingSettingsButton(false);
   showLobbyPrompt(null);
 }
@@ -80386,43 +80387,14 @@ function rematchSameMode() {
 }
 // Floating "MODES" button — only visible while you're chilling in The Nexus.
 function showLobbyModesButton(show) {
+  const bar = document.getElementById('lobby-top');
   window.PVP_PLAYER_RECORD?.showLobbyButton(show);
-  let btn = document.getElementById('lobby-modes-btn');
-  if (!btn) {
-    btn = document.createElement('button');
-    btn.id = 'lobby-modes-btn';
-    btn.textContent = '🎮 MODES';
-    btn.style.cssText = 'position:fixed;top:14px;left:14px;z-index:60;'
-      + 'padding:9px 22px;background:rgba(20,16,28,0.85);color:#aaffaa;border:2px solid #aaffaa;'
-      + 'border-radius:6px;font-family:inherit;font-size:14px;font-weight:bold;letter-spacing:3px;'
-      + 'cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,0.5);';
-    btn.addEventListener('click', openModeMenu);
-    btn.addEventListener('touchstart', e => { e.preventDefault(); openModeMenu(); }, { passive: false });
-    document.body.appendChild(btn);
-  }
-  btn.style.display = show ? 'block' : 'none';
+  const stats = document.getElementById('lobby-record-btn');   // (made by player-record.js)
+  if (stats && stats.parentElement !== bar) { stats.className = 'hud-btn'; stats.innerHTML = PVP_ICON('stats') + '<span>STATS</span>'; bar.append(stats); }
+  bar.hidden = !show;
 }
-
-// ── ⚔️ DUEL picker (#31) ─────────────────────────────────────────────────────
-// The lobby's own button for picking a 1V1 opponent: people you have fought, the
-// ones with the best record against you, whoever is up for a fight right now, and
-// the whole cast. Deliberate, and it waits for you — unlike the old walk-up prompt.
-function showLobbyDuelButton(show) {
-  let btn = document.getElementById('lobby-duel-btn');
-  if (!btn) {
-    btn = document.createElement('button');
-    btn.id = 'lobby-duel-btn';
-    btn.textContent = '⚔️ DUEL';
-    btn.style.cssText = 'position:fixed;top:14px;left:170px;z-index:60;'
-      + 'padding:9px 18px;background:rgba(28,16,16,0.85);color:#ffcc55;border:2px solid #ffcc55;'
-      + 'border-radius:6px;font-family:inherit;font-size:14px;font-weight:bold;letter-spacing:3px;'
-      + 'cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,0.5);';
-    btn.addEventListener('click', openDuelPicker);
-    btn.addEventListener('touchstart', e => { e.preventDefault(); openDuelPicker(); }, { passive: false });
-    document.body.appendChild(btn);
-  }
-  btn.style.display = show ? 'block' : 'none';
-}
+bindTap(document.getElementById('lobby-modes-btn'), openModeMenu);
+bindTap(document.getElementById('lobby-duel-btn'), () => openDuelPicker());     // (lobby-windows.js)
 // Characters you have met, newest first, with what happened.
 function duelRecentRivals(limit = 4) {
   const mem = loadCharMemory();
@@ -80775,14 +80747,10 @@ function showLobbyPrompt(txt) {
   let el = document.getElementById('lobby-prompt');
   if (!el) {
     el = document.createElement('div');
-    el.id = 'lobby-prompt';
-    el.style.cssText = 'position:fixed;bottom:90px;left:50%;transform:translateX(-50%);z-index:55;'
-      + 'padding:10px 20px;background:rgba(16,12,22,0.85);color:#ffe9a8;border:2px solid #ffcc55;'
-      + 'border-radius:8px;font-family:inherit;font-size:16px;font-weight:bold;letter-spacing:1px;'
-      + 'box-shadow:0 2px 14px rgba(0,0,0,0.6);pointer-events:none;text-align:center;';
+    el.id = 'lobby-prompt'; el.className = 'hud-say';
     document.body.appendChild(el);
   }
-  if (txt) { el.textContent = txt; el.style.display = 'block'; }
+  if (txt) { el.textContent = txt; el.style.display = 'flex'; }
   else el.style.display = 'none';
 }
 // Clear every bot's duel-slot assignment so they go back to wandering.
@@ -81031,7 +80999,7 @@ function updateLobbyInteractions() {
   if (area) {
     stageDuelBots(area, side);
     const s = countSeated(area, side);
-    showLobbyPrompt(`⚔️ ${area.label} · 🟦 ${s.blue}/${area.perTeam} · 🟥 ${s.red}/${area.perTeam} · ${fKeyHint(false)} to start`);
+    showLobbyPrompt(`${area.label} · BLUE ${s.blue}/${area.perTeam} · RED ${s.red}/${area.perTeam} · ${fKeyHint(false)} to start`);
   } else showLobbyPrompt(lobbyServiceHere?lobbyServiceHere.label+' / '+fKeyHint(false):null);
 }
 // F pressed in the lobby → start the staged duel, or challenge the nearest member.
@@ -81066,7 +81034,6 @@ function startDuel(modeId, picks, opts = {}) {
   lobbyActiveArea = null; lobbyPlayerSide = null; lobbyPadHere = null;
   showLobbyPrompt(null);
   showLobbyModesButton(false);
-  showLobbyDuelButton(false);
   const hud = document.getElementById('match-hud'); if (hud) hud.style.display = 'flex';
   picks = picks || {};
   // These picks belong to this duel only. They used to stay in window.PVP_* afterwards,
@@ -81442,7 +81409,6 @@ function selectMode(modeId) {
     requestPointerLockSafe();
     startLoop();
     showLobbyModesButton(true); // 🎮 floating button back to the mode menu
-    showLobbyDuelButton(true);  // ⚔️ pick who you want to 1V1 (#31)
     showFloatingSettingsButton(true);
   } else if (modeId === 'm4_tower' || modeId === 'm4_tower_big' || modeId === 'm4_tower_super') {
     applyM4TowerKit();

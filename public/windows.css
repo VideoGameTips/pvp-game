@@ -4,6 +4,7 @@
   --w-page: #100c0a; --w-bg: #1a1411; --w-raise: #261e19; --w-line: #473a31;
   --w-text: #f6f0e7; --w-dim: #c2b5a6; --w-accent: #ff7a59; --w-main: linear-gradient(135deg, #ff9b74, #ff7a59); --w-on-accent: #1b100c;
   --w-good: #8fe3ae; --w-gold: #ffd16b; --w-bad: #ff9b8b;
+  --h-bg: #100c0ad9; --h-line: #f6f0e740;                         /* what lies on the picture of the game */
   --w-R: 16px; --w-r: 11px; --w-shadow: 0 18px 60px rgba(0, 0, 0, .6);
   --w-face: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
   --w-font: 500 15px/1.5 var(--w-face);
@@ -237,3 +238,23 @@ textarea.field { padding: 10px 12px; resize: vertical; }
   .page-bar { gap: 11px; } .pills { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .shelf { grid-template-columns: 1fr 1fr; } .shop-item > img { height: 96px; }
   .wheel-side { grid-template-columns: minmax(0, 300px); gap: 18px; }
 }
+
+/* A question in the middle, above everything (uiDialog). */
+.ui-dialog-wrap { position: fixed; inset: 0; z-index: 100000; display: flex; align-items: center; justify-content: center; box-sizing: border-box; padding: 16px; background: rgba(0, 0, 0, .6); }
+.ui-dialog { box-sizing: border-box; width: min(420px, 100%); padding: 22px; border: 1px solid var(--w-line); border-radius: var(--w-R); background: var(--w-bg); box-shadow: var(--w-shadow); color: var(--w-text); font: var(--w-font); font-size: 16px; }
+.ui-dialog-msg { max-height: 55vh; margin-bottom: 18px; overflow-y: auto; white-space: pre-line; }
+.ui-dialog-input { box-sizing: border-box; width: 100%; min-height: 46px; margin: 0 0 16px; padding: 0 13px; border: 1px solid var(--w-line); border-radius: var(--w-r); background: var(--w-page); color: var(--w-text); font: inherit; }
+.ui-dialog-btns { display: flex; justify-content: flex-end; gap: 10px; }
+.ui-dialog-btns button { min-width: 92px; min-height: 46px; padding: 0 18px; border: 1px solid var(--w-line); border-radius: var(--w-r); background: var(--w-raise); color: var(--w-text); font: inherit; font-weight: 700; cursor: pointer; }
+.ui-dialog-btns .ui-ok { border: 0; background: var(--w-main); color: var(--w-on-accent); }
+.ui-dialog :is(button, input):focus-visible { outline: 3px solid var(--w-text); outline-offset: 2px; }
+@media (max-width: 480px) { .ui-dialog-btns button { flex: 1; } }
+
+/* Buttons that lie on the game: the lobby's rows. */
+.hud-btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 15px; border: 1px solid var(--h-line); border-radius: var(--w-r); background: var(--h-bg); color: var(--w-text); font: 700 15px/1 var(--w-face); white-space: nowrap; cursor: pointer; touch-action: manipulation; }
+.hud-btn:hover, .hud-btn:focus-visible { border-color: var(--w-accent); background: var(--w-raise); }
+.hud-btn[hidden] { display: none; }
+.hud-btn kbd, .hud-say kbd, #controls-hint kbd { display: inline-grid; place-items: center; box-sizing: border-box; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 6px; background: var(--w-text); color: var(--w-page); font: 700 13px/1 var(--w-face); }
+body.touch-ui .hud-btn { padding: 0 11px; font-size: 14px; } body.touch-ui .hud-btn kbd { display: none; }
+/* What a key would do here, in the lower middle. */
+.hud-say { display: flex; align-items: center; gap: 9px; padding: 10px 18px; border: 1px solid var(--w-gold); border-radius: var(--w-r); background: var(--h-bg); color: var(--w-text); font: 700 16px/1.4 var(--w-face); white-space: nowrap; pointer-events: none; }
