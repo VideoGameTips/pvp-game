@@ -100,7 +100,7 @@ function sunFor(mesh, own) {
   mesh.traverse(o => { if (o.isMesh) { o._casts ??= o.castShadow; o.castShadow = own && o._casts; } });
 }
 function beforeRender(view = camera) {
-  if (!crowded()) { tubes?.forEach(mesh => { mesh.visible = false; }); if (far) { far.figures.visible = far.hats.visible = far.shades.visible = false; for (const bot of gameBots) sunFor(remoteMeshes[bot.id], true); } return; }
+  if (!crowded()) { near.length = 0; tubes?.forEach(mesh => { mesh.visible = false; }); if (far) { far.figures.visible = far.hats.visible = far.shades.visible = false; for (const bot of gameBots) sunFor(remoteMeshes[bot.id], true); } return; }
   const { lookOf, wears, figures, hats, shades } = far ||= farPeople();
   const zoom = Math.tan((view.fov || 75) * Math.PI / 360) / Math.tan(75 * Math.PI / 360);   // through a scope a far bot is big: draw it in full
   shotsInOne(view); near.length = 0;

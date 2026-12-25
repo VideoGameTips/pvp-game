@@ -68,9 +68,11 @@
     nextMap = from[Math.floor(Math.random() * from.length)] || 'auto';
     getReady();
   }
-  function getReady() {                                   // everything PLAY needs, ahead of time: its files, and as long as nobody plays the map as well
+  // Everything PLAY needs, ahead of time: its files, and as long as nobody plays the map as well. Not the big maps, for somebody who only looks at their
+  // picture in the menu: built, they are 100 MB.
+  function getReady() {
     const map = ownMapOf(config()) || nextMap, packs = [QUICK.first, modePack(QUICK.mode), SETS.isParty(QUICK.mode) && 'party', HILL_MAPS.has(map) && 'war'].filter(name => PACKS[name]);
-    packs.reduce((before, name) => before.then(() => needPack(name)), Promise.resolve()).then(() => { if (map !== 'auto') buildSoon(map); }, () => {});      // (when the line is down, PLAY asks again and says so)
+    packs.reduce((before, name) => before.then(() => needPack(name)), Promise.resolve()).then(() => { if (map !== 'auto') (SETS.groups.length > 1 && HILL_MAPS.has(map) ? fetchSoon : buildSoon)(map); }, () => {});      // (when the line is down, PLAY asks again and says so)
   }
   // Another group of the menu is open. Its map and files are not fetched for somebody who only looks through the pictures.
   let lookedAt = 0;

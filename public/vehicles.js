@@ -420,10 +420,11 @@ function buildMesh(kind) {
   return at < 0 ? makeMesh(kind) : stock.splice(at, 1)[0];
 }
 // The models a map wants are made while the map itself is, behind its bar: sixty in one go, on the way in, stopped the page for two seconds.
-const stock = [];
+const stock = []; let stockOf = '';      // for which map
 function* stockUp(id) {
   const custom = MAP_GROUPS[id]?.userData.vehiclePads, twice = list => [...list, ...list].map(pad => pad[0]);
   if (stock.length || (built && MAP === id) || !(custom || id === 'vastlands')) return;
+  stockOf = id;
   const kinds = (custom ? custom(KINDS).map(pad => pad[0]) : [...twice(PADS), ...twice(AIR_PADS), ...(window.PVP_BASES?.pads() || []).map(pad => pad[0])]).filter(kind => KINDS[kind]);
   for (const [i, kind] of kinds.entries()) {
     const { g, refs } = makeMesh(kind), scheme = custom ? i % CAMOS.length : schemeOf(kind, i), coat = KINDS[kind].camo || CAMOS[scheme];
@@ -759,6 +760,13 @@ function scrap() {
     for (const root of [v.g, ...(v.parts || [])]) root.traverse(o => { if (o.isMesh && o.geometry !== v.lo?.geometry) { o.geometry.dispose(); for (const m of [].concat(o.material)) if (m !== loMat) m.dispose(); } });
   }
   fleet = []; built = false;
+}
+// Their map has been taken down (map-loader.js): they are as heavy as the map itself, so they go with it, and those that were made for it and never used.
+function mapGone(id) {
+  if (id === stockOf) stock.length = 0;
+  if (id !== MAP || !built || onMap) return;
+  scrap();
+  if (!stock.length) { for (const plain of loCache.values()) plain.dispose(); loCache.clear(); }      // (their plain copies for far away)
 }
 function reset() {
   if (mine) leave();
@@ -2142,7 +2150,7 @@ for (const ev of ['touchend', 'touchcancel']) document.addEventListener(ev, e =>
 
 const API = { T, near, blocked, treeAt, bound, crash, explode, velocityOf, fly: driveJet, hover: driveHeli, dress, say: showAnnouncement };
 window.PVP_VEHICLES = {
-  addAircraft, stockUp, putAway, tick, drive, reset, key, interact, toggleView, toggleFlightMode, absorb, leave, struck, blast, bigBoom, boom, crash,
+  addAircraft, stockUp, mapGone, putAway, tick, drive, reset, key, interact, toggleView, toggleFlightMode, absorb, leave, struck, blast, bigBoom, boom, crash,
   near: () => !!nearest(),
   fire: () => { trig[0] = true; },
   viewCamera: () => (third || mine?.tumble ? viewCam : camera),

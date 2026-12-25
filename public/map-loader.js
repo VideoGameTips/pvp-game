@@ -331,6 +331,7 @@ function thingsOnCard(group, into = new Set()) {       // every shape, material 
 function takeDownMap(id) {
   const plan = MAP_PLANS[id], G = MAP_GROUPS[id];
   if (!plan?.undo) return;
+  window.PVP_VEHICLES?.mapGone(id);
   // (dispose() only frees the graphics card: something shared that is drawn again later is simply sent there again. What a map that
   // stays up is using is left alone, so that it does not have to be.)
   const inUse = new Set();
