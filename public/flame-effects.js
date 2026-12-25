@@ -118,13 +118,13 @@
         float a=n*2.4;root=vec3(cos(a)*.3,.02+1.05*fract(n*.382),sin(a)*.22);
       #endif
       vec4 at=modelMatrix*vec4(root,1.);vec3 look=cameraPosition-at.xyz;vec3 side=normalize(vec3(look.z,0.,-look.x));
-      at.xyz+=side*(uv.x-.5)*leaf.x+vec3(0.,1.,0.)*(uv.y*leaf.y-.05);
+      at.xyz+=side*(uv.x-.5)*leaf.x+vec3(0.,1.,0.)*(uv.y*leaf.y*(1.+.13*sin(time*2.7+n*1.7))-.05);
       #ifdef BODY
         at.xyz+=normalize(look)*.16;
       #endif
       seen=smoothstep(.3,1.5,length(look));gl_Position=projectionMatrix*viewMatrix*at;}`;      // (one right before your eyes is not a wall of light)
   const FIRE_LOOK=`uniform sampler2D fire;uniform float fade;varying vec2 here,then;varying float mixed,seen;
-    void main(){vec3 c=mix(texture2D(fire,here).rgb,texture2D(fire,then).rgb,mixed)*fade*seen;float a=max(c.r,max(c.g,c.b));if(a<.03)discard;gl_FragColor=vec4(c,a*.78);}`;
+    void main(){vec3 c=mix(texture2D(fire,here).rgb,texture2D(fire,then).rgb,mixed);c=min(c*1.22+c.rrr*vec3(.1,.05,.0),1.)*fade*seen;float a=max(c.r,max(c.g,c.b));if(a<.03)discard;gl_FragColor=vec4(c,a*.86);}`;
   function flamesAt(list){                           // [x, y, z, width, height] each; x, y, z is where it stands. Every corner knows that, how big its flame is and its number
     if(!list.length)list=[[0,0,0,1,1]];
     const one=new THREE.PlaneGeometry(1,1),g=PVP_DRAW.join(list.map(([x,y,z])=>({geometry:one,matrix:new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion(),new THREE.Vector3(0,0,0))})),{uv:true});
@@ -155,23 +155,27 @@
     for(let i=0;i<=24;i++){const a=i*Math.PI/12,x=Math.cos(a),y=Math.sin(a);let r=radius*(edge+.05*Math.sin(i*2.7));while(lies&&r>.6&&!(Math.abs(lies(x*r,-y*r)??9)<.3))r-=radius*.12;i?shape.lineTo(x*r,y*r):shape.moveTo(x*r,y*r);}
     const flat=new THREE.ShapeGeometry(shape),uv=flat.attributes.uv,{char,embers}=burntGround();for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)/(2*radius)+.5,uv.getY(i)/(2*radius)+.5);
     const lay=(geometry,map,tint,up,more)=>{const m=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({map,color:tint,transparent:true,depthWrite:false,side:THREE.DoubleSide,...more}));m.position.z=up;m.renderOrder=-3+up*90;return m;},glow={blending:THREE.AdditiveBlending,toneMapped:false};
-    const root=lay(flat,char,0xffffff,0,{opacity:.85}),count=Math.max(16,Math.min(135,Math.round(3*radius*radius))),some=(i,k)=>(i*k+.31)%1;
+    const root=lay(flat,char,0xffffff,0,{opacity:.85}),count=Math.max(26,Math.min(210,Math.round(4.8*radius*radius))),some=(i,k)=>(i*k+.31)%1;
+    // Here and there it burns high: a place near the middle and a few round about, more of them the wider it is.
+    const high=Array.from({length:Math.max(2,Math.round(radius*.75))},(_,i)=>{const a=i*2.2+radius,r=radius*edge*(i?.32+.5*some(i,.6127):.1);return [Math.cos(a)*r,Math.sin(a)*r,.85+.55*some(i,.371)];}),wideSpot=.8+radius*.1;
     root.userData.firePatch=true;root.userData.radius=radius*edge;
-    root.add(tongues(Array.from({length:count},(_,i)=>{// (no pattern: each is moved a little from its place, a few are big and most are small)
-      const a=i*2.39996+(some(i,.6823)-.5)*.5,far=Math.min(1,Math.sqrt((i+.5)/count)+(some(i,.4142)-.5)*.16),r=radius*far*edge,x=Math.cos(a)*r,y=Math.sin(a)*r,up=lies?lies(x,-y):0,w=(.75+1.25*some(i,.7548)**2)*(wide?1.2:1)*(1.15-.4*far);
-      return up===null?null:[x,y,up,w,Math.min(1.5,w*(.8+.35*some(i,.5698)))];}).filter(Boolean)));
+    const stands=(x,y,w,h)=>{const up=lies?lies(x,-y):0;return up===null?null:[x,y,up,w,h];};
+    root.add(tongues([...Array.from({length:count},(_,i)=>{// (no pattern: each is moved a little from its place, a few are big and most are small)
+      const a=i*2.39996+(some(i,.6823)-.5)*.5,far=Math.min(1,Math.sqrt((i+.5)/count)+(some(i,.4142)-.5)*.16),r=radius*far*edge,x=Math.cos(a)*r,y=Math.sin(a)*r,hot=Math.max(0,...high.map(([hx,hy,much])=>much*(1-Math.hypot(x-hx,y-hy)/wideSpot))),w=(.95+1.15*some(i,.7548)**2)*(wide?1.15:1)*(1.15-.4*far);
+      return stands(x,y,w*(1+.4*hot),Math.min(1.45,w*(.85+.35*some(i,.5698)))*(1+1.1*hot));}),
+      ...high.flatMap(([x,y,much],i)=>[0,1,2,3].map(k=>stands(x+Math.cos(k*1.7+i)*.4,y+Math.sin(k*1.7+i)*.4,(1.35+.3*k)*(.7+.4*much),Math.min(wide?3.7:2.9,(1.7+.45*k)*(.75+.45*much)*(wide?1.12:.95)))))].filter(Boolean)));
     // (the floor is drawn before the flames, or it lies over them)
     root.add(lay(flat,embers,0xffffff,.012,glow),lay(new THREE.PlaneGeometry(radius*2.3,radius*2.3),_getGlowPuffTex(),0xff6a1e,.02,{...glow,opacity:.3}));
     return root;
   }
   function groundStep(root,now,fade){
     const [flames,cracks,light]=root.children,u=flames.material.uniforms,flicker=.5+.28*Math.sin(now*.011)+.22*Math.sin(now*.027+1.3);u.time.value=now*.001%1000;u.fade.value=fade;
-    cracks.material.opacity=(.5+.5*flicker)*fade;light.material.opacity=(.07+.08*flicker)*fade;root.material.opacity=Math.min(1,fade*2);
+    cracks.material.opacity=(.5+.5*flicker)*fade;light.material.opacity=(.17+.17*flicker)*fade;root.material.opacity=Math.min(1,fade*2);
     // sparks, and a little smoke, from those near enough to be seen
     const own=root.userData,at=root.position;if(fade<.6||at.distanceToSquared(camera.position)>2500)return;
     const from=()=>{const a=Math.random()*6.283,r=Math.sqrt(Math.random())*own.radius*.8;return new THREE.Vector3(at.x+Math.cos(a)*r,at.y+.25,at.z+Math.sin(a)*r);};
-    if(now>(own.spark||0)){own.spark=now+260/Math.max(1,own.radius)+Math.random()*60;PVP_SPECKS.add('puff',{at:from(),v:new THREE.Vector3((Math.random()-.5)*.9,1.5+Math.random()*1.8,(Math.random()-.5)*.9),size:.012+Math.random()*.016,color:Math.random()<.4?0xffd27a:0xff8a2a,life:.9+Math.random()*.9,fall:.5,glow:true,hold:.4});}
-    if(now>(own.smoke||0)){own.smoke=now+1100/Math.max(1,own.radius);PVP_SPECKS.add('puff',{at:from().setY(at.y+.9),v:new THREE.Vector3((Math.random()-.5)*.4,.9+Math.random()*.5,(Math.random()-.5)*.4),size:.3,color:0x2b2623,alpha:.16,life:2,grow:3.4});}
+    if(now>(own.spark||0)){own.spark=now+150/Math.max(1,own.radius)+Math.random()*35;PVP_SPECKS.add('puff',{at:from(),v:new THREE.Vector3((Math.random()-.5)*1.1,1.8+Math.random()*2.6,(Math.random()-.5)*1.1),size:.013+Math.random()*.02,color:Math.random()<.4?0xffd27a:0xff8a2a,life:.9+Math.random()*.9,fall:.5,glow:true,hold:.4});}
+    if(now>(own.smoke||0)){own.smoke=now+750/Math.max(1,own.radius);PVP_SPECKS.add('puff',{at:from().setY(at.y+1.7),v:new THREE.Vector3((Math.random()-.5)*.4,.9+Math.random()*.5,(Math.random()-.5)*.4),size:.3,color:0x2b2623,alpha:.16,life:2,grow:3.4});}
   }
   function douse(id){const had=contacts.has(id)||burns.has(id);contacts.delete(id);removeBurn(id);return had;}
   window.PVP_FLAMES={spray,show,contact,clear,update,ground,groundStep,douse,airBlast};
