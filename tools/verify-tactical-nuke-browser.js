@@ -42,7 +42,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     await page.waitForFunction(() => PVP_BLAST.ready, null, { timeout: 20_000 }).catch(() => issues.push('the pictures of the fire did not come'));
     issues.push(...await page.evaluate(async () => {
       const issues = [], is = (ok, what) => { if (!ok) issues.push(what); }, wait = ms => new Promise(go => setTimeout(go, ms)), heard = [], hits = [], shown = () => document.getElementById('nuke-count')?.innerText.replace(/\s+/g, ' ') || '';
-      let ahead = 0; { const now = performance.now(), date = Date.now(); performance.now = () => now + ahead; Date.now = () => date + ahead; }      // (the page's clock stands still and is put forward by hand: a slow computer sees the same)
+      runFrame = () => {}; let ahead = 0; { const now = performance.now(), date = Date.now(); performance.now = () => now + ahead; Date.now = () => date + ahead; }      // (the page's clock stands still and is put forward by hand: a slow computer sees the same)
       const later = async secs => { for (let left = secs; left > 0; left -= .1) { ahead += Math.min(.1, left) * 1000; await new Promise(go => requestAnimationFrame(go)); } };
       // (copies of the picture, for what is bent: how many are alive)
       let copies = 0; { const F = THREE.FramebufferTexture; THREE.FramebufferTexture = class extends F { constructor(...a) { super(...a); copies++; this.addEventListener('dispose', () => { copies--; }); } }; }

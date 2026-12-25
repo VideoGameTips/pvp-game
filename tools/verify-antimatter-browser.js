@@ -22,6 +22,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     issues.push(...await page.evaluate(async () => {
       const issues = [], is = (ok, what) => { if (!ok) issues.push(what); }, wait = ms => new Promise(go => setTimeout(go, ms)), item = SUPPORT_ITEMS.find(s => s.id === 'antimatter_bomb'), heard = [], hits = [], sent = [], self = [], said = [];
       // the page's clock stands still and is put forward by hand, so that a slow computer sees the same; of the game only the steps that belong to the bomb are done (it stands in the menu)
+      runFrame = () => {};                                             // (the page's own pictures would now and then do a step in between)
       let ahead = 0; { const now = performance.now(), date = Date.now(); performance.now = () => now + ahead; Date.now = () => date + ahead; } const pause = async () => { await wait(800); ahead += 800; await frame(.02); };      // (as long as the pad says yes or no)
       // (copies of the picture, for what is bent: how many are alive)
       let copies = 0; { const F = THREE.FramebufferTexture; THREE.FramebufferTexture = class extends F { constructor(...a) { super(...a); copies++; this.addEventListener('dispose', () => { copies--; }); } }; }
