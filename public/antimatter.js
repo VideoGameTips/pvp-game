@@ -2,7 +2,7 @@
 // You put it down and walk away. What you hold then is its keypad: E (or a click, or the button on a phone) opens it, and X283K sets it off. For three seconds it falls in on itself: the day goes out, and dust,
 // air, grass and people are dragged towards a black hole. Then nothing is left within 35 metres, whoever put it there neither; a pillar of light stands in the sky, a shock wave runs out to 110 metres, and
 // northern lights burn over it for a quarter of a minute. Whom it kills, throws and hurts: BIG_BOMBS in game/fire-and-water.js, together with the Tactical Nuke. Here are the pad and what is seen.
-//   PVP_ANTIMATTER.pad()               opens the pad     .typed   how much of the code stands on it     .key(e)   true: the pad took that key
+//   PVP_ANTIMATTER.pad(), .close()     opens and closes the pad     .typed   how much of the code stands on it     .key(e)   true: the pad took that key
 //   PVP_ANTIMATTER.collapse(o, secs)   the last seconds of it, at o.x, o.z
 //   PVP_ANTIMATTER.boom(x, z, ground)  the explosion (false: this computer is not to draw any)
 window.PVP_ANTIMATTER = (() => {
@@ -33,12 +33,13 @@ window.PVP_ANTIMATTER = (() => {
   }
   // From here on it cannot be stopped. Everybody in the match is told.
   function letGo() {
-    const { x, z } = myAntimatter(), delay = ITEM.nukeDelay;
+    const d = myAntimatter(); if (!d) return;
+    const { x, z } = d, delay = ITEM.nukeDelay;
     warnTacNuke(x, z, delay, ITEM.damage, myId, ITEM.id); socket.emit('tacNuke', { x, z, delay, weapon: ITEM.id });
   }
   // A key of the keyboard, before the game sees it. Walking goes on; letters and numbers are for the pad.
   function key(e) {
-    if (!el || e.ctrlKey || e.metaKey || e.altKey) return false;
+    if (!el || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return false;
     const c = /^[a-z0-9]$/i.test(e.key) ? e.key.toUpperCase() : /^(Digit|Numpad|Key)[A-Z0-9]$/.test(e.code) ? e.code.slice(-1) : { Backspace: '⌫', Escape: 'Escape' }[e.key];
     if (!c || !CODE.includes(c) && ['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) return false;
     e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) press(e.code === 'KeyE' ? 'Escape' : c); return true;
@@ -144,5 +145,5 @@ window.PVP_ANTIMATTER = (() => {
     playFor(17500, (p, t) => { sky.position.copy(camera.position); for (const m of veils) { m.material.uniforms.t.value = t; m.material.uniforms.left.value = ease(t, 1.4, 4.2) * (1 - ease(t, 12, 17.5)); } }, sky);
     return true;
   }
-  return { pad, key, collapse, boom, get typed() { return typed.length; } };
+  return { pad, close, key, collapse, boom, get typed() { return typed.length; } };
 })();

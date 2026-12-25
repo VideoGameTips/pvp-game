@@ -72,6 +72,7 @@ function takeAway(d) {
 }
 function clearDeployed() {               // a match ends: nothing of it lies around in the next one
   while (DEPLOYED.length) takeAway(DEPLOYED[0]);
+  window.PVP_ANTIMATTER?.close();
   for (const list of [beeSwarms, guardianDrones, orbitalMarkers]) while (list.length) { const { mesh } = list.pop(); scene.remove(mesh); disposeBody(mesh); }
 }
 
