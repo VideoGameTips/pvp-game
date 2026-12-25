@@ -1164,6 +1164,19 @@ const EVENT_SOUNDS = {
     s.tone(0, 1.2, 220, 880, .32, 'sawtooth');
     s.tone(0, 1.2, 110, 440, .22, 'sine');
   } },
+  nuke_fall: { db: -24, on: 'boom', make: s => {                       // the bomb on its way down: a whistle that sinks, and the air round it
+    s.tone(0, 1.5, 1900, 420, .2, 'sine');
+    s.tone(.02, 1.45, 1935, 432, .1, 'triangle');
+    s.sweep(0, 1.5, .3, 'bandpass', 2600, 700, 1.4, .4);
+  } },
+  nuke_boom: { db: -13, on: 'boom', room: .4, make: s => {             // what comes under and after the crack of the explosion: weight, and a rumble that does not want to end
+    s.noise(0, .02, .7, 'bandpass', 1500, .5, .0002, 0);
+    s.sweep(0, .4, 1, 'lowpass', 3800, 150, .8, 1.1);
+    s.noise(.02, 1.5, .8, 'lowpass', 280, .7, .004, 1.5);
+    s.tone(0, .4, 86, 30, .28, 'triangle');
+    s.noise(.15, 5.4, .5, 'lowpass', 135, .6, .25, 1.2);
+    s.noise(1, 3.4, .2, 'lowpass', 460, .5, .6, 1.3);                  // the wind that comes back
+  } },
   c4_place: { db: -29, make: s => {
     s.tone(0, .03, 1200, 800, .16, 'square');
     s.tone(.08, .03, 1200, 800, .16, 'square');

@@ -290,18 +290,24 @@ function callOrbitalStrike(item) {
   orbitalMarkers.push({ mesh: groundRing(at.x, at.z, radius * .9, radius, .6), x: at.x, z: at.z, fireAt: Date.now() + delay, radius });
   showAnnouncement('ORBITAL STRIKE INCOMING', `${secs(delay)}s · ${item.damage} dmg`, '#ff2200', 1500);
 }
-// The floor you are looking at, kept inside the map; looking at the sky, `sky` metres ahead.
+// The ground you are looking at, kept inside the map; looking at the sky, `sky` metres ahead. (On the hills it is the slope in front of you, not a floor at height 0.)
 function groundAimedAt(least, most, sky) {
-  const look = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion), flat = Math.hypot(look.x, look.z) || 1, bounds = getMapBoundsRect();
-  const away = look.y < -.02 ? Math.max(least, Math.min(most, camera.position.y * flat / -look.y)) : sky, inside = (v, half) => Math.max(-half, Math.min(half, v));
-  return { x: inside(camera.position.x + look.x / flat * away, bounds.halfX), z: inside(camera.position.z + look.z / flat * away, bounds.halfZ) };
+  const look = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion), flat = Math.hypot(look.x, look.z) || 1, bounds = getMapBoundsRect(), me = camera.position, dx = look.x / flat, dz = look.z / flat;
+  const slope = terrainHit(me.x, me.y, me.z, me.x + dx * most, me.y + look.y / flat * most, me.z + dz * most) * most, inside = (v, half) => Math.max(-half, Math.min(half, v));
+  const away = slope <= most ? Math.max(least, slope) : look.y < -.02 ? Math.max(least, Math.min(most, MAP_TERRAIN[activeMapName] ? most : me.y * flat / -look.y)) : sky;
+  return { x: inside(me.x + dx * away, bounds.halfX), z: inside(me.z + dz * away, bounds.halfZ) };
 }
-// A red ring on the ground, up and down the hills where there are any.
-function groundRing(x, z, inner, outer, opacity) {
-  const hill = MAP_TERRAIN[activeMapName], ring = new THREE.Mesh(new THREE.RingGeometry(inner, outer, 96), new THREE.MeshBasicMaterial({ color: 0xff2200, side: THREE.DoubleSide, transparent: true, opacity }));
+// A red ring on the ground, up and down the hills where there are any. high: with a wall of red light on it, so that it can also be seen from the side.
+function groundRing(x, z, inner, outer, opacity, high = 0) {
+  const hill = MAP_TERRAIN[activeMapName], look = more => new THREE.MeshBasicMaterial({ color: 0xff2200, side: THREE.DoubleSide, transparent: true, opacity, ...more }), ring = new THREE.Mesh(new THREE.RingGeometry(inner, outer, 96), look());
   const p = ring.geometry.attributes.position;
   if (hill) for (let i = 0; i < p.count; i++) p.setZ(i, hill(x + p.getX(i), z - p.getY(i)) + .25);
   ring.rotation.x = -Math.PI / 2; ring.position.set(x, .05, z);
+  if (high) {
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(outer, outer, high, 96, 1, true).rotateX(Math.PI / 2), look({ vertexColors: true, color: 0xffffff, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false })), w = wall.geometry.attributes.position, tint = [];
+    for (let i = 0; i < w.count; i++) { const top = w.getZ(i) > 0; w.setZ(i, (hill ? hill(x + w.getX(i), z - w.getY(i)) : 0) + (top ? high : 0)); tint.push(...(top ? [0, 0, 0] : [1, .13, .03])); }
+    wall.geometry.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3)); wall.frustumCulled = false; ring.add(wall);
+  }
   scene.add(ring);
   return ring;
 }
@@ -312,7 +318,8 @@ function updateCalledIn(dt) {
   updateDrones(dt, now);
   for (let i = orbitalMarkers.length - 1; i >= 0; i--) {
     const o = orbitalMarkers[i];
-    o.mesh.material.opacity = .55 + .35 * Math.sin(now * .012);
+    const left = (o.fireAt - now) / 1000, light = .55 + .35 * Math.sin(o.nuke ? 60 / (left + 1.2) : now * .012);      // (a nuke's beats faster and faster)
+    o.mesh.material.opacity = light; if (o.mesh.children[0]) o.mesh.children[0].material.opacity = light;
     if (now < o.fireAt) continue;
     scene.remove(o.mesh); disposeBody(o.mesh); orbitalMarkers.splice(i, 1);
     if (o.nuke) { detonateTacNuke(o); continue; }
@@ -322,4 +329,5 @@ function updateCalledIn(dt) {
     for (const foe of foesNear({ x: o.x, y: 0, z: o.z }, o.radius, myId, { blind: true, anyHeight: true })) strikeById(foe.id, 'orbital_strike');
     if (Math.hypot(camera.position.x - o.x, camera.position.z - o.z) < o.radius) applyBotDamageToPlayer('orbital_strike', null);     // (yes, you too)
   }
+  nukeCountdown(now);
 }

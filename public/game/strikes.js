@@ -639,7 +639,7 @@ const SUPPORT_SOUND = {
   orbital_strike: 'incoming_siren', drone_strike: 'incoming_siren',
   stun_grenade: 'flashbang', flashbang_basic: 'flashbang',
   thermite: 'thermite_ignite', predator_uav: 'radar_ping', warp_beacon: 'radar_ping', teleport_beacon: 'radar_ping',
-  care_package: 'air_drop', tac_nuke: 'nuke_siren',
+  care_package: 'air_drop',
   confetti_cannon: 'confetti_blast',
   air_blaster: 'air_burst', grapple_hook: 'air_launch',
   // hologram, glitch_cube, moon_mine, black_hole_seed already use their own sounds or none

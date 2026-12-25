@@ -1009,14 +1009,15 @@ function struck(boxHit, b, at) {
 }
 // Your explosions damage the empty ones standing nearby
 const _on2 = new THREE.Vector3();
-function blast(pos, radius, weaponId) {
-  const full = CLIENT_WEAPON_DAMAGE[weaponId + '_splash'] || getClientWeaponDamage(weaponId);
+function blast(pos, radius, weaponId, all = false) {      // all: nothing is in its way and no armour is thick enough (the Tactical Nuke)
+  const full = all ? 99999 : CLIENT_WEAPON_DAMAGE[weaponId + '_splash'] || getClientWeaponDamage(weaponId);
   for (const v of fleet) {
     if (v.dead || v === mine || v.driver || !v.box) continue;
-    const d = v.box.distanceToPoint(pos);
+    if (all && (Math.abs(v.y - pos.y) > 60 || friendlyFireBlocked(v.bot?.body?.id, myId))) continue;
+    const d = all ? Math.hypot(v.x - pos.x, v.z - pos.z) : v.box.distanceToPoint(pos);
     if (d > radius) continue;
     v.box.clampPoint(pos, _on2);
-    if (d > .3 && !openLine(pos.x, pos.y + .5, pos.z, _on2.x, _on2.y + .5, _on2.z)) continue;         // (like everybody else: not through a wall)
+    if (!all && d > .3 && !openLine(pos.x, pos.y + .5, pos.z, _on2.x, _on2.y + .5, _on2.z)) continue;         // (like everybody else: not through a wall)
     const n = Math.round(full * (1 - .5 * d / radius));
     if (v.bot) shotBot(v, n, weaponId); else hurtParked(v, n);
   }

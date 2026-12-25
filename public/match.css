@@ -71,3 +71,11 @@ body.touch-ui #tower-goal { top: 118px; font-size: 15px; }
 
 /* the replay of how you were beaten: its own words stand where the kill list is */
 body:is(.replaying, .theater) :is(#killfeed, #msg-feed, #kills, #spectator-hud) { visibility: hidden; }
+
+/* The seconds until a Tactical Nuke goes off (nukeCountdown in game/fire-and-water.js). run: you stand in its ring */
+#nuke-count { position: fixed; top: clamp(58px, 13.6vh, 98px); left: 50%; z-index: 83; transform: translateX(-50%); text-align: center; color: #fff; text-shadow: 0 2px 10px #000d; pointer-events: none; }
+#nuke-count b { display: block; font-size: clamp(46px, 10vh, 84px); font-weight: 900; line-height: 1; color: #ff5236; font-variant-numeric: tabular-nums; }
+#nuke-count span { font-size: clamp(14px, 2.5vh, 20px); font-weight: 800; }
+#nuke-count.run span { padding: 3px 12px; border-radius: 6px; background: #d32012; }
+#nuke-count.beat b { animation: nuke-beat .28s ease-out; }
+@keyframes nuke-beat { from { transform: scale(1.55); opacity: .25; } }

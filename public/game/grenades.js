@@ -756,8 +756,8 @@ function applyBlastImpulse(pos, opts = {}) {
 
 // ☢️ The Nuke Launcher's blast (a skin's look only: the same radius and damage as any rocket). A stem climbs, a cap swells on top of it and
 // rolls out into a skirt, and the whole thing goes from orange to ash and fades. About two seconds.
-function spawnMushroomCloud(pos) {
-  const g = new THREE.Group(); g.position.copy(pos);
+function spawnMushroomCloud(pos, big = 1) {
+  const g = new THREE.Group(); g.position.copy(pos); g.scale.setScalar(big);
   const mk = (geo, color, op) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false })); g.add(m); return m; };
   const stem = mk(new THREE.CylinderGeometry(0.55, 1.0, 1, 14, 1, true), 0xa86a30, 0.8);
   const cap = mk(new THREE.SphereGeometry(1, 16, 12), 0xff7a1a, 0.9); cap.scale.y = 0.62;

@@ -109,21 +109,21 @@
     const previous=[...active,...resting].find(e=>e.id===id);if(previous){previous.dead=true;previous.life=Math.max(previous.life,previous.age+4);return true;}
     const source=sourceFor(id);if(!source||(!source.visible&&id!==myId))return false;
     const bot=resolveBot(id),velocity=new THREE.Vector3(bot?.kbVX||0,Math.max(0,bot?.yVel||0),bot?.kbVZ||0);
-    const info=_killInfo[id],weapon=info?.weapon||weaponId||'',base=weapon.replace(/_splash$/,''),explosive=EXPLOSIVE_KINDS.has(projectileKind(base,projectileWeaponSpec(base)))||/^(frag|c4|satchel|explosive_barrel|airburst|mortar)(_|$)/.test(weapon)||info?.cause==='hazard'&&/bomb|explos|air.?raid|mortar/i.test(info.label||'');
+    const info=_killInfo[id],weapon=info?.weapon||weaponId||'',base=weapon.replace(/_splash$/,''),explosive=EXPLOSIVE_KINDS.has(projectileKind(base,projectileWeaponSpec(base)))||/^(frag|c4|satchel|explosive_barrel|tac_nuke|airburst|mortar)(_|$)/.test(weapon)||info?.cause==='hazard'&&/bomb|explos|air.?raid|mortar/i.test(info.label||'');
     if(explosive){
-      const recent=lastBlast&&performance.now()-lastBlast.time<500&&source.position.distanceTo(lastBlast.pos)<BLAST_RADIUS;
+      const recent=lastBlast&&performance.now()-lastBlast.time<500&&source.position.distanceTo(lastBlast.pos)<lastBlast.radius;
       const killer=players[info?.killer],origin=recent?lastBlast.pos:new THREE.Vector3(killer?.x??source.position.x-1,source.position.y-.5,killer?.z??source.position.z);
-      const kick=impulse(origin,source.position.clone().add(new THREE.Vector3(0,.3,0)),24,recent?BLAST_RADIUS:100);if(kick)velocity.add(kick);
+      const kick=impulse(origin,source.position.clone().add(new THREE.Vector3(0,.3,0)),24,recent?lastBlast.radius:100);if(kick)velocity.add(kick);
     }
     if(velocity.length()<.5)velocity.set((Math.random()-.5)*1.8,.7,(Math.random()-.5)*1.8);
     const persistent=!!opts.persistent&&window.PVP_BATTLE_SIM?.active&&id.startsWith('sim_');
     const entry=create(source,id,true,velocity,persistent);if(entry){entry.explosive=!!explosive;if(id===myId){entry.owned=true;exitSpectator();stopSocialView();if(PLAYER_VIEW.actor)PLAYER_VIEW.actor.visible=false;}}return !!entry;
   }
   function impulse(pos,point,power,radius){const away=point.clone().sub(pos),d=away.length();if(d>=radius)return null;away.y=Math.max(.7,away.y);return away.normalize().multiplyScalar(power*(1-d/radius));}
-  function blast(pos){
-    if(!C||!gameStarted||inLobby)return;lastBlast={pos:pos.clone(),time:performance.now()};
+  function blast(pos,radius=BLAST_RADIUS){
+    if(!C||!gameStarted||inLobby)return;lastBlast={pos:pos.clone(),radius,time:performance.now()};
     // Surviving a blast keeps ordinary knockback and control, never a knockdown.
-    for(const entry of active){if(!entry.dead||!entry.explosive||entry.age>.75)continue;const p=entry.byName.pelvis.body.position,kick=impulse(pos,new THREE.Vector3(p.x,p.y,p.z),24,BLAST_RADIUS);if(kick)for(const part of entry.parts){part.body.wakeUp();part.body.velocity.vadd(vec(kick),part.body.velocity);const speed=part.body.velocity.length();if(speed>30)part.body.velocity.scale(30/speed,part.body.velocity);}}
+    for(const entry of active){if(!entry.dead||!entry.explosive||entry.age>.75)continue;const p=entry.byName.pelvis.body.position,kick=impulse(pos,new THREE.Vector3(p.x,p.y,p.z),24,radius);if(kick)for(const part of entry.parts){part.body.wakeUp();part.body.velocity.vadd(vec(kick),part.body.velocity);const speed=part.body.velocity.length();if(speed>30)part.body.velocity.scale(30/speed,part.body.velocity);}}
   }
   function recover(entry){
     if(entry.dead){release(entry,false);return;}
