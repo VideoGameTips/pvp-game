@@ -466,7 +466,7 @@ const SUPPORT_USE_KIND = {
   smoke: 'pin', molotov: 'pin', acid_grenade: 'pin', emp_grenade: 'pin', flashbang_basic: 'pin', stun_grenade: 'pin', taser_grenade: 'pin', ink_bomb: 'pin', thermite: 'pin', dynamite: 'pin', sticky_charge: 'pin', air_grenade: 'pin',
   blink_pearl: 'toss', moon_mine: 'toss', black_hole_seed: 'toss', rubber_duck: 'toss', glitch_cube: 'toss', bee_jar: 'toss', satchel: 'toss', teleport_beacon: 'toss', warp_beacon: 'toss', bounce_pad:'plant',
   confetti_cannon: 'pop', air_blaster: 'pop', grapple_hook: 'pop',
-  ammo_fountain: 'plant', land_mine: 'plant', mini_turret: 'plant', tripwire: 'plant', magnet_mine: 'plant', bear_trap: 'plant', proximity_mine: 'plant', stasis_mine: 'plant', caltrops: 'plant', c4: 'plant', claymore: 'plant', tesla_coil: 'plant',
+  ammo_fountain: 'plant', land_mine: 'plant', mini_turret: 'plant', tripwire: 'plant', magnet_mine: 'plant', bear_trap: 'plant', proximity_mine: 'plant', stasis_mine: 'plant', caltrops: 'plant', c4: 'plant', antimatter_bomb: 'plant', claymore: 'plant', tesla_coil: 'plant',
   hamburger: 'eat',
 };
 function supportUseKind(item) { return (item && SUPPORT_USE_KIND[item.baseId || item.id]) || 'device'; }

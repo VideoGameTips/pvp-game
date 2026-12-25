@@ -372,6 +372,7 @@ function updateSocialView(dt) {
   }
 }
 window.addEventListener('keydown', e => {
+  if (window.PVP_ANTIMATTER?.key(e)) return;                    // a code is being typed: letters and numbers are for the pad (you can still walk)
   if (e.target.closest?.('#loadout-screen, #best-loadouts-panel') || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) || !gameStarted) return;
   if (SOCIAL_VIEW.mode === 'picker') {
     const pick = EMOTE_WHEEL.find(m => m.key === e.code);

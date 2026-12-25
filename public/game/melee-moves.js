@@ -547,6 +547,7 @@ function activateAbility() {
   if (activeSlot === 'support' && SUPPORT_ITEMS[selectedSupportIdx]?.id === 'satchel') {
     detonateSatchels(); return;
   }
+  if (activeSlot === 'support' && heldItem()?.id === 'antimatter_bomb') { if (gameStarted && !isDead && !countdownActive) withPack('antimatter', () => PVP_ANTIMATTER.pad()); return; }
   if (activeSlot === 'support') return;
   const w = currentWeapon;
   // Whatever the player has equipped for this weapon — which may be a bought

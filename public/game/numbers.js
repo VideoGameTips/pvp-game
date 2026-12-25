@@ -505,6 +505,9 @@ const SUPPORT_ITEMS = [
   { id: 'freeze_ray', name: 'Freeze Ray', type: 'Cryo Ray', uses: 1, recharge: true, damage: 5, cooldown: 5000, range: 32, playerOnly: true },
   { id:'bear_trap',name:'Bear Trap',type:'Trap',uses:2,damage:35,cooldown:1000,
     triggerRadius:2,rootMs:800,durability:30 },
+  // Put it down, walk away, enter the code: antimatter.js. (nukeRadius: nothing is left inside it, you neither; farther out is the shock wave: BIG_BOMBS)
+  { id: 'antimatter_bomb', name: 'Antimatter Bomb', type: 'Admin · Annihilation', uses: 1, damage: 999, cooldown: 1500, nukeRadius: 35, nukeDelay: 3000, adminItem: true,
+    ability: { name: 'Keypad', type: 'antimatter_pad', cd: 0 } },
 ];
 const ARCHIVED_ITEM_IDS = new Set([...WEAPONS, ...MELEE_ITEMS, ...SUPPORT_ITEMS].filter(x => x.archived).map(x => x.id));
 

@@ -29,6 +29,7 @@ const PACKS = {
   swapGun: ['tether-weapons.js', 'swap-portals.js'],
   disc: ['fission-disc.js'],
   trowel: ['trowel-wall.js'],
+  antimatter: ['antimatter.css', 'antimatter.js'],
   oldMaps: ['map-kit.js', 'theme-kit.js', 'volcano-map.js', 'map-shapes.js', 'old-map-dressing.js', 'old-maps.js'],                                          // listMap in map-loader.js
   backrooms: [...IN_HAND, 'backrooms.css', 'story-modes-zh.js', 'backrooms-data.js', 'backrooms.js'],                                      // openExtraMode in map-loader.js
   underworld: [...IN_HAND, 'underworld.css', 'story-modes-zh.js', 'underworld-data.js', 'underworld.js', 'underworld-adapter.js'],
@@ -121,7 +122,7 @@ function withMatchPacks(go) {
 
 // ── weapons with a working part of their own ──
 // Asked for as soon as one is picked, or seen in somebody's hands: it is here long before the first shot, and until then it is held like any other.
-const WEAPON_PACKS = { harpoon_gun: 'harpoon', swap_gun: 'swapGun', fission_disc: 'disc', trowel: 'trowel' };
+const WEAPON_PACKS = { harpoon_gun: 'harpoon', swap_gun: 'swapGun', fission_disc: 'disc', trowel: 'trowel', antimatter_bomb: 'antimatter' };
 function fetchForWeapon(id) {
   const pack = WEAPON_PACKS[id];
   if (pack && !havePack(pack)) needPack(pack).catch(e => console.warn('[pack]', pack, e.message));      // (using it asks again, and then says so)

@@ -511,7 +511,7 @@ const CLIENT_WEAPON_DAMAGE = Object.fromEntries([
   ['desert_eagle_ab', 195], ['ppk_ab', 135],
   ['tomahawk_throw', 180],
   ['c4', 200], ['claymore', 250], ['stun_grenade', 10], ['thermite', 8],
-  ['predator_uav', 0], ['care_package', 0], ['tac_nuke', 500],
+  ['predator_uav', 0], ['care_package', 0], ['tac_nuke', 500], ['antimatter_bomb', 999],
   // New melees
 ]);
 // A bot's hit on the local player. The server subtracts HP on botHitMe knowing nothing of the spawn

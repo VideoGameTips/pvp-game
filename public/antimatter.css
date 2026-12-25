@@ -1,0 +1,18 @@
+/* The keypad of the Antimatter Bomb (antimatter.js): what you have typed, how far away the bomb is, the keys (for fingers; a keyboard works too) and the code. */
+#antimatter-pad { position: fixed; left: 50%; bottom: clamp(120px, 24vh, 260px); z-index: 90; transform: translateX(-50%); box-sizing: border-box; width: 300px; padding: 10px 12px 12px; border: 2px solid #7d5cff; border-radius: 12px; background: #140e24f2; color: #f1ebff;
+  font-size: 16px; font-weight: 800; text-align: center; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+#antimatter-pad header { display: flex; align-items: center; justify-content: space-between; font-size: 17px; }
+#antimatter-pad header button { width: 38px; height: 38px; margin: -4px -6px 0 0; border: 0; background: none; color: #cbbcf5; font: 800 26px/1 inherit; cursor: pointer; }
+#antimatter-pad output { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 4px 0 8px; }
+#antimatter-pad i { height: 46px; border-radius: 7px; background: #2a1e4d; color: #fff; font: 900 30px/46px ui-monospace, Menlo, Consolas, monospace; }
+#antimatter-pad p { margin: 0 0 8px; color: #7dffb0; }
+#antimatter-pad.near p { color: #ff9c8f; }
+#antimatter-pad div { display: none; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+#antimatter-pad div button { height: 42px; padding: 0; border: 0; border-radius: 7px; background: #4a3a80; color: #fff; font: 800 20px/42px inherit; cursor: pointer; }
+#antimatter-pad div button:active { background: #7d5cff; }
+#antimatter-pad small { display: block; margin-top: 8px; color: #cbbcf5; font-size: 14px; font-weight: 700; }
+#antimatter-pad.yes i { background: #1d6b3f; }
+#antimatter-pad.no i { background: #a3261c; }
+body.touch-ui #antimatter-pad { top: 50%; bottom: auto; transform: translate(-50%, -50%); }
+body.touch-ui #antimatter-pad div { display: grid; }
+@media (max-height: 440px) { body.touch-ui #antimatter-pad { padding: 6px 10px 8px; } body.touch-ui #antimatter-pad :is(i, div button) { height: 38px; line-height: 38px; } body.touch-ui #antimatter-pad :is(output, p) { margin-bottom: 5px; } body.touch-ui #antimatter-pad small { margin-top: 5px; } }

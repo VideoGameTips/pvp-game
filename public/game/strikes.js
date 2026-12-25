@@ -632,7 +632,7 @@ const SUPPORT_SOUND = {
   bounce_pad: 'bounce', rubber_duck: 'quack',
   ammo_fountain: 'ammo_refill',
   tripwire: 'mine_arm', magnet_mine: 'mine_arm', proximity_mine: 'mine_arm', land_mine: 'mine_arm',
-  stasis_mine: 'mine_arm', caltrops: 'mine_arm', claymore: 'mine_arm', sticky_charge: 'c4_place', c4: 'c4_place', mini_turret: 'mine_arm',
+  stasis_mine: 'mine_arm', caltrops: 'mine_arm', claymore: 'mine_arm', sticky_charge: 'c4_place', c4: 'c4_place', mini_turret: 'mine_arm', antimatter_bomb: 'mine_arm',
   hunter_drone: 'drone_launch', guardian_drone: 'drone_launch', specter_drone: 'drone_launch',
   emp_grenade: 'emp_zap', taser_grenade: 'emp_zap',
   nano_shield: 'shield_up', quantum_barrier: 'shield_up',
@@ -848,6 +848,7 @@ function trySupport() {
   if (countdownActive) return;
   const item = SUPPORT_ITEMS[selectedSupportIdx];
   const unlimited = adminInfiniteAmmoActive();
+  if (item?.id === 'antimatter_bomb' && myAntimatter()) { activateAbility(); return; }      // (it is out: what you hold now is its keypad)
   if (!item || (!item.recharge && !unlimited && supportUses[selectedSupportIdx] <= 0)) return;
   if (item.id === 'satchel' && !unlimited && activeSatchels.filter(s => s.ownerId === myId).length >= item.uses) return;
   if (item.id === 'medkit' && medkitHealChannel) return;
@@ -1157,8 +1158,8 @@ function detonateSatchels() {
   updateAmmoHUD(); return true;
 }
 
-socket.on('tacNuke', data => {                                            // somebody else's Tactical Nuke: the warning and the cloud (the hits come from them)
-  if (!inLobby && data && Number.isFinite(data.x) && Number.isFinite(data.z)) warnTacNuke(data.x, data.z, Number(data.delay) || 5000, 0, data.ownerId);
+socket.on('tacNuke', data => {                                            // somebody else's Tactical Nuke, or Antimatter Bomb: the warning and the cloud (the hits come from them)
+  if (!inLobby && data && Number.isFinite(data.x) && Number.isFinite(data.z)) warnTacNuke(data.x, data.z, Number(data.delay) || 5000, 0, data.ownerId, Object.hasOwn(BIG_BOMBS, data.weapon) ? data.weapon : undefined);
 });
 socket.on('satchelEvent', data => {
   if (!gameStarted || !data || data.ownerId === myId) return;

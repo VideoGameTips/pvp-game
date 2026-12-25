@@ -1315,6 +1315,7 @@ function abilityBox() {
     let count = 0; for (const s of activeSatchels) if (s.ownerId === myId) count++;
     return { name: 'Detonate', desc: `${count} deployed`, ready: count > 0, color: count ? undefined : grey };
   }
+  if (activeSlot === 'support' && heldItem()?.id === 'antimatter_bomb') { const out = !!myAntimatter(); if (!out && supportUses[selectedSupportIdx] <= 0 && !adminInfiniteAmmoActive()) return null; return { name: 'Keypad', desc: out ? 'Enter X283K' : 'Put the bomb down first', ready: out, color: out ? '#b48cff' : grey }; }
   if (activeSlot === 'support') return null;      // (E is for what is in your hand)
   if (activeSlot === 'melee' && selectedMeleeIdx !== null && selectedMeleeIdx >= 0) {
     const item = equippedMeleeItem(), ab = item?.ability;

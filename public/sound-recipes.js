@@ -1184,6 +1184,20 @@ const EVENT_SOUNDS = {
     s.sweep(.08, 2.4, .5, 'bandpass', 1300, 260, .7, 1.2);
     s.noise(.3, 2.2, .22, 'highpass', 2400, .5, .3, 1.6);              // grit in it
   } },
+  antimatter_fall: { db: -17, on: 'boom', make: s => {                 // everything falls into it: air from all sides, notes that climb over each other, and then, for a moment, nothing
+    s.noise(0, 2.85, .5, 'bandpass', 420, .7, 2.6, 0); s.noise(.6, 2.25, .3, 'highpass', 2600, .5, 2.1, 0);
+    for (const [at, secs, from, to, level] of [[0, 1, 48, 80, .2], [.7, 1, 80, 170, .26], [1.4, .9, 170, 400, .3], [2.05, .78, 400, 1500, .32]]) { s.tone(at, secs, from, to, level, 'sine'); s.tone(at, secs, from * 1.51, to * 1.49, level * .4, 'triangle'); }
+  } },
+  antimatter_boom: { db: -12, on: 'boom', room: .5, make: s => {       // a crack like all the glass in the world, a weight that drops out of hearing, and a chord that hangs in the air after it
+    s.noise(0, .035, 1, 'highpass', 2600, .5, .0002, 0);
+    s.sweep(0, 1, 1, 'lowpass', 6200, 110, .8, .9);
+    s.tone(0, 1.7, 74, 20, .6, 'sine'); s.tone(.02, .8, 150, 38, .3, 'triangle');
+    s.noise(.1, 6.4, .55, 'lowpass', 125, .6, .2, 1.1);
+    for (const [at, hz] of [[.3, 392], [.45, 587], [.65, 880], [.9, 1175]]) s.tone(at, 5.2, hz, hz * .985, .04, 'sine');
+  } },
+  pad_key: { db: -34, make: s => { s.tone(0, .055, 1240, 1240, .2, 'square'); } },
+  pad_yes: { db: -29, make: s => { [880, 1175, 1760].forEach((hz, i) => s.tone(i * .1, .16, hz, hz, .2, 'square')); } },
+  pad_no: { db: -29, make: s => { for (const at of [0, .17]) s.tone(at, .14, 175, 160, .3, 'sawtooth'); } },
   c4_place: { db: -29, make: s => {
     s.tone(0, .03, 1200, 800, .16, 'square');
     s.tone(.08, .03, 1200, 800, .16, 'square');

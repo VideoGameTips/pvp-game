@@ -950,6 +950,10 @@ I18N.add({
   'Hold FIRE for both guns · stick to fly · JUMP up · CROUCH down · EXIT to leave': '按住开火双机枪射击 · 摇杆飞行 · 跳跃上升 · 蹲下下降 · 退出离开',
   '🚁 REARMING…': '🚁 装弹中……',
   '{n}s · get out of the red ring': '{n} 秒 · 快跑出红圈', 'RUN OUT OF THE RED RING': '快跑出红圈！',
+  // the Antimatter Bomb and its keypad
+  'ANTIMATTER BOMB IS DOWN': '反物质炸弹放好了', 'Walk away, press E, enter X283K': '走远一点，按 E，输入 X283K', 'Walk away, tap the key button, enter X283K': '走远一点，点技能键，输入 X283K', 'PUT THE BOMB DOWN FIRST': '先把炸弹放下',
+  'Then walk away and enter the code': '然后走远，再输密码', 'ANTIMATTER IS LOOSE': '反物质失控了', '{n}s · get out of the purple ring': '{n} 秒 · 快跑出紫圈', 'RUN OUT OF THE PURPLE RING': '快跑出紫圈！', '{n} m away · safe': '离炸弹 {n} 米 · 安全',
+  '{n} m away · TOO CLOSE': '离炸弹 {n} 米 · 太近，快走', 'Code: X283K': '密码：X283K', 'Enter X283K': '输入 X283K', 'Put the bomb down first': '先把炸弹放下', 'Keypad': '密码盘', 'Admin · Annihilation': '管理员 · 湮灭',
   'NANO SHIELD': '纳米护盾',
   'BOUNCE PAD': '弹跳板', 'Launches up at {n} m/s': '以每秒 {n} 米的速度弹起',
   '👑 THE CHAOS EMPEROR': '👑 混乱皇帝', 'Traffic Cone Republic salutes you': '雪糕筒共和国向你致敬',

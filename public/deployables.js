@@ -10,7 +10,7 @@ const cube = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 const fit = (g, mesh, x, y, z) => { mesh.position.set(x, y, z); g.add(mesh); return mesh; };
 const secs = ms => Math.round(ms / 1000);
 
-// r: how near a foe has to come · front: only on that side of it · blast: how far it then reaches · range + every: it shoots by itself
+// single: only one of yours at a time · r: how near a foe has to come · front: only on that side of it · blast: how far it then reaches · range + every: it shoots by itself
 const DEPLOY = {
   tripwire: { ahead: 1.6, color: '#ff3344', r: 1.8, blast: 2.7, say: () => ['TRIPWIRE SET', ''],
     build(g) { fit(g, matte(cube(.16, .08, .16), 0x222222), 0, .04, 0); fit(g, bright(new THREE.CylinderGeometry(.01, .01, 3, 4), 0xff3344, .5), 0, .3, 0).rotation.z = Math.PI / 2; } },
@@ -22,6 +22,8 @@ const DEPLOY = {
     build(g) { fit(g, matte(cube(.30, .18, .07), 0x2a3a26), 0, .10, 0); } },
   c4: { ahead: 1.6, color: '#ff4444', blast: 5, say: () => ['C4 PLACED', 'Press E to detonate'],
     build(g) { fit(g, matte(cube(.3, .12, .2), 0xbbaa66), 0, .06, 0); fit(g, bright(new THREE.SphereGeometry(.04, 6, 5), 0xff2222), .1, .14, 0); } },
+  antimatter_bomb: { ahead: 1.5, color: '#b48cff', size: 5.2, single: true, say: () => ['ANTIMATTER BOMB IS DOWN', isTouchUI() ? 'Walk away, tap the key button, enter X283K' : 'Walk away, press E, enter X283K'],
+    build: () => buildAntimatterPlaced(), step: (d, dt, now) => d.mesh._tick(dt, now / 1000) },
   mini_turret: { ahead: 1.5, color: '#ffaa44', muzzle: .5, lift: .1, size: 2.2, hit: 'mini_turret', bolt: [220, 0xff5533, .045], blink: [.01, 0xff3322, 0x991a11],
     from: i => ({ ms: i.turretDur, range: i.turretRange, every: i.fireRate, hp: i.turretHp }),
     say: i => ['MINI TURRET', `${i.turretHp} HP · zaps nearby enemies`], build: () => buildMiniTurret(), lamp: m => m._lens, step: takeFire },
@@ -53,7 +55,8 @@ function deployItem(item) {
   showAnnouncement(...spec.say(item), spec.color, 1300);
 }
 function putDown(item, at, ownerId) {
-  const spec = DEPLOY[item.id], g = new THREE.Group(), mesh = spec.build(g) || g, live = { ...spec, ...spec.from?.(item) };
+  const spec = DEPLOY[item.id]; if (spec.single) DEPLOYED.filter(d => d.item === item && d.ownerId === ownerId).forEach(takeAway);
+  const g = new THREE.Group(), mesh = spec.build(g) || g, live = { ...spec, ...spec.from?.(item) };
   mesh.scale.setScalar(spec.size || 1);
   mesh.position.set(at.x, at.y + (spec.lift || 0), at.z);
   mesh.rotation.y = Math.atan2(-at.fx, -at.fz);
@@ -191,6 +194,7 @@ function openPackage(d) {
   give(); takeAway(d);
   showAnnouncement('CARE PACKAGE', name, '#88ff88', 2000);
 }
+const myAntimatter = () => DEPLOYED.find(d => d.item.id === 'antimatter_bomb' && d.ownerId === myId);      // (its pad and what it does: antimatter.js)
 const myC4s = () => DEPLOYED.filter(d => d.item.id === 'c4' && d.ownerId === myId);
 function detonateAllC4() {
   const mine = myC4s(), { x, y, z } = camera.position;
@@ -297,15 +301,15 @@ function groundAimedAt(least, most, sky) {
   const away = slope <= most ? Math.max(least, slope) : look.y < -.02 ? Math.max(least, Math.min(most, MAP_TERRAIN[activeMapName] ? most : me.y * flat / -look.y)) : sky;
   return { x: inside(me.x + dx * away, bounds.halfX), z: inside(me.z + dz * away, bounds.halfZ) };
 }
-// A red ring on the ground, up and down the hills where there are any. high: with a wall of red light on it, so that it can also be seen from the side.
-function groundRing(x, z, inner, outer, opacity, high = 0) {
-  const hill = MAP_TERRAIN[activeMapName], look = more => new THREE.MeshBasicMaterial({ color: 0xff2200, side: THREE.DoubleSide, transparent: true, opacity, ...more }), ring = new THREE.Mesh(new THREE.RingGeometry(inner, outer, 96), look());
+// A ring on the ground, up and down the hills where there are any. high: with a wall of light on it, so that it can also be seen from the side.
+function groundRing(x, z, inner, outer, opacity, high = 0, color = 0xff2200) {
+  const hill = MAP_TERRAIN[activeMapName], look = more => new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity, ...more }), ring = new THREE.Mesh(new THREE.RingGeometry(inner, outer, 96), look());
   const p = ring.geometry.attributes.position;
   if (hill) for (let i = 0; i < p.count; i++) p.setZ(i, hill(x + p.getX(i), z - p.getY(i)) + .25);
   ring.rotation.x = -Math.PI / 2; ring.position.set(x, .05, z);
   if (high) {
-    const wall = new THREE.Mesh(new THREE.CylinderGeometry(outer, outer, high, 96, 1, true).rotateX(Math.PI / 2), look({ vertexColors: true, color: 0xffffff, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false })), w = wall.geometry.attributes.position, tint = [];
-    for (let i = 0; i < w.count; i++) { const top = w.getZ(i) > 0; w.setZ(i, (hill ? hill(x + w.getX(i), z - w.getY(i)) : 0) + (top ? high : 0)); tint.push(...(top ? [0, 0, 0] : [1, .13, .03])); }
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(outer, outer, high, 96, 1, true).rotateX(Math.PI / 2), look({ vertexColors: true, color: 0xffffff, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false })), w = wall.geometry.attributes.position, tint = [], foot = new THREE.Color(color).lerp(new THREE.Color(0xffffff), .1).toArray();
+    for (let i = 0; i < w.count; i++) { const top = w.getZ(i) > 0; w.setZ(i, (hill ? hill(x + w.getX(i), z - w.getY(i)) : 0) + (top ? high : 0)); tint.push(...(top ? [0, 0, 0] : foot)); }
     wall.geometry.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3)); wall.frustumCulled = false; ring.add(wall);
   }
   scene.add(ring);

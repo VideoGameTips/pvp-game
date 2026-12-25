@@ -22,7 +22,7 @@
     'Frag Grenade': '手雷', 'Medkit': '医疗包', 'Stim Shot': '急救针', 'Smoke Bomb': '烟雾弹', 'Blink Pearl': '闪现珍珠', 'Ammo Fountain': '弹药喷泉', 'Moon Mine': '月亮雷', 'Rubber Duck': '橡皮鸭', 'Black Hole Seed': '黑洞种子',
     'Adrenaline Pack': '肾上腺素', 'Jump Pad': '弹跳板', 'Land Mine': '地雷', 'Air Blaster': '气浪枪', 'Grapple Hook': '抓钩', 'Flashbang': '闪光弹', 'Molotov Cocktail': '燃烧瓶', 'Acid Grenade': '酸液弹', 'Bee Jar': '蜜蜂罐',
     'Mini Turret': '小炮台', 'Satchel Charge': '遥控炸药包', 'Freeze Ray': '冰冻射线', 'Bear Trap': '捕兽夹', 'C4 Charge': 'C4 炸药', 'Claymore Mine': '定向地雷', 'M84 Stun Grenade': 'M84 震撼弹', 'Thermite Charge': '铝热炸弹',
-    'Predator UAV': '捕食者无人机', 'Care Package': '空投补给', 'Tactical Nuke': '战术核弹',
+    'Predator UAV': '捕食者无人机', 'Care Package': '空投补给', 'Tactical Nuke': '战术核弹', 'Antimatter Bomb': '反物质炸弹',
     '1 weapon': '1 把武器',
     // ── p01 ── retired things: the roulette, the dice and the gun game still deal them
     'Plasma Carbine': '等离子卡宾枪', 'Arc Rifle': '电弧步枪', 'Gravity Launcher': '重力发射器', 'Potato Cannon': '土豆炮', 'Sticker Blaster': '贴纸枪', 'Arc Torrent': '电弧洪流',

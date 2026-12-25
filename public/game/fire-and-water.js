@@ -388,15 +388,23 @@ function dropTacNuke(item) {
   warnTacNuke(x, z, delay, item.damage || 500);
   if (!inLobby) socket.emit('tacNuke', { x, z, delay });
 }
+// The two that a whole match sees. reach, speed: how far and how fast its shock wave runs; hurt: what that costs where it ends, and at the ring. look: what is seen, from (o.x, o.z) at `at`; ground: how high the land is.
+// flash: what its white turns into. self: it kills whoever set it off too. (Their numbers inside the ring stand with the items: nukeRadius, damage.)
+const BIG_BOMBS = {
+  tac_nuke: { ring: 0xff2200, hot: [255, 167, 80], reach: 75, speed: 40, hurt: [20, 160], say: 'TACTICAL NUKE INBOUND', where: 'get out of the red ring',
+    look: (o, ground, at) => { if (!PVP_BLAST.nuke(o.x, o.z, ground)) spawnMushroomCloud(at, 3.6); } },
+  antimatter_bomb: { ring: 0xa066ff, hot: [170, 130, 255], reach: 110, speed: 60, hurt: [25, 200], self: true, say: 'ANTIMATTER IS LOOSE', where: 'get out of the purple ring',
+    look: (o, ground, at) => { if (!window.PVP_ANTIMATTER?.boom(o.x, o.z, ground)) BIG_BOMBS.tac_nuke.look(o, ground, at); } },
+};
 // `damage` is only given on the screen of whoever dropped it: that one deals the hits.
-function warnTacNuke(x, z, delay, damage = 0, ownerId = myId) {
-  const radius = SUPPORT_ITEMS.find(s => s.id === 'tac_nuke')?.nukeRadius || 25;
-  orbitalMarkers.push({ mesh: groundRing(x, z, radius - .9, radius, .7, 3.6), x, z, fireAt: Date.now() + delay, damage, radius, nuke: true, ownerId });
+function warnTacNuke(x, z, delay, damage = 0, ownerId = myId, weapon = 'tac_nuke') {
+  const kind = BIG_BOMBS[weapon], item = SUPPORT_ITEMS.find(s => s.id === weapon), radius = item?.nukeRadius || 25;
+  orbitalMarkers.push({ mesh: groundRing(x, z, radius - .9, radius, .7, 3.6, kind.ring), x, z, fireAt: Date.now() + delay, damage, radius, nuke: true, weapon, kind, name: item?.name, ownerId });
   PVP_BLAST.brace();
-  showAnnouncement('TACTICAL NUKE INBOUND', `${delay/1000}s · get out of the red ring`, '#ff2200', 2200);
-  flashScreen('rgba(255,30,0,0.25)', 600);
+  showAnnouncement(kind.say, `${delay/1000}s · ${kind.where}`, '#' + kind.ring.toString(16).padStart(6, '0'), 2200);
+  flashScreen(kind.self ? 'rgba(140,80,255,0.25)' : 'rgba(255,30,0,0.25)', 600);
 }
-const nukeSpares = o => o.ownerId === myId || friendlyFireBlocked(myId, o.ownerId);      // whoever dropped it, and their team
+const nukeSpares = o => o.ownerId === myId ? !o.kind?.self : friendlyFireBlocked(myId, o.ownerId);      // whoever dropped it (but see `self`), and their team
 // The seconds that are left, big, until the last one is gone; under them RUN for whoever stands in the ring. The siren sounds with every other second, and the bomb takes the last one and a half to fall.
 let _nukeSaid = '';
 function nukeCountdown(now) {
@@ -404,12 +412,12 @@ function nukeCountdown(now) {
   let box = document.getElementById('nuke-count');
   if (!next) { box?.remove(); _nukeSaid = ''; return; }
   const left = (next.fireAt - now) / 1000, n = Math.max(1, Math.ceil(left)), run = !nukeSpares(next) && !isDead && Math.hypot(camera.position.x - next.x, camera.position.z - next.z) <= next.radius, say = `${n}|${run}|${I18N.lang}`;
-  if (left <= 1.5 && !next.falls) { next.falls = true; nukeFalls(next, left); }
+  if (!next.falls && (next.kind.self || left <= 1.5)) { next.falls = true; if (next.kind.self) window.PVP_ANTIMATTER?.collapse(next, left); else nukeFalls(next, left); }
   if (say === _nukeSaid) return;
   if (!box) { box = document.createElement('div'); box.id = 'nuke-count'; document.body.appendChild(box); }
   if (n + '' !== _nukeSaid.split('|')[0]) { if (n % 2) playSoundEvent('nuke_siren', { volume: 1, minGap: 400 }); box.classList.remove('beat'); void box.offsetWidth; box.classList.add('beat'); }
   _nukeSaid = say; box.classList.toggle('run', run);
-  box.innerHTML = `<b>${n}</b><span>${I18N.t(run ? 'RUN OUT OF THE RED RING' : 'Tactical Nuke')}</span>`;
+  box.innerHTML = `<b>${n}</b><span>${I18N.t(!run ? next.name : next.kind.self ? 'RUN OUT OF THE PURPLE RING' : 'RUN OUT OF THE RED RING')}</span>`;
 }
 // Fins, a yellow band, a thin trail: a hundred metres a second, so it is seen for a moment only.
 function nukeFalls(o, left) {
@@ -422,22 +430,22 @@ function nukeFalls(o, left) {
     PVP_SPECKS.add('puff', { at: { x: g.position.x, y: g.position.y + 3.4, z: g.position.z }, size: .5, grow: 3, life: .8, color: 0xf4f1ea, alpha: .5 });
   }, g);
 }
-// The flash: once, as white as a screen can be; then it turns yellow and orange and lets you see. (One, never a flicker. The screen effects setting turns it down, and so does a long way: weaker from a hundred metres on.)
-function nukeFlash(far = 0) {
+// The flash: once, as white as a screen can be; then it takes on colour and lets you see. (One, never a flicker. The screen effects setting turns it down, and so does a long way: weaker from a hundred metres on. hot: the colour it goes through on its way.)
+function nukeFlash(far = 0, hot = BIG_BOMBS.tac_nuke.hot) {
   const most = Math.min(1, gameplaySettingMult('screenFx')) * PVP_BLAST.seenFrom(far); if (!(most > 0)) return;
   document.getElementById('nuke-flash')?.remove(); const el = document.createElement('div'); el.id = 'nuke-flash'; document.body.appendChild(el);
   let t = 0; playFor(2400, (p, secs, dt) => { t += dt; const cools = Math.min(1, Math.max(0, t - .3) / 1.1); el.style.opacity = most * (t < .3 ? 1 : Math.max(0, 1 - (t - .3) / 2) ** 4);      // (counted in pictures: a computer that has to think at that moment does not miss it)
-    el.style.background = `rgb(255,${Math.round(255 - 88 * cools)},${Math.round(255 - 175 * cools)})`; }).then(() => el.remove());
+    el.style.background = `rgb(${hot.map(c => Math.round(255 - (255 - c) * cools))})`; }).then(() => el.remove());
 }
-// Its shock wave (what it looks like: blast.js), out to 75 metres. Whoever it reaches is thrown back, the less the farther out; behind a wall or a hill it is a third of that. The side that dropped it is shaken, not hurt.
+// Its shock wave (what it looks like: blast.js), out to kind.reach metres. Whoever it reaches is thrown back, the less the farther out; behind a wall or a hill it is a third of that. The side that dropped it is shaken, not hurt.
 // Barrels go off, light vehicles are thrown over. Throwing is everybody's own screen's business; the hurt is dealt by whoever dropped it.
-const NUKE_REACH = 75, nukeWaves = [];
+const nukeWaves = [];
 function nukeWave(now) {
   for (let i = nukeWaves.length - 1; i >= 0; i--) {
-    const w = nukeWaves[i], r = PVP_BLAST.front((now - w.from) / 1000);
-    if (r > 140 || w.epoch !== matchEpoch || inLobby) { nukeWaves.splice(i, 1); continue; }
+    const w = nukeWaves[i], { reach, speed, hurt: [least, most] } = w.kind, r = PVP_BLAST.front((now - w.from) / 1000, speed);
+    if (r > reach + 65 || w.epoch !== matchEpoch || inLobby) { nukeWaves.splice(i, 1); continue; }
     // null: it is not there yet, or has been. Otherwise how hard it is there: 1 at the ring, 0 where it ends
-    const meets = (who, x, y, z) => { const d = Math.hypot(x - w.x, y - w.y, z - w.z); if (d > r || w.had.has(who)) return null; w.had.add(who); return Math.max(0, Math.min(1, (NUKE_REACH - d) / (NUKE_REACH - w.radius))); };
+    const meets = (who, x, y, z) => { const d = Math.hypot(x - w.x, y - w.y, z - w.z); if (d > r || w.had.has(who)) return null; w.had.add(who); return Math.max(0, Math.min(1, (reach - d) / (reach - w.radius))); };
     const shelter = (x, y, z) => openLine(w.x, w.y + 8, w.z, x, y, z) ? 1 : .35, side = id => id === w.ownerId || friendlyFireBlocked(id, w.ownerId) ? .4 : 1, away = (x, z) => { const d = Math.hypot(x - w.x, z - w.z) || 1; return [(x - w.x) / d, (z - w.z) / d]; };
     const me = camera.position, mine = gameStarted ? meets(myId, me.x, me.y, me.z) : null;
     if (mine !== null) {
@@ -460,52 +468,54 @@ function nukeWave(now) {
     for (const [pid, mesh] of Object.entries(remoteMeshes)) {
       if (pid === myId || players[pid]?.dead || resolveBot(pid)?._driving || friendlyFireBlocked(pid, myId)) continue;
       const k = meets('hurt ' + pid, mesh.position.x, mesh.position.y, mesh.position.z); if (!k) continue;
-      at.copy(mesh.position); at.y += 1; const hurt = Math.round((20 + 140 * k) * shelter(at.x, at.y, at.z)), dummy = TRAINING_DUMMIES.find(d => d.id === pid);
-      if (!flung) { flung = true; window.PVP_RAGDOLL?.blast(new THREE.Vector3(w.x, w.y, w.z), NUKE_REACH * 1.5); }                       // (whoever dies of it flies)
-      if (dummy) handleDummyHit(dummy, mesh, { weaponId: 'tac_nuke', damage: hurt }, at.clone());
-      else emitHit(pid, `nukewave_${myId}_${w.from}_${pid}`, 'tac_nuke', at.clone(), false, { damageOverride: hurt });
+      at.copy(mesh.position); at.y += 1; const hurt = Math.round((least + (most - least) * k) * shelter(at.x, at.y, at.z)), dummy = TRAINING_DUMMIES.find(d => d.id === pid);
+      if (!flung) { flung = true; window.PVP_RAGDOLL?.blast(new THREE.Vector3(w.x, w.y, w.z), reach * 1.5); }                       // (whoever dies of it flies)
+      if (dummy) handleDummyHit(dummy, mesh, { weaponId: w.weapon, damage: hurt }, at.clone());
+      else emitHit(pid, `nukewave_${myId}_${w.from}_${pid}`, w.weapon, at.clone(), false, { damageOverride: hurt });
     }
     for (const thing of mapDestructibles) {
       if (thing.mapName !== activeMapName || thing.hp <= 0 || !thing.structureKind && thing.type !== 'explosive_barrel') continue;
       if (thing.colliderRef) thing.colliderRef.getCenter(at); else at.copy(thing.mesh.position);
       const k = meets(thing, at.x, at.y, at.z);
-      if (k) damageDestructible(thing, thing.structureKind ? 500 * k : 60, { ownerId: myId, weaponId: 'tac_nuke' });
+      if (k) damageDestructible(thing, thing.structureKind ? 500 * k : 60, { ownerId: myId, weaponId: w.weapon });
     }
   }
 }
-// It goes off. Inside the ring: dead, whatever is in the way, also in a tank. Everyone farther out: the shock wave, a dose of radiation and half a flashbang.
+// It goes off. Inside the ring: dead, whatever is in the way, also in a tank. Everyone farther out: the shock wave and half a flashbang (a nuke's: a dose of radiation too).
 function detonateTacNuke(o) {
+  const { weapon = 'tac_nuke', kind = BIG_BOMBS.tac_nuke } = o;
   const ground = (x, z) => eyeOnLand(x, z) - PLAYER_EYE_HEIGHT, at = new THREE.Vector3(o.x, ground(o.x, o.z) + .5, o.z), far = camera.position.distanceTo(at);
-  if (!PVP_BLAST.nuke(o.x, o.z, ground)) spawnMushroomCloud(at, 3.6);
+  kind.look(o, ground, at);
   window.PVP_TROWEL?.blast(new THREE.Vector3(o.x, 1, o.z), Math.max(60, o.radius || 0));
   window.PVP_RAGDOLL?.blast(at, o.radius * 2.4);                       // (before the hits: whoever dies now flies)
   const epoch = matchEpoch, heard = (wait, what) => setTimeout(() => { if (epoch === matchEpoch) what(); }, wait + Math.min(500, far * 2.9));      // (sound takes its time. Also when this was the last kill of the match)
   for (const [wait, volume] of [[0, 2], [220, 1.5], [520, 1]]) heard(wait, () => playSoundEvent('explosion', { volume, minGap: 0 }));
-  heard(0, () => { playSoundEvent('nuke_boom', { volume: 1 }); _slamShakeT = 1.5; _slamShakeAmp = .006 * Math.max(.25, 1 - far / 160); });
-  nukeWaves.push({ x: o.x, y: at.y, z: o.z, from: Date.now(), radius: o.radius, ownerId: o.ownerId, damage: o.damage, epoch, had: new Set() });
+  heard(0, () => { playSoundEvent(kind.self ? 'antimatter_boom' : 'nuke_boom', { volume: 1 }); _slamShakeT = 1.5; _slamShakeAmp = .006 * Math.max(.25, 1 - far / 160); });
+  nukeWaves.push({ x: o.x, y: at.y, z: o.z, from: Date.now(), radius: o.radius, ownerId: o.ownerId, damage: o.damage, weapon, kind, epoch, had: new Set() });
   const inside = at => Math.hypot(at.x - o.x, at.z - o.z) <= o.radius;
   const now = Date.now(), half = (SUPPORT_ITEMS.find(s => s.id === 'flashbang_basic')?.blindDur || 5000) / 2;
-  if (!nukeSpares(o) && !inside(camera.position) && gameStarted && !isDead && !inLobby) {
+  if (!nukeSpares(o) && o.ownerId !== myId && !inside(camera.position) && gameStarted && !isDead && !inLobby) {
     if (now + half > flashBlindUntil) { flashBlindStarted = now; flashBlindUntil = now + half; flashBlindClears = .62; flashDeafen(half); }
     updateFlashBlind();
   }
-  nukeFlash(far);
+  nukeFlash(far, kind.hot);
   for (const bot of gameBots) {
     if (bot.dead || bot.id === o.ownerId || friendlyFireBlocked(bot.id, o.ownerId) || inside(bot)) continue;
     bot._flashBlindUntil = Math.max(bot._flashBlindUntil || 0, now + half);
   }
+  if (kind.self && o.ownerId === myId && inside(camera.position) && !isDead) for (let i = 0; i < 2; i++) applyBotDamageToPlayer(weapon, null, 99999);      // (you too. Twice: the first one is for what you sit in)
   if (!o.damage) return;
-  window.PVP_VEHICLES?.blast(at, o.radius, 'tac_nuke', true);
+  window.PVP_VEHICLES?.blast(at, o.radius, weapon, true);
   for (const [pid, mesh] of Object.entries(remoteMeshes)) {
     if (pid === myId || players[pid]?.dead || friendlyFireBlocked(pid, myId)) continue;
     const dummy = TRAINING_DUMMIES.find(d => d.id === pid);
     if (!inside(mesh.position)) {                                      // fallout. In a connected match the server hands it out; dummies and offline play are ours
-      if (dummy || !socket.connected) applyLocalRadiation(pid);
+      if (!kind.self && (dummy || !socket.connected)) applyLocalRadiation(pid);
       continue;
     }
     const chest = mesh.position.clone(); chest.y += 1;
-    if (dummy) handleDummyHit(dummy, mesh, { weaponId: 'tac_nuke', damage: o.damage }, chest);
-    else emitHit(pid, `nuke_${myId}_${o.fireAt}_${pid}`, 'tac_nuke', chest);
+    if (dummy) handleDummyHit(dummy, mesh, { weaponId: weapon, damage: o.damage }, chest);
+    else emitHit(pid, `nuke_${myId}_${o.fireAt}_${pid}`, weapon, chest);
   }
 }
 

@@ -3755,6 +3755,25 @@ function buildTacNukeDefault() { const k = lpProp(), { g, M, plate, box, can, pa
   for (let i = 0; i < 3; i++) can(glow([0xff3a2a, 0xffb020, 0x35ff6a][i]), 0.0026, 0.0026, 0.003, -0.044 + i * 0.010, 0.0155, -0.034, 0, 0, 6); can(M.dark, 0.0060, 0.0070, 0.010, -0.050, 0.018, -0.034); can(M.steel, 0.0016, 0.0022, 0.090, -0.050, 0.064, -0.038, -0.12, 0, 6); can(M.red, 0.0034, 0.0034, 0.005, -0.050, 0.110, -0.0435, -0.12, 0, 6);
   const out = end(-0.108, -0.250, 0.075); out.rotation.x = 0.72; out.userData.handsAt = [0.074, -0.030, 0.034]; return out; }
 
+// The Antimatter Bomb. Between two caps hangs a grain of it that nothing may touch: magnet rings turn round it and hold it in the middle of its glass. Its foot is at 0. Returns what turns the rings.
+function antimatterBottle(k) { const { g, M, can, box, paint, glow } = k, yellow = paint(0xe8b420, 0.5, 0.2), shell = paint(0x2f3140, 0.45, 0.5), light = glow(0xb48cff), glass = new THREE.MeshStandardMaterial({ color: 0xd9ccff, roughness: 0.06, metalness: 0.2, transparent: true, opacity: 0.2, flatShading: true, depthWrite: false });
+  can(shell, 0.044, 0.052, 0.016, 0, 0.008, 0, 0, 0, 10); can(yellow, 0.0452, 0.0456, 0.005, 0, 0.0185, 0, 0, 0, 10); can(M.grey, 0.036, 0.043, 0.010, 0, 0.026, 0, 0, 0, 10); can(light, 0.0312, 0.0312, 0.003, 0, 0.0325, 0, 0, 0, 12);
+  for (let i = 0; i < 3; i++) { const a = i * 2.0944 + 0.5236, x = Math.sin(a), z = Math.cos(a); box(M.dark, 0.018, 0.008, 0.026, x * 0.052, 0.004, z * 0.052, 0, a, 0); can(M.steel, 0.0028, 0.0028, 0.088, x * 0.0370, 0.075, z * 0.0370, 0, 0, 6); box(yellow, 0.007, 0.012, 0.007, x * 0.0370, 0.075, z * 0.0370, 0, a, 0); }
+  can(M.grey, 0.043, 0.036, 0.010, 0, 0.123, 0, 0, 0, 10); can(light, 0.0312, 0.0312, 0.003, 0, 0.1175, 0, 0, 0, 12); can(shell, 0.038, 0.044, 0.014, 0, 0.135, 0, 0, 0, 10); gpMesh(g, new THREE.TorusGeometry(0.021, 0.0036, 5, 12, Math.PI), M.dark, 0, 0.141, 0);
+  box(M.dark, 0.050, 0.016, 0.008, 0, 0.135, 0.040); box(glow(0x1c1236), 0.044, 0.011, 0.001, 0, 0.135, 0.0445); for (let i = 0; i < 5; i++) box(light, 0.0050, 0.0072, 0.0008, -0.0164 + i * 0.0082, 0.135, 0.0452); can(glow(0xff3a2a), 0.0024, 0.0024, 0.003, 0.030, 0.1435, 0.018, 0, 0, 6);
+  const rings = [[0.0270, M.brass], [0.0215, M.steel], [0.0160, light]].map(([r, mat]) => gpMesh(g, new THREE.TorusGeometry(r, 0.0017, 5, 22), mat, 0, 0.075, 0));
+  const core = gpMesh(g, new THREE.IcosahedronGeometry(0.0064, 1), glow(0xffffff), 0, 0.075, 0), halo = gpMesh(g, new THREE.IcosahedronGeometry(0.0122, 1), new THREE.MeshBasicMaterial({ color: 0x9a66ff, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false }), 0, 0.075, 0);
+  can(glass, 0.031, 0.031, 0.086, 0, 0.075, 0, 0, 0, 12);
+  return now => { rings.forEach((r, i) => { r.rotation.set(now * [1.7, -1.1, 2.9][i], now * [0.9, 2.3, -1.6][i], 0); }); core.position.y = halo.position.y = 0.075 + Math.sin(now * 2.1) * 0.0016; halo.scale.setScalar(1 + 0.22 * Math.sin(now * 9) + 0.12 * Math.sin(now * 23)); }; }
+function buildAntimatterPlaced() { const k = lpProp(), spin = antimatterBottle(k); k.end(0, 0, 0); k.g._tick = (dt, now) => spin(now); return k.g; }
+// In your hands it is the bottle; once that stands somewhere, its keypad (which shows how much of the code is typed).
+function buildAntimatterDefault() { const g = new THREE.Group(), bottle = lpProp(), pad = lpProp(), spin = antimatterBottle(bottle), { M, box, can, paint, glow } = pad, shell = paint(0x2f3140, 0.5, 0.4), key = paint(0xb9b4cc, 0.6, 0.1), digits = [];
+  box(shell, 0.106, 0.014, 0.128, 0, 0, 0); for (const x of [-0.055, 0.055]) box(M.dark, 0.008, 0.018, 0.092, x, 0, 0.004); box(paint(0xe8b420, 0.5, 0.2), 0.106, 0.0145, 0.004, 0, 0, 0.058); box(glow(0x1c1236), 0.088, 0.002, 0.030, 0, 0.0075, -0.042);
+  for (let i = 0; i < 5; i++) { box(glow(0x3b2a66), 0.0110, 0.0008, 0.0180, -0.034 + i * 0.017, 0.0087, -0.042); digits.push(box(glow(0xd9c2ff), 0.0095, 0.0010, 0.0160, -0.034 + i * 0.017, 0.0092, -0.042)); }
+  for (let i = 0; i < 15; i++) box(i === 14 ? M.red : key, 0.0140, 0.005, 0.0130, -0.036 + i % 5 * 0.018, 0.0085, -0.010 + Math.floor(i / 5) * 0.0190); can(M.dark, 0.0050, 0.0060, 0.012, -0.044, 0.004, -0.066, Math.PI / 2, 0, 6); can(M.steel, 0.0015, 0.0020, 0.070, -0.044, 0.004, -0.104, Math.PI / 2, 0, 6);
+  for (const k of [bottle, pad]) { k.end(0, 0, 0); g.add(k.g); } bottle.g.position.y = -0.092; pad.g.rotation.x = 0.72; pad.g.visible = false; g.position.set(0.075, -0.108, -0.250); g._handDetailed = g._greebled = true; g.userData.handsAt = [0.060, -0.030, 0.030];
+  g._tick = (dt, now) => { const out = !!myAntimatter(), typed = window.PVP_ANTIMATTER?.typed || 0; const full = !out && (supportUses[selectedSupportIdx] > 0 || adminInfiniteAmmoActive()); bottle.g.visible = full; pad.g.visible = !full; if (full) spin(now); else digits.forEach((d, i) => { d.visible = i < typed; }); }; return g; }
+
 // ── the last of the low-poly guns: the ones only admins and special rounds see
 const lpSharp = g => { g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; }); return g; };
 function buildP90SpecDefault() {

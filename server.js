@@ -759,7 +759,7 @@ const ADMIN_ITEM_IDS = new Set([
   'desert_eagle', 'm1911', 'glock18', 'five_seven', 'chrono_pistol', 'phase_rifle',
   'karambit', 'bayonet', 'tomahawk', 'ots04', 'garrote',
   'c4', 'claymore', 'stun_grenade', 'thermite', 'predator_uav',
-  'care_package', 'tac_nuke',
+  'care_package', 'tac_nuke', 'antimatter_bomb',
 ]);
 
 function sanitizeBotWeaponId(id, ownerMode = '') {
@@ -1883,6 +1883,7 @@ const UNLOCK_CODES = {
   'REDEYE':          'predator_uav',
   'AIRDROP':         'care_package',
   'GOODGAMEEVERYBODY':'tac_nuke',
+  'EMC2':            'antimatter_bomb',
 };
 
 // ── Auth + account endpoints ───────────────────────────────────────────────
@@ -2007,6 +2008,7 @@ app.post('/auth/claim-admin', (req, res) => {
 // What the game is told about an account when somebody gets into it.
 function signedIn(username, u) {
   ensureShopFields(u);
+  if (u.isAdmin) u.unlocks = Object.values(UNLOCK_CODES);       // (what came later, too)
   if (u.rank?.peak >= RANK.LEGEND_AT) PRESTIGE_WRAP.grant(u, PRESTIGE_WRAP.IDS.legend);
   saveUsers();
   return { ok: true, username, unlocks: u.unlocks || [], purchased: u.purchased, credits: u.credits, fragments: u.fragments || 0, chests: u.chests, upgrades: u.upgrades, skinCases: u.skinCases || [], skinCasePacks: u.skinCasePacks || {}, skinInventory: u.skinInventory || [], freeSpinAvailable: u.lastFreeSpinDate !== todayUTC(), adminPassExpiresAt: u.adminPassExpiresAt || 0, kills: u.kills || 0, deaths: u.deaths || 0, ...ffaProgressOf(u), ...levelProgressOf(u), isAdmin: !!u.isAdmin };
@@ -2783,7 +2785,7 @@ event_horizon: 75,
   desert_eagle: 65, m1911: 50,  glock18: 30, five_seven: 40,
   karambit: 80, bayonet: 100, tomahawk: 120, tomahawk_throw: 180, ots04: 90, garrote: 9999,
   c4: 200, claymore: 250, stun_grenade: 10, thermite: 8, predator_uav: 0,
-  care_package: 0, tac_nuke: 500,
+  care_package: 0, tac_nuke: 500, antimatter_bomb: 999,
   // 🔬 Tech / Physics batch
   prism_launcher: 38, foam_cannon: 18, airburst_projector: 22, glassmaker: 28,
    seismic_hammer: 70, painter_beam: 6, portal_launcher: 10,
@@ -3912,8 +3914,9 @@ io.on('connection', (socket) => {
     if (!p || !p.matchId || p.matchId === 'lobby' || p.matchId === HUB_MATCH || !data) return;
     if (![data.x, data.z].every(v => Number.isFinite(v) && Math.abs(v) < 1000) || Date.now() - (p._nukeAt || 0) < 3000) return;
     p._nukeAt = Date.now();
-    const delay = Math.max(0, Math.min(10000, Number(data.delay) || 5000)), match = p.matchId, { x, z } = data;
-    emitToMatchExcept(match, socket.id, 'tacNuke', { x, z, delay, ownerId: socket.id });
+    const delay = Math.max(0, Math.min(10000, Number(data.delay) || 5000)), match = p.matchId, { x, z } = data, weapon = data.weapon === 'antimatter_bomb' ? data.weapon : 'tac_nuke';
+    emitToMatchExcept(match, socket.id, 'tacNuke', { x, z, delay, weapon, ownerId: socket.id });
+    if (weapon !== 'tac_nuke') return;                       // (antimatter leaves no fallout)
     // ☢️ Inside the ring the dropper's own hits kill. Everyone farther out takes a dose of radiation (radiation.apply skips the dropper's team).
     setTimeout(() => {
       if (players[socket.id] !== p || p.matchId !== match) return;
@@ -4006,7 +4009,7 @@ io.on('connection', (socket) => {
       return;
     }
     // In a vehicle: the armour takes it (their screen keeps the count) until this side has seen it used up
-    if (target._veh && Date.now() - target._veh.at < 3000 && target._veh.hp > 0 && (data.weapon !== 'tac_nuke' || dmg < 400)) {      // (no armour is thick enough for the nuke; its shock wave, farther out, is for the armour)
+    if (target._veh && Date.now() - target._veh.at < 3000 && target._veh.hp > 0 && (!['tac_nuke', 'antimatter_bomb'].includes(data.weapon) || dmg < 400)) {      // (no armour is thick enough for the two big bombs; their shock wave, farther out, is for the armour)
       target._veh.hp -= dmg;
       io.to(target.id).emit('vehicleHit', { dmg, shooterId: socket.id });
       return;
