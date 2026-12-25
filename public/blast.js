@@ -5,11 +5,12 @@
 // A skin with a burst of its own (BOOM_THEMES) has the same gas in its colours: fire, core (where it is hottest), smoke. mushroom: it climbs, and pulls a stem up
 // behind it. splash: it is water.
 //   PVP_BLAST.burst(at, size, floor, skin)   size 1: a grenade, some seven metres across. floor: the height of the ground under it. False: the pictures are not here (yet)
-//   PVP_BLAST.nuke(x, z, ground)             the Tactical Nuke's cloud, forty metres high. ground(x, z): how high the land is there
+//   PVP_BLAST.nuke(x, z, ground)             the Tactical Nuke: its light, its shock wave and its cloud, forty metres high. ground(x, z): how high the land is there
+//   PVP_BLAST.front(t)                       how far out its shock wave is after t seconds. seenFrom(far): how strong its light is there. bows(material, how much): grass and trees that bow to it
 //   PVP_BLAST.tick(dt)   PVP_BLAST.clear()
 window.PVP_BLAST = (() => {
   'use strict';
-  const PLENTY = 64, MOST = PLENTY + 420, FRAMES = 36, live = [], trails = [], later = [], P = (x, y, z) => new THREE.Vector3(x, y, z), rnd = (a, b) => a + Math.random() * (b - a), one = list => list[Math.random() * list.length | 0];
+  const PLENTY = 64, MOST = PLENTY + 640, FRAMES = 36, live = [], trails = [], later = [], P = (x, y, z) => new THREE.Vector3(x, y, z), rnd = (a, b) => a + Math.random() * (b - a), one = list => list[Math.random() * list.length | 0];
   const FLAT = new THREE.Quaternion().setFromAxisAngle(P(1, 0, 0), -Math.PI / 2), sky = P(0, 0, 0);
   let picture = null, here = false, mesh = null, leaf = null, look = null, dye = null, epoch = 0, first = 3;      // first: drawn empty a few times, so that the graphics card has met it before the first bang
   function fetchPicture() {
@@ -87,6 +88,64 @@ window.PVP_BLAST = (() => {
     if (low) { add('ring', { at: ground, turn: FLAT, size: 1.2 * size, grow: 5, life: .7, color: 0xd8f1ff, alpha: .6 }); add('lit', { at: ground, turn: FLAT, size: 3.6 * size, life: 7, color: 0x173244, alpha: .5, hold: .6 }); }
     return true;
   }
+  // ── The light and the shock wave of the big one ──
+  // Pressed air runs out from it at forty metres a second. Whom it reaches is thrown over (nukeWave, game/fire-and-water.js); grass and trees bow to it and swing back.
+  const front = t => 6 + 40 * t, SEEN = 3.2, gust = { value: new THREE.Vector4() };      // gust: x, z, how far out, how hard
+  // For things drawn many at a time that stand up out of the ground (material: used with instancing only). A metre above its foot it leans over `much` metres, two metres above it four times as far.
+  function bows(material, much) {
+    const had = Object.hasOwn(material, 'onBeforeCompile') ? material.onBeforeCompile : null, key = had ? material.customProgramCacheKey() : '';
+    material.onBeforeCompile = (s, r) => {
+      had?.call(material, s, r); s.uniforms.uGust = gust;
+      s.vertexShader = 'uniform vec4 uGust;\n' + s.vertexShader.replace('#include <logdepthbuf_vertex>', `#include <logdepthbuf_vertex>
+        #ifdef USE_INSTANCING
+        if (uGust.w > 0.) { vec4 stands = instanceMatrix * vec4(transformed, 1.); vec2 off = instanceMatrix[3].xz - uGust.xy; float d = max(length(off), .1), past = uGust.z - d, tall = max(stands.y - instanceMatrix[3].y, 0.);
+          vec2 lean = off / d * uGust.w * (past < 0. ? exp(past * .7) : exp(-past * .03) * cos(past * .06)) * min(tall * tall * ${much.toFixed(3)}, tall * .9);
+          mvPosition.xyz += (viewMatrix * vec4(lean.x, -.4 * length(lean), lean.y, 0.)).xyz; gl_Position = projectionMatrix * mvPosition; }
+        #endif`);
+    };
+    material.customProgramCacheKey = () => `bows ${much} ${key}`;
+    return material;
+  }
+  // What you see of it is a skin of pressed air: like a lens it bends what is behind it, and it is white at the rim and along the ground, where the damp is squeezed out of it. (No lens on phones.)
+  const skin = () => new THREE.Mesh(new THREE.SphereGeometry(1, 72, 24, 0, 6.2832, 0, 1.75), new THREE.ShaderMaterial({ uniforms: { seen: { value: null }, wide: { value: new THREE.Vector2() }, lens: { value: 0 }, left: { value: 1 }, inside: { value: 0 }, time: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, toneMapped: false,
+      vertexShader: 'varying vec3 n,p,way3;varying float high;void main(){vec4 at=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;p=at.xyz;way3=position;high=(modelMatrix*vec4(position,0.)).y;gl_Position=projectionMatrix*at;}',
+      fragmentShader: `uniform sampler2D seen;uniform vec2 wide;uniform float lens,left,inside,time;varying vec3 n,p,way3;varying float high;
+        float some(vec3 q){vec3 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);vec4 h=i.x+vec4(0.,1.,0.,1.)+57.*(i.y+vec4(0.,0.,1.,1.))+113.*i.z;vec4 u=fract(sin(h)*43758.5453),v=fract(sin(h+113.)*43758.5453),w=mix(u,v,f.z);return mix(mix(w.x,w.y,f.x),mix(w.z,w.w,f.x),f.y);}
+        void main(){if(gl_FrontFacing==(inside>.5))discard;vec3 N=normalize(n);float rim=1.-abs(dot(N,normalize(p))),low=1.-smoothstep(0.,16.,abs(high)),damp=.6*some(way3*vec3(7.,11.,7.)+time)+.4*some(way3*vec3(19.,27.,19.)-time);
+          float mist=clamp((pow(rim,4.)*1.3+low*low*(.3+.6*rim))*smoothstep(.2,.75,damp),0.,.92)*left;vec3 c=vec3(.96,.98,1.);
+          if(lens>0.){vec2 way=N.xy/max(length(N.xy),.001);float bend=pow(rim,2.5)*(.75+.5*damp);c=mix(texture2D(seen,gl_FragCoord.xy/wide-way*bend*lens*left).rgb*(1.-.35*left*smoothstep(.3,.8,rim)*(1.-smoothstep(.8,1.,rim))),c,mist);mist=1.;}gl_FragColor=vec4(c,mist);}` }));
+  let known = null;
+  function brace() { if (!known) { known = skin(); renderer.compile(known, camera, scene); } }      // while the bomb is still falling: the graphics card is to know that paint before the bang (and keeps it, as `known` is never thrown away)
+  function wave(x, y, z) {
+    brace(); const dome = skin(), u = dome.material.uniforms, size = u.wide.value, corner = new THREE.Vector2(), eye = P(0, 0, 0); let copy = null;
+    dome.position.set(x, y, z); dome.renderOrder = 4; dome.frustumCulled = false; dome.raycast = () => {}; dome.name = 'shock-wave';
+    dome.onBeforeRender = (r, s, cam) => {
+      u.inside.value = eye.setFromMatrixPosition(cam.matrixWorld).distanceTo(dome.position) < dome.scale.x ? 1 : 0; if (isTouchUI() || r.getRenderTarget()) { u.lens.value = 0; return; }
+      r.getDrawingBufferSize(size); if (copy?.image.width !== size.x || copy.image.height !== size.y) { copy?.dispose(); u.seen.value = copy = new THREE.FramebufferTexture(size.x, size.y); copy.minFilter = copy.magFilter = THREE.LinearFilter; }
+      r.copyFramebufferToTexture(corner, copy); u.lens.value = .085;
+    };
+    playFor(SEEN * 1000, (p, t) => { const r = front(t); dome.scale.setScalar(r); dome.visible = r < dome.position.distanceTo(camera.position) + 16; u.left.value = 1 - p * p; u.time.value = t * 1.4; gust.value.set(x, z, r, 1 - p * p); }, dome).then(() => { copy?.dispose(); gust.value.w = 0; });
+  }
+  // The air that rushes past you behind it, with dust in it. dx, dz: which way it blows
+  function gale(dx, dz, hard) {
+    const me = camera.position, add = PVP_SPECKS.add;
+    for (let i = 0, n = Math.round(44 * hard); i < n; i++) { const back = rnd(4, 15), wide = rnd(-8, 8), v = rnd(24, 46), at = P(me.x - dx * back - dz * wide, me.y + rnd(-1.5, 2.6), me.z - dz * back + dx * wide), to = P(dx * v, rnd(-.5, 2.5), dz * v), late = rnd(0, .55);
+      later.push([late, i % 4 ? () => add('puff', { at, v: to, size: rnd(.25, .9), grow: 2.4, life: rnd(.35, .7), color: 0xc2b08e, alpha: .3 }) : () => add('chip', { at, v: to, size: [.03, .02, .05], color: one([0x3a3129, 0x6b5b48, 0x8a7a62]), life: .7, spin: 14 })]); }
+  }
+  const seenFrom = far => Math.max(.25, Math.min(1, 1.25 - far / 400));                            // how strong its light still is, so many metres away
+  // For three seconds it is the only sun there is: everything is lit from over there and throws its shadow away from it; the sky, and what its light does not reach, look dark.
+  // It is put on for each picture and taken off again right after it: so nothing of it can stay, and whoever else changes the light is not in its way.
+  function glare(x, y, z) {
+    const born = performance.now(), run = matchEpoch, HOT = new THREE.Color(0xfff4de), FIRE = new THREE.Color(0xff9348), NIGHT = new THREE.Color(0x100c0c), from = P(0, 0, 0);
+    scene.onBeforeRender = (r, s, cam) => {
+      const t = (performance.now() - born) / 1000, k = run !== matchEpoch ? 0 : seenFrom(Math.hypot(cam.position.x - x, cam.position.z - z)) * (t < .6 ? 1 : Math.max(0, 1 - (t - .6) / 3) ** 1.5), turned = Math.min(1, k * 3), sky = [scene.background?.isColor && scene.background, scene.fog?.color].filter(Boolean), dome = ATMO.dome?.visible ? ATMO.dome.material.color : null;
+      if (!k) { delete scene.onBeforeRender; delete scene.onAfterRender; return; }
+      const was = [sun.position.clone(), sun.color.clone(), sun.intensity, mapAmbient.intensity, mapSkyFill.intensity, sky.map(c => c.clone()), dome?.clone()], far = was[0].length();
+      from.set(x, y + 20, z).sub(P(0, 0, 0).setFromMatrixPosition(cam.matrixWorld)); from.y = Math.max(from.y, .32 * Math.hypot(from.x, from.z)); from.normalize().lerp(was[0].clone().normalize(), 1 - turned).normalize();
+      sun.position.copy(from).multiplyScalar(far); sun.color.lerp(HOT.clone().lerp(FIRE, Math.min(1, t / 2)), turned); sun.intensity += (7.5 - sun.intensity) * k; mapAmbient.intensity *= 1 - .75 * k; mapSkyFill.intensity *= 1 - .75 * k; for (const c of sky) c.lerp(NIGHT, .84 * k); dome?.multiplyScalar(1 - .84 * k); sun.updateMatrixWorld();
+      scene.onAfterRender = () => { sun.position.copy(was[0]); sun.color.copy(was[1]); [, , sun.intensity, mapAmbient.intensity, mapSkyFill.intensity] = was; sky.forEach((c, i) => c.copy(was[5][i])); dome?.copy(was[6]); sun.updateMatrixWorld(); };
+    };
+  }
   // ── The big one ──
   // Eleven seconds. A white ball, then a ring that rolls over on itself climbs thirty-five metres and pulls a stem up behind it, and dust runs out along the ground. Every ball keeps its place
   // in that and goes through the pictures at its own time: the rim cools first, the inside stays hot. What is smoke has the light of the sky from above and the fire's from below.
@@ -94,9 +153,10 @@ window.PVP_BLAST = (() => {
   const picked = t => { let i = 1; while (i < WHEN.length - 1 && WHEN[i][0] < t) i++; const [t0, a] = WHEN[i - 1], [t1, b] = WHEN[i]; return a + (b - a) * Math.min(1, Math.max(0, (t - t0) / (t1 - t0))); };
   const between = (dark, light, k) => { let n = 0; for (const s of [16, 8, 0]) { const a = dark >> s & 255, b = light >> s & 255; n += Math.round(a + (b - a) * Math.min(1, Math.max(0, k))) << s; } return n; };
   function nuke(x, z, ground) {
-    if (!here || window.PVP_BATTLE_SIM?.lowEffects) return false;
+    if (window.PVP_BATTLE_SIM?.lowEffects) return false;
+    const y = ground(x, z); wave(x, y, z); glare(x, y, z); if (!here) return false;
     make();
-    const y = ground(x, z), add = PVP_SPECKS.add, few = isTouchUI() ? .55 : 1, count = n => Math.round(n * few), right = P(1, 0, 0), wide = few < 1 ? 1.2 : 1;
+    const add = PVP_SPECKS.add, few = isTouchUI() ? .55 : 1, count = n => Math.round(n * few), right = P(1, 0, 0), wide = few < 1 ? 1.2 : 1;
     const grown = t => 1 - (1 - Math.min(1, t / 4.5)) ** 3, roll = t => 5.4 * (1 - Math.exp(-t * .34)), wobble = (q, t) => { q.x += Math.sin(t * 1.1 + q.ph) * .5; q.y += Math.sin(t * 1.3 + q.ph * 2) * .4; q.z += Math.cos(t * .9 + q.ph * 3) * .5; };
     const lit = (q, nx, ny, nz, low, high) => { q.dyes[2] = between(low, high, .5 + .62 * (nx * SUN.x + ny * SUN.y + nz * SUN.z)); };
     const put = (n, size, floor, path) => { for (let i = 0; i < n; i++) { const q = ball(P(x, y, z), sky, 1, LASTS, floor, [0, 0, 0, 3], { turn: 3.14, path: (b, t) => { path(b, t, i, (i + .5) / n); wobble(b, t); } }); q.ph = rnd(0, 6.28); q.big = rnd(.86, 1.16) * size * wide; q.first = q.turn; } };
@@ -117,16 +177,17 @@ window.PVP_BLAST = (() => {
     const vapour = [0xdfe8ef, 0xffffff, 0xf6f9fb, 2];
     for (const [n, size, from, gone, high, r0, wide_] of [[48, 7.4, .7, 8, .9, 7, 22], [26, 5.4, 1.3, 6.8, .4, 4, 11.5]]) put(few < 1 ? Math.round(n * .7) : n, size, -1000, (q, t, i, k) => { const g = grown(t), on = Math.max(0, t - from), a = k * 6.2832, r = r0 + wide_ * (1 - Math.exp(-on * .62));
       if (on >= gone - from) q.age = LASTS; q.dyes = vapour; q.x = x + Math.cos(a) * r; q.y = y + 5 + 30 * g * high + Math.sin(a * 3 + q.ph * .2) * .35; q.z = z + Math.sin(a) * r; q.size = on ? q.big * (.35 + .65 * Math.min(1, on * .9)) : 0; q.shown = 20 + 15.4 * (on / (gone - from)) ** 1.5; q.turn = q.first + on * .35; });
+    // what the shock wave tears off the ground, three rows of it one behind the other
+    put(count(96), 7.6, y, (q, t, i, k) => { const a = k * 6.2832 + q.ph * .02, r = Math.max(2, front(t) - 2 - (i % 3) * 3.2); if (t > SEEN - .3) q.age = LASTS; q.x = x + Math.cos(a) * r; q.z = z + Math.sin(a) * r; q.floor = ground(q.x, q.z);
+      q.size = q.big * Math.min(1.25, .3 + t * .8); q.y = q.floor + q.size * (.16 + .1 * (i % 3)); q.shown = Math.min(35.5, 21.5 + t * 4.4 + (q.ph - 3.14) * .3); q.turn = q.first - t * 1.6; lit(q, Math.cos(a) * .7, .55, Math.sin(a) * .7, 0x7a6b54, 0xe4d6bd); });
+    // pieces of the ground, burning, thrown far out
+    for (let i = 0; i < 9; i++) { const a = i * .698 + rnd(-.25, .25), v = rnd(16, 38); trails.push({ at: P(x, y + 4, z), v: P(Math.cos(a) * v, rnd(20, 38), Math.sin(a) * v), left: rnd(1.9, 3.2), next: 0, size: rnd(3, 5), floor: y, has: PLAIN }); }
     // the first second: a ball that is only light
     for (let i = 0; i < 4; i++) ball(P(x + rnd(-2, 2), y + 6 + i * 1.5, z + rnd(-2, 2)), P(rnd(-3, 3), 9, rnd(-3, 3)), 30 - i * 3, 1.5, y, PLAIN.dyes, { wait: i * .03 });
-    const at = P(x, y + 9, z); add('puff', { at, size: 46, grow: 1.5, life: .5, color: 0xfff4d8, glow: true, hold: .35 }); add('puff', { at, size: 40, grow: 1.7, life: 3.6, color: 0xff7a24, alpha: .42, glow: true });
+    const at = P(x, y + 9, z); add('puff', { at, size: 46, grow: 1.5, life: .5, color: 0xfff4d8, glow: true, hold: .35 }); add('puff', { at: P(x, y + 12, z), size: 17, grow: 1.9, life: 1.7, color: 0xffe9b8, glow: true, hold: .3 }); add('puff', { at, size: 40, grow: 1.7, life: 3.6, color: 0xff7a24, alpha: .42, glow: true });
     for (let i = 0; i < 70; i++) { const a = rnd(0, 6.28), e = rnd(.1, 1.3), v = rnd(24, 62); add('chip', { at: P(x, y + 3, z), v: P(Math.cos(a) * Math.cos(e) * v, Math.sin(e) * v, Math.sin(a) * Math.cos(e) * v), size: [.09, .09, .5], streak: .03, color: one(PLAIN.sparks), life: rnd(.8, 2.2), fall: 17, glow: true }); }
-    // the wave: a dome of pressed air, light on the land, and later the land is black
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 16, 0, 6.2832, 0, 1.7), new THREE.ShaderMaterial({ uniforms: { seen: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false,
-      vertexShader: 'varying float rim;void main(){vec4 p=modelViewMatrix*vec4(position,1.);rim=1.-abs(dot(normalize(normalMatrix*normal),normalize(-p.xyz)));gl_Position=projectionMatrix*p;}', fragmentShader: 'uniform float seen;varying float rim;void main(){gl_FragColor=vec4(vec3(1.,.96,.9),pow(rim,3.5)*seen);}' }));
-    dome.position.set(x, y, z); dome.renderOrder = 4; playFor(1300, p => { dome.scale.setScalar(5 + 125 * p); dome.material.uniforms.seen.value = .75 * (1 - p) ** 1.5; }, dome);
+    // light on the land, and later the land is black
     const shine = carpet(x, z, 60, 'lit', 0xff9a4a, true), soot = carpet(x, z, 24, 'burnt'); playFor(3200, p => { shine.material.opacity = (1 - p) ** 1.6; }, shine); playFor(30000, (p, t) => { soot.material.opacity = .94 * Math.min(1, t * 1.4) * Math.min(1, (1 - p) * 5); }, soot);
-    for (let i = 0; i < 46; i++) { const a = i / 46 * 6.2832 + rnd(-.05, .05); for (const [v, size] of [[rnd(46, 54), 1.5], [rnd(30, 40), 1.9]]) { const gx = x + Math.cos(a) * 4, gz = z + Math.sin(a) * 4; add('puff', { at: P(gx, ground(gx, gz) + .8, gz), v: P(Math.cos(a) * v, rnd(.4, 2), Math.sin(a) * v), size, grow: 4.2, life: rnd(.9, 1.4), color: 0xb7a98f, alpha: .34 }); } }
     // then ash comes down round you, some of it still burning
     let next = .9; playFor(LASTS * 1000, (p, t) => { right.set(1, 0, 0).applyQuaternion(camera.quaternion); const me = camera.position; if (Math.hypot(me.x - x, me.z - z) > 130) return;
       while (t > next) { next += .035; const hot = Math.random() < .3; add('puff', { at: P(me.x + rnd(-16, 16), me.y + rnd(3, 9), me.z + rnd(-16, 16)), v: P(rnd(.2, 1.4), rnd(-2.2, -1.1), rnd(-.5, .8)), size: hot ? rnd(.02, .045) : rnd(.03, .07), life: rnd(2.2, 3.6), color: hot ? 0xff8a30 : 0x4d4741, glow: hot, alpha: .85, hold: .6 }); } });
@@ -144,7 +205,7 @@ window.PVP_BLAST = (() => {
     for (let i = trails.length - 1; i >= 0; i--) {             // the larger bits burn, and leave smoke on their way
       const t = trails[i]; if ((t.left -= dt) <= 0) { trails.splice(i, 1); continue; }
       t.v.y -= 20 * dt; t.at.addScaledVector(t.v, dt); if (t.at.y < t.floor) { trails.splice(i, 1); continue; }
-      if ((t.next -= dt) > 0) continue; t.next = .018;
+      if ((t.next -= dt) > 0) continue; t.next = .018 * Math.max(1, t.size * .5);
       PVP_SPECKS.add('puff', { at: t.at, size: .13 * t.size, life: .14, color: t.has.ember, glow: true }); PVP_SPECKS.add('puff', { at: t.at, v: P(0, .5, 0), size: .15 * t.size, grow: 3, life: rnd(.45, .8), color: t.has.smoke, alpha: .34 });
     }
     for (let i = later.length - 1; i >= 0; i--) if ((later[i][0] -= dt) <= 0) later.splice(i, 1)[0][1]();
@@ -156,5 +217,5 @@ window.PVP_BLAST = (() => {
   }
   function clear() { live.length = trails.length = later.length = 0; }
   if (typeof Image === 'function') setTimeout(() => (window.requestIdleCallback || (go => go()))(fetchPicture), 1800);      // (after the first screen, and long before the first grenade)
-  return { burst, nuke, tick, clear, get ready() { return here; }, get count() { return live.length; } };
+  return { burst, nuke, brace, front, seenFrom, bows, gale, tick, clear, get ready() { return here; }, get count() { return live.length; } };
 })();

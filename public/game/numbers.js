@@ -497,7 +497,7 @@ const SUPPORT_ITEMS = [
   { id: 'thermite', name: 'Thermite Charge', type: 'Admin · Burn Zone', uses: 2, damage: 8, cooldown: 1000, bulletSpeed: 36, bulletColor: 0xff8822, bulletSize: 0.11, burnDps: 8, burnDur: 12000, burnRadius: 3.5, adminItem: true },
   { id: 'predator_uav', name: 'Predator UAV', type: 'Admin · Recon', uses: 1, cooldown: 2000, uavDur: 10000, adminItem: true },
   { id: 'care_package', name: 'Care Package', type: 'Admin · Random Drop', uses: 1, cooldown: 1500, adminItem: true },
-  { id: 'tac_nuke', name: 'Tactical Nuke', type: 'Admin · Nuclear Strike', uses: 1, damage: 500, cooldown: 3000, nukeRadius: 25, nukeDelay: 5000, adminItem: true },   // (nukeRadius: dead inside it; farther out is radiation and half a flashbang. server.js mirrors it)
+  { id: 'tac_nuke', name: 'Tactical Nuke', type: 'Admin · Nuclear Strike', uses: 1, damage: 500, cooldown: 3000, nukeRadius: 25, nukeDelay: 5000, adminItem: true },   // (nukeRadius: dead inside it; farther out is the shock wave, radiation and half a flashbang. server.js mirrors it)
   { id: 'satchel', name: 'Satchel Charge', type: 'Remote Explosive', uses: 3, damage: 140, radius: 6, cooldown: 900, playerOnly: true,   // three charges, three out at a time (it was five, then two; server.js holds the same cap)
     ability: { name: 'Detonate', type: 'satchel_detonate', cd: 0 } },
   // The Freeze Ray used to be a secondary. It is a utility now: one shot (32 m), a hit freezes them for 3 s (server: freezeRayHit),

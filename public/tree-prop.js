@@ -67,13 +67,14 @@
     return mat;
   };
 
+  const bows = m => window.PVP_BLAST?.bows(m, .045) || m;                       // (to the shock wave of a nuke)
   let MATS = null;
   function materials() {
     if (MATS) return MATS;
     const leafy = (map, opts) => new THREE.MeshLambertMaterial(Object.assign({ map, alphaTest: 0.38, vertexColors: true, emissive: 0x132410 }, opts));
     return (MATS = {
-      bark: new THREE.MeshLambertMaterial({ map: barkTex() }),
-      pine: clearInside(leafy(needleTex()), 'pine'), oak: clearInside(leafy(leafTex()), 'oak'),
+      bark: bows(new THREE.MeshLambertMaterial({ map: barkTex() })),
+      pine: bows(clearInside(leafy(needleTex()), 'pine')), oak: bows(clearInside(leafy(leafTex()), 'oak')),
       farPine: leafy(farTex('pine'), { vertexColors: false, alphaTest: 0.45 }), farOak: leafy(farTex('oak'), { vertexColors: false, alphaTest: 0.45 }),
     });
   }
@@ -164,5 +165,5 @@
   }
   const make = (kind, seed = 1, light = false) => kind === 'oak' ? oak(100 + seed, light) : conifer(kind, (kind === 'spruce' ? 300 : 200) + seed, light);
 
-  window.PVP_TREE = { make, far, materials, HEIGHT };
+  window.PVP_TREE = { make, far, materials, bows, HEIGHT };
 })();

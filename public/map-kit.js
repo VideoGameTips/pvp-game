@@ -327,7 +327,7 @@ const inTheSun = (x, z) => Math.hypot(x, z) < 280;
 function* plantProps(group, TREES, ROCKS, at, squares) {
   const P = window.PVP_TREE, M = P.materials(), KINDS = ['pine', 'spruce', 'oak'], standIns = [[[0, 1], 'pine', M.farPine], [[2], 'oak', M.farOak]]; yield at;
   // (a paint that is used with shadows and without, or for a crowd and for a single thing, is set up anew for each of them in every picture: so each has its own)
-  const trees = light => KINDS.map(kind => { const model = P.make(kind, 1, light), own = m => light ? light[m] ||= M[m].clone() : M[m]; return [[model.wood, own('bark')], [model.leaves, own(model.leaf)]]; });
+  const trees = light => KINDS.map(kind => { const model = P.make(kind, 1, light), own = m => light ? light[m] ||= P.bows(M[m].clone()) : M[m]; return [[model.wood, own('bark')], [model.leaves, own(model.leaf)]]; });
   const placeTree = (o, [x, y, z, k]) => { o.position.set(x, y, z); o.scale.setScalar(k); o.rotation.set(0, (x * 7.3 + z * 3.1) % 6.28, 0); o.updateMatrix(); return o.matrix; };
   const fine = trees(null); yield at; const plain = trees({}); yield at;
   nearAndFar(group, TREES, { squares, near: 240, cap: 420, place: placeTree, tiers: [{ reach: () => 48, kinds: fine, receive: true }, { reach: () => 240, kinds: plain }], far: standIns.map(([kinds, kind, mat]) => [kinds, P.far(kind), mat]) }); yield at;

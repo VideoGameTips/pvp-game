@@ -329,5 +329,5 @@ function updateCalledIn(dt) {
     for (const foe of foesNear({ x: o.x, y: 0, z: o.z }, o.radius, myId, { blind: true, anyHeight: true })) strikeById(foe.id, 'orbital_strike');
     if (Math.hypot(camera.position.x - o.x, camera.position.z - o.z) < o.radius) applyBotDamageToPlayer('orbital_strike', null);     // (yes, you too)
   }
-  nukeCountdown(now);
+  nukeCountdown(now); nukeWave(now);
 }

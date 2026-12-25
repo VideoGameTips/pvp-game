@@ -1101,6 +1101,22 @@ function arcAngle(d, h, speed, g, high) {
   if (disc < 0 || d < 1) return PI / 4;                                    // out of reach: as far as it will go
   return Math.atan((s2 + (high ? 1 : -1) * Math.sqrt(disc)) / (g * d));
 }
+// The nuke's shock wave (nukeWave, game/fire-and-water.js) goes over them. meets(v, x, y, z): how hard it is there, once. What is light, or in the air, is thrown over and burns, the heavy ones are dented;
+// what somebody else drives is hurt by way of the server.
+const HEAVY = new Set(['tank', 'howitzer', 'cannon', 'aagun', 'mgnest', 'sub']);
+function wave(w, meets) {
+  for (const v of fleet) {
+    if (v.dead || v.tumble || !v.box) continue;
+    const k = meets(v, v.x, v.y, v.z); if (!k) continue;
+    const at = new THREE.Vector3(v.x, v.y + 1, v.z), out = at.clone().sub(_on2.set(w.x, v.y + 1, w.z)).normalize(), s = Math.sin(v.yaw), c = Math.cos(v.yaw);
+    if (v === mine) { PVP_RIDE.jolt(v, (out.x * s + out.z * c) * 1.5 * k, (out.z * s - out.x * c) * 1.5 * k, -.8 * k); if (flies(v) && !fixedWing(v)) { v.vx += out.x * 16 * k; v.vz += out.z * 16 * k; } }      // (yours rocks on its springs, or is blown aside)
+    if (!w.damage || v === mine || v.driver || friendlyFireBlocked(v.bot?.body?.id, w.ownerId)) continue;
+    const open = openLine(w.x, w.y + 8, w.z, v.x, v.y + 2, v.z);
+    if (HEAVY.has(v.kind) || k < .35 || !open) { const n = Math.round(1500 * k * (open ? 1 : .35)); if (v.bot) shotBot(v, n, 'tac_nuke'); else hurtParked(v, n); continue; }
+    const crew = v.bot?.body; if (crew) { release(v, false); crew.x = v.x; crew.z = v.z; if (!crew.dead) emitHit(crew.id, `nukewave_${w.from}_${crew.id}`, 'tac_nuke', at, false, { damageOverride: 999 }); }
+    crash(v, out.multiplyScalar(10 + 14 * k).setY(9 + 7 * k));
+  }
+}
 // How far the gun is to be tipped, seen from the vehicle, to point `want` up or down in the world: between its stops, and a tank's muzzle not into the ground in front of it.
 function gunLevel(v, want, turn) {
   const { elev, lift } = KINDS[v.kind].mount, lean = (v.pitch + (v.ride?.nod || 0)) * Math.cos(turn) + v.roll * Math.sin(turn);
@@ -2165,7 +2181,7 @@ for (const ev of ['touchend', 'touchcancel']) document.addEventListener(ev, e =>
 
 const API = { T, near, blocked, treeAt, bound, crash, explode, velocityOf, fly: driveJet, hover: driveHeli, dress, say: showAnnouncement };
 window.PVP_VEHICLES = {
-  addAircraft, stockUp, mapGone, putAway, tick, drive, reset, key, interact, toggleView, toggleFlightMode, absorb, leave, struck, blast, bigBoom, boom, crash,
+  addAircraft, stockUp, mapGone, putAway, tick, drive, reset, key, interact, toggleView, toggleFlightMode, absorb, leave, struck, blast, wave, bigBoom, boom, crash,
   near: () => !!nearest(),
   fire: () => { trig[0] = true; },
   viewCamera: () => (third || mine?.tumble ? viewCam : camera),

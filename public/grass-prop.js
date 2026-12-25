@@ -50,7 +50,7 @@
           mvPosition.xz += vec2(.13, .06) * gust * (mvPosition.y - instanceMatrix[3].y);
           mvPosition = modelViewMatrix * mvPosition; gl_Position = projectionMatrix * mvPosition;`);
     };
-    return paint;
+    return window.PVP_BLAST?.bows(paint, .9) || paint;
   }
   function grow(group, ground, what) {
     const shape = tuftShape(), kinds = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 2), 2), mesh = new THREE.InstancedMesh(shape, material(), MOST), squares = new Map(), o = new THREE.Object3D(), c = new THREE.Color();

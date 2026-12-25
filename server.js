@@ -4006,7 +4006,7 @@ io.on('connection', (socket) => {
       return;
     }
     // In a vehicle: the armour takes it (their screen keeps the count) until this side has seen it used up
-    if (target._veh && Date.now() - target._veh.at < 3000 && target._veh.hp > 0 && data.weapon !== 'tac_nuke') {      // (no armour is thick enough for the nuke)
+    if (target._veh && Date.now() - target._veh.at < 3000 && target._veh.hp > 0 && (data.weapon !== 'tac_nuke' || dmg < 400)) {      // (no armour is thick enough for the nuke; its shock wave, farther out, is for the armour)
       target._veh.hp -= dmg;
       io.to(target.id).emit('vehicleHit', { dmg, shooterId: socket.id });
       return;

@@ -1177,6 +1177,13 @@ const EVENT_SOUNDS = {
     s.noise(.15, 5.4, .5, 'lowpass', 135, .6, .25, 1.2);
     s.noise(1, 3.4, .2, 'lowpass', 460, .5, .6, 1.3);                  // the wind that comes back
   } },
+  nuke_wave: { db: -13, on: 'boom', room: .3, make: s => {             // its shock wave goes over you: one blow, then all the air that rushes after it
+    s.noise(0, .03, .9, 'lowpass', 1400, .6, .0004, 0);
+    s.tone(0, .5, 105, 25, .55, 'sine');
+    s.sweep(.01, .7, .9, 'lowpass', 2600, 170, .7, .9);
+    s.sweep(.08, 2.4, .5, 'bandpass', 1300, 260, .7, 1.2);
+    s.noise(.3, 2.2, .22, 'highpass', 2400, .5, .3, 1.6);              // grit in it
+  } },
   c4_place: { db: -29, make: s => {
     s.tone(0, .03, 1200, 800, .16, 'square');
     s.tone(.08, .03, 1200, 800, .16, 'square');
