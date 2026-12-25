@@ -389,7 +389,7 @@ function dropTacNuke(item) {
   if (!inLobby) socket.emit('tacNuke', { x, z, delay, weapon: item.id });
 }
 // The three that a whole match sees. size: so many times the Tactical Nuke. aim: how near and how far it can come down, and how far when you look at the sky. reach, speed: how far and how fast its shock wave runs; hurt: what that costs where it ends, and at the ring. look: what is seen, from (o.x, o.z) at `at`; ground: how high the land is.
-// flash: what its white turns into. self: it kills whoever set it off too. (Their numbers inside the ring stand with the items: nukeRadius, damage.)
+// hot: what the white of its flash turns into. boom: its sound. self: it kills whoever set it off too. (Their numbers inside the ring stand with the items: nukeRadius, damage.)
 const BIG_BOMBS = {
   tac_nuke: { size: 1, aim: [12, 90, 45], boom: 'nuke_boom', ring: 0xff2200, hot: [255, 167, 80], reach: 75, speed: 40, hurt: [20, 160], say: 'TACTICAL NUKE INBOUND', where: 'get out of the red ring',
     look: (o, ground, at) => { if (!PVP_BLAST.nuke(o.x, o.z, ground)) spawnMushroomCloud(at, 3.6); } },
