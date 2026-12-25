@@ -560,7 +560,7 @@ const { SKIN_SHAPES, SHOT_LOOKS } = (() => {
     pie: [0, () => ({ level: true, spin: { x: 2, y: 17, z: 2 }, parts: [part(Cy(1.25, 1, .42, 12), D(0xb9bcc2)), part(new THREE.SphereGeometry(1.05, 10, 6, 0, PI * 2, 0, PI / 2), D(0xfbf6e6), [0, .16, 0])] })],
     pellet: [0, (c, r) => { const len = Math.max(.24 / r, 4.4); return { parts: [part(Bl(.55, 6, 5), Sh(0x2b2b2e, 30, 0x555555)), part(Tu(.275, .0275, len, 5), See(0x4a4a4a, .3, { side: THREE.DoubleSide }), back(len / 2))] }; }],      // buckshot: small dull lead, a short dim streak
     stone: [0, () => ({ level: true, spin: { x: 8, y: 5, z: 6 }, parts: [part(new THREE.DodecahedronGeometry(1.2), D(0x7a7268), null, null, [1, .85, 1.1])] })],
-    flare: [0xff5522, (c, r) => ({ level: true, more: { _flare: { tint: c, r, way: 0 } }, parts: flareStarParts(c).map(([mat, size]) => part(null, mat, null, null, [size * 13, size * 13, 1])) })],      // a star too bright to look at
+    flare: [0xff5522, (c, r) => ({ level: true, more: { _flare: { tint: c, r, way: 0, gone: 0 } }, parts: flareStarParts(c).map(([mat, size]) => part(null, mat, null, null, [size * 25, size * 25, 1])) })],      // a star too bright to look at
     nail: [0xc8ccd2, c => ({ spin: { x: 0, y: 22, z: 0 }, parts: [part(Cy(.1, .24, 4.2, 6), Sh(0xb8bec6, 140)), part(Cy(.62, .62, .3, 8), Sh(0x9aa2ac, 120), back(2.1)), part(Cy(.36, .36, 4.4, 6), G(c))] })],
     drone: [0xffb43a, c => ({ spin: { x: 0, y: 14, z: 0 }, parts: [part(Cy(.7, .7, 2, 8), Sh(0x3c4a44, 90, 0xa2bab2)), part(Bl(.34, 7, 6), K(c), [0, 1, 0]), ...around(4, a => part(Cy(.62, .62, .1, 8), See(0x8a949c, .45, { side: THREE.DoubleSide }), [Math.cos(a) * 1.1, .5, Math.sin(a) * 1.1])), part(Bl(1.5, 7, 6), G(c))] })],
     shock: [0xd8c8a0, c => ({ parts: [part(Ri(1.7, .28, 6, 16), G(c), null, flat), part(Ri(1.1, .2, 6, 14), G(c), back(.9), flat), part(Bl(.8, 7, 6), See(c, .75))] })],
@@ -601,14 +601,39 @@ function _getFlareStarTex() {
     for (const [at, a] of [[0, 0], [.3, .16], [.5, 1], [.7, .16], [1, 0]]) g.addColorStop(at, `rgba(255,255,255,${a * light})`);
     x.fillStyle = g; x.beginPath(); x.moveTo(-long, 0); x.lineTo(0, -wide); x.lineTo(long, 0); x.lineTo(0, wide); x.closePath(); x.fill(); x.restore();
   };
-  for (let i = 0; i < 2; i++) { ray(i * Math.PI / 2, m, 9, 1); ray(i * Math.PI / 2, m * .8, 20, .4); ray(Math.PI / 4 + i * Math.PI / 2, m * .62, 7, .85); }
-  for (let i = 0; i < 4; i++) ray(Math.PI / 8 + i * Math.PI / 4, m * .4, 5, .6);
-  const g = x.createRadialGradient(0, 0, 1, 0, 0, m * .3); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.4, 'rgba(255,255,255,.75)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  for (let i = 0; i < 2; i++) { ray(i * Math.PI / 2, m, 12, 1); ray(i * Math.PI / 2, m * .8, 28, .5); ray(Math.PI / 4 + i * Math.PI / 2, m * .68, 10, .95); }
+  for (let i = 0; i < 4; i++) ray(Math.PI / 8 + i * Math.PI / 4, m * .46, 7, .7);
+  const g = x.createRadialGradient(0, 0, 1, 0, 0, m * .34); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.4, 'rgba(255,255,255,.75)'); g.addColorStop(1, 'rgba(255,255,255,0)');
   x.fillStyle = g; x.fillRect(-m, -m, S, S);
   return (_flareStarTex = new THREE.CanvasTexture(c));
 }
+// The red light it stands in: laid over what is behind it, not added to it, so that it is red in front of a bright sky too. Hardly anything of it reaches its edge.
+let _flareHalo = null;
+function _redLight(color) {
+  if (!_flareHalo) {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+    for (const [at, a] of [[0, 1], [.18, .82], [.36, .42], [.56, .16], [.78, .04], [1, 0]]) g.addColorStop(at, `rgba(255,255,255,${a})`);
+    x.fillStyle = g; x.fillRect(0, 0, 128, 128); _flareHalo = new THREE.CanvasTexture(c);
+  }
+  return new THREE.SpriteMaterial({ map: _flareHalo, color, transparent: true, opacity: .8, depthWrite: false, toneMapped: false });
+}
+// The ground it lights up, flat. Under a star in the air it moves along (four of them go round); so there is no edge either where the red light meets the floor.
+function flareGround() {
+  _flareGeo ??= new THREE.PlaneGeometry(1, 1);
+  const m = new THREE.Mesh(_flareGeo, new THREE.MeshBasicMaterial({ map: _getGlowPuffTex(), color: 0xff8b52, transparent: true, opacity: .6, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  m.renderOrder = -1; return m;
+}
+let _flareGeo = null, _flareTurn = 0; const _flareLights = [];
+function flareLights(star, at, open) {
+  const f = star._flare;
+  if (!f.ground) { const i = _flareTurn++ % 4; f.ground = _flareLights[i] ??= flareGround(); f.ground.rotation.x = -Math.PI / 2; star.add(f.ground); }
+  if (f.ground.parent !== star) return;                                          // (a newer one has it)
+  const high = at.y - getGroundEyeY(at.x, at.z, at.y + PLAYER_EYE_HEIGHT) + PLAYER_EYE_HEIGHT, near = high >= 0 && high < 14 ? 1 - high / 14 : 0;
+  f.ground.visible = near > 0; f.ground.position.y = .06 - high; f.ground.scale.setScalar(5 + 17 * open * near); f.ground.material.opacity = .62 * near;
+}
 const _starRays = (color, opacity, turn = 0) => new THREE.SpriteMaterial({ map: _getFlareStarTex(), color, rotation: turn, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-const flareStarParts = c => [[_soft(c, .9), .62], [_starRays(c, .95, .32), 1.1], [_starRays(0xfff1e0, 1), 1], [_soft(0xffffff, 1), .2], [_soft(c, .3), 1.5]];      // what of, and how big
+const flareStarParts = c => [[_redLight(c), 1.7], [_starRays(c, 1, .32), 1.45], [_starRays(0xfff1e0, 1), 1.3], [_soft(0xffffff, 1), .46], [_soft(0xffd2a6, .6), .95], [_soft(c, .34), 2.3]];      // what of, and how big: the red light it stands in, red and white rays, the white-hot middle, a warm ring of light round it, the red light far around
+const flareFar = at => Math.min(2.2, Math.max(1, camera.position.distanceTo(at) / 26));      // so bright that it does not get small far away
 function flareStar(color, size) {
   const g = new THREE.Group(); g.name = 'flare-star';
   for (const [mat, s] of flareStarParts(color || 0xff5522)) { const m = new THREE.Sprite(mat); m.scale.setScalar(s * size); g.add(m); }
@@ -616,12 +641,16 @@ function flareStar(color, size) {
 }
 // In the air: it flickers, and leaves a thin red line of sparks (thin, or whoever fired it sees the line and not the star).
 function flareFlies(star, now, from, to) {
-  const f = star._flare; flareFlicker(star, now); f.way += from.distanceTo(to);
+  const f = star._flare, went = from.distanceTo(to), open = Math.min(1, .22 + (f.gone += went) / 16); f.way += went;
+  flareLights(star, to, open); flareFlicker(star, now, open * flareFar(to));      // (it opens on its way, or it would cover the whole screen of whoever fired it)
   if (f.way > .55) { f.way = 0; PVP_SPECKS.add('puff', { at: _trailWay.copy(from), size: f.r * .34, color: f.tint, alpha: .7, life: .4, glow: true }); }
 }
 function flareFlicker(star, now, fade = 1) {
   const quick = Math.sin(now * .047) * .5 + Math.sin(now * .031 + 1.7) * .3 + Math.sin(now * .113) * .2;
-  star.children.forEach((m, i) => { m.userData.size ??= m.scale.x; m.scale.setScalar(m.userData.size * fade * (1 + quick * (i === 2 ? .3 : i === 1 ? -.22 : .1))); });
+  star.children.forEach((m, i) => {
+    if (m === star._flare?.ground) return;
+    m.userData.size ??= m.scale.x; if (m.isMesh) { m.scale.setScalar(m.userData.size * Math.min(1, fade) * (1 + quick * .06)); return; }      // (the lit ground does not grow with the distance)
+    m.scale.setScalar(m.userData.size * fade * (1 + quick * (i === 2 ? .3 : i === 1 ? -.22 : .1))); });
 }
 const _soft = (color, opacity) => new THREE.SpriteMaterial({ map: _getGlowPuffTex(), color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });      // a round glow that always faces you
 // One round, put together from its parts. What it is made of is shared by all rounds of the kind, colour and size.

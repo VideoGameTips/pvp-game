@@ -595,7 +595,11 @@ function spawnBurnZone(pos, radius, dps, durationMs, opts = {}) {
     tickMs: opts.tickMs || 1000, molotov: !!opts.molotov, igniteDur: opts.igniteDur || 0,
     acid: !!opts.acid, slowFloor: opts.slowFloor || 40, acidRate: opts.acidRate || 70, tickWeapon: opts.tickWeapon || null,
     hellfire:!!opts.hellfire,ownerId:opts.ownerId,theirs:!!opts.theirs,leaves:opts.leaves||null,y });      // leaves: the weapon whose burn goes on after somebody has touched these flames
-  if (opts.star) { const star = flareStar(opts.color, 3); star.position.z = .6; ring.add(star); ring._star = star; }      // (the ground lies flat: its z is up)
+  if (opts.star) {      // it burns over the flames and lights up the ground far around (the ground lies flat: its z is up)
+    const star = flareStar(opts.color, 5.8), lit = flareGround();
+    const free = (dx, dz) => { let d = 0; while (d < 1.8 && openLine(pos.x, y + 1.4, pos.z, pos.x + dx * (d + .3), y + 1.4, pos.z + dz * (d + .3))) d += .3; return d; };      // (a wall beside it would cut it in two: that much further away)
+    star.position.set(free(1, 0) - free(-1, 0), free(0, -1) - free(0, 1), 1.4); lit.position.z = -1.36; lit.scale.setScalar(radius * 3.6); star.add(lit); ring.add(star); ring._star = star;
+  }
   if(opts.hellfire){
     for(let i=0;i<10;i++){
       const angle=i*Math.PI/5,r=radius*(i%2?.7:.35);
@@ -1010,7 +1014,7 @@ function updateBurnZones(dt) {
     if (!z) break;                                 // (the one before it ended the match, and every fire with it)
     if (now >= z.until) { scene.remove(z.mesh); z.mesh.traverse(_disposeFinisherObject);burnZones.splice(i, 1); continue; }
     z.mesh.material.opacity = 0.35 + 0.2 * Math.sin(now * 0.008);
-    if (z.mesh._star) flareFlicker(z.mesh._star, now, Math.min(1, (z.until - now) / 600));
+    if (z.mesh._star) flareFlicker(z.mesh._star, now, Math.min(1, (z.until - now) / 600) * flareFar(z.mesh.position));
     if (z.mesh.userData.firePatch) window.PVP_FLAMES?.groundStep(z.mesh, now, Math.min(1, (z.until - now) / 600));
     if(z.hellfire){
       z.mesh.children.forEach((flame,i)=>{flame.scale.y=.75+Math.sin(now*.018+i*2.1)*.25;});
