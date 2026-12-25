@@ -427,8 +427,9 @@ function detonateTacNuke(o) {
   if (!PVP_BLAST.nuke(o.x, o.z, ground)) spawnMushroomCloud(at, 3.6);
   window.PVP_TROWEL?.blast(new THREE.Vector3(o.x, 1, o.z), Math.max(60, o.radius || 0));
   window.PVP_RAGDOLL?.blast(at, o.radius * 2.4);                       // (before the hits: whoever dies now flies)
-  for (const [wait, volume] of [[0, 2], [220, 1.5], [520, 1]]) inMatch(wait + Math.min(500, far * 2.9), () => playSoundEvent('explosion', { volume, minGap: 0 }));      // (sound takes its time)
-  inMatch(Math.min(500, far * 2.9), () => { playSoundEvent('nuke_boom', { volume: 1 }); _slamShakeT = 1.5; _slamShakeAmp = .006 * Math.max(.25, 1 - far / 160); });
+  const epoch = matchEpoch, heard = (wait, what) => setTimeout(() => { if (epoch === matchEpoch) what(); }, wait + Math.min(500, far * 2.9));      // (sound takes its time. Also when this was the last kill of the match)
+  for (const [wait, volume] of [[0, 2], [220, 1.5], [520, 1]]) heard(wait, () => playSoundEvent('explosion', { volume, minGap: 0 }));
+  heard(0, () => { playSoundEvent('nuke_boom', { volume: 1 }); _slamShakeT = 1.5; _slamShakeAmp = .006 * Math.max(.25, 1 - far / 160); });
   const inside = at => Math.hypot(at.x - o.x, at.z - o.z) <= o.radius;
   const now = Date.now(), half = (SUPPORT_ITEMS.find(s => s.id === 'flashbang_basic')?.blindDur || 5000) / 2;
   if (!nukeSpares(o) && !inside(camera.position) && gameStarted && !isDead && !inLobby) {

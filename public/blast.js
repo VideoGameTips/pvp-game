@@ -9,7 +9,7 @@
 //   PVP_BLAST.tick(dt)   PVP_BLAST.clear()
 window.PVP_BLAST = (() => {
   'use strict';
-  const PLENTY = 64, MOST = PLENTY + 288, FRAMES = 36, live = [], trails = [], later = [], P = (x, y, z) => new THREE.Vector3(x, y, z), rnd = (a, b) => a + Math.random() * (b - a), one = list => list[Math.random() * list.length | 0];
+  const PLENTY = 64, MOST = PLENTY + 420, FRAMES = 36, live = [], trails = [], later = [], P = (x, y, z) => new THREE.Vector3(x, y, z), rnd = (a, b) => a + Math.random() * (b - a), one = list => list[Math.random() * list.length | 0];
   const FLAT = new THREE.Quaternion().setFromAxisAngle(P(1, 0, 0), -Math.PI / 2), sky = P(0, 0, 0);
   let picture = null, here = false, mesh = null, leaf = null, look = null, dye = null, epoch = 0, first = 3;      // first: drawn empty a few times, so that the graphics card has met it before the first bang
   function fetchPicture() {
@@ -113,6 +113,10 @@ window.PVP_BLAST = (() => {
     // the dust that runs out along the ground
     put(count(34), 9.5, y, (q, t, i, k) => { const a = i * 2.39996, r = 3 + (15 + q.ph * 2.1) * (1 - Math.exp(-t * 1.15)); q.x = x + Math.cos(a) * r; q.z = z + Math.sin(a) * r; q.floor = ground(q.x, q.z); q.y = q.floor + 1.6 + q.ph * .35; q.size = q.big * (.35 + .65 * (1 - Math.exp(-t * 1.6)));
       q.shown = Math.min(35.5, Math.max(picked(t), 13 + t * 2.1) + (q.ph - 3.14) * .5); lit(q, Math.cos(a) * .8, .45, Math.sin(a) * .8, 0x5d5040, 0xc6b79e); });
+    // the white rings of the photographs: the wave squeezes the water out of the damp air. A wide one round the cap, a small one round the stem; they widen, and thin away long before the smoke does
+    const vapour = [0xdfe8ef, 0xffffff, 0xf6f9fb, 2];
+    for (const [n, size, from, gone, high, r0, wide_] of [[48, 7.4, .7, 8, .9, 7, 22], [26, 5.4, 1.3, 6.8, .4, 4, 11.5]]) put(few < 1 ? Math.round(n * .7) : n, size, -1000, (q, t, i, k) => { const g = grown(t), on = Math.max(0, t - from), a = k * 6.2832, r = r0 + wide_ * (1 - Math.exp(-on * .62));
+      if (on >= gone - from) q.age = LASTS; q.dyes = vapour; q.x = x + Math.cos(a) * r; q.y = y + 5 + 30 * g * high + Math.sin(a * 3 + q.ph * .2) * .35; q.z = z + Math.sin(a) * r; q.size = on ? q.big * (.35 + .65 * Math.min(1, on * .9)) : 0; q.shown = 20 + 15.4 * (on / (gone - from)) ** 1.5; q.turn = q.first + on * .35; });
     // the first second: a ball that is only light
     for (let i = 0; i < 4; i++) ball(P(x + rnd(-2, 2), y + 6 + i * 1.5, z + rnd(-2, 2)), P(rnd(-3, 3), 9, rnd(-3, 3)), 30 - i * 3, 1.5, y, PLAIN.dyes, { wait: i * .03 });
     const at = P(x, y + 9, z); add('puff', { at, size: 46, grow: 1.5, life: .5, color: 0xfff4d8, glow: true, hold: .35 }); add('puff', { at, size: 40, grow: 1.7, life: 3.6, color: 0xff7a24, alpha: .42, glow: true });
