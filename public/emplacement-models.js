@@ -163,7 +163,7 @@ function tank() {
   rod(yaw, m.dark, [-.9, .8, 1.3], [-.95, 2.9, 1.45], .012); cyl(yaw, m.dark, .05, .16, -.9, .86, 1.3, 'y', 8);   // aerial
 
   const pitch = group(yaw, 0, .42, -1.3), slide = group(pitch);
-  box(pitch, m.shade, .9, .46, .42, 0, 0, -.12); cyl(pitch, m.shade, .26, .6, 0, 0, -.45, 'z', 16);
+  box(pitch, m.shade, .9, .46, .42, 0, 0, -.12); box(pitch, m.shade, .7, .36, .5, 0, 0, .3); cyl(pitch, m.shade, .26, .6, 0, 0, -.45, 'z', 16);      // (the block behind it is seen when the gun is tipped far down and comes out of the turret)
   box(pitch, m.canvas, .66, .4, .2, 0, 0, -.36); cyl(slide, m.canvas, .23, .34, 0, 0, -.82, 'z', 12, .17);    // canvas cover round the gun
   cyl(slide, m.olive, .15, 1.5, 0, 0, -1.4, 'z', 16);
   cyl(slide, m.olive, .2, .55, 0, 0, -2.4, 'z', 16);                           // fume extractor

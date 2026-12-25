@@ -26,8 +26,8 @@ const GUNS = {
   vh_flak:       { name: 'Quad 20 mm Flak',     dmg: 35,  ms: 45,   mag: 400, reload: 4500, speed: 240, color: 0xffee88, size: .09,  spread: .012, sound: 'gau19' },
 };
 const RAM = 'vh_ram';
-// hp · half [width, length, height] for bumping and aiming · eye = first person · cam = [back, up] third person
-// mount: how fast the gun turns and how far it tips · alt: what the right button does · ground: how it drives · stand: where the gunner is seen
+// hp · half [width, length, height] for bumping and aiming · eye = first person (low: where it goes when you look down, or your own turret would be in the way) · cam = [back, up] third person
+// mount: how fast the gun turns and how far it tips (lift: how far it comes up and forward when it tips far down, see tipGun) · alt: what the right button does · ground: how it drives · stand: where the gunner is seen
 const KINDS = {
   jeep:    { name: 'Gun Jeep', hp: 600,  eye: [0, 3.0, 1.3],     cam: [11, 3.4], half: [1.25, 2.75, 2.6], alt: 'zoom', stand: [0, 1.1, 1.15],
              mount: { traverse: 9, elev: [-.3, .9] },
@@ -52,8 +52,8 @@ const KINDS = {
              how: 'WASD drive · 9 camera · F out', howTouch: 'Stick to drive',
              ground: { accel: 22, brake: 40, top: 50, rev: 12, turn: 2.1, pivot: false, climb: 1.4, hull: [-2.13, 0, 2.13], wide: 1.18, wheel: .48 },
              slots: [] },
-  tank:    { name: 'Battle Tank', hp: 2500, eye: [.55, 1.75, .55],  cam: [13, 4],   half: [1.95, 3.6, 2.5], alt: 'gun',
-             mount: { traverse: 1.1, elev: [-.15, .4] },
+  tank:    { name: 'Battle Tank', hp: 2500, eye: [.55, 1.75, .55], low: [.32, 1.5, -1.75], cam: [13, 4],   half: [1.95, 3.6, 2.5], alt: 'gun',
+             mount: { traverse: 1.1, elev: [-.64, .4], lift: [.5, .5] },
              ground: { accel: 7, brake: 14, top: 17, rev: 7, turn: .8, pivot: true, climb: 1.4, hull: [-2.5, 0, 2.5], wide: 1.75, wheel: .42 },
              slots: [['vh_cannon'], ['vh_mg', 'vh_minigun']] },
   heli:    { name: 'Transport Helicopter', hp: 900,  top: 45,  climb: 14, eye: [.5, 2.1, -3.2],  cam: [18, 4.5], half: [1.5, 4.5, 3.4], alt: 'gun', shots: [[0, .55, -3.6], [1.7, 1.0, -1.4]],
@@ -560,7 +560,7 @@ function deal(v) {
   v.high = false; v.kick = 0;
   if (v.kind === 'jeep' || v.kind === 'mgnest') fitTurret(v, v.guns[0].id);
   else if (v.refs.pitch) v.mount = { yaw: v.refs.yaw, pitch: v.refs.pitch, slide: v.refs.slide, muzzles: v.refs.muzzles };
-  if (v.mount) { v.mount.yaw.rotation.y = 0; v.mount.pitch.rotation.x = v.kind === 'howitzer' ? .25 : v.kind === 'cannon' ? .3 : 0; }
+  if (v.mount) { v.mount.yaw.rotation.y = 0; tipGun(v, v.kind === 'howitzer' ? .25 : v.kind === 'cannon' ? .3 : 0); }
   if (v.kind === 'gunheli') {
     const rails = v.guns[1].id === 'vh_missile';
     for (const p of v.refs.rocketPods) p.visible = !rails;
@@ -876,7 +876,7 @@ function glide(v, dt) {
   const d = v.net, k = d.left > dt ? dt / d.left : 1, to = (was, goal, round) => was + (round ? wrap(goal - was) : goal - was) * k;
   d.left -= dt;
   for (const [key, round] of NET) v[key] = to(v[key], d[key], round);
-  if (v.mount) { v.mount.yaw.rotation.y = to(v.mount.yaw.rotation.y, d.ty, 1); v.mount.pitch.rotation.x = to(v.mount.pitch.rotation.x, d.tp); }
+  if (v.mount) { v.mount.yaw.rotation.y = to(v.mount.yaw.rotation.y, d.ty, 1); tipGun(v, to(v.mount.pitch.rotation.x, d.tp)); }
   place(v);
   if (k === 1) v.net = null;
 }
@@ -1101,6 +1101,20 @@ function arcAngle(d, h, speed, g, high) {
   if (disc < 0 || d < 1) return PI / 4;                                    // out of reach: as far as it will go
   return Math.atan((s2 + (high ? 1 : -1) * Math.sqrt(disc)) / (g * d));
 }
+// How far the gun is to be tipped, seen from the vehicle, to point `want` up or down in the world: between its stops, and a tank's muzzle not into the ground in front of it.
+function gunLevel(v, want, turn) {
+  const { elev, lift } = KINDS[v.kind].mount, lean = (v.pitch + (v.ride?.nod || 0)) * Math.cos(turn) + v.roll * Math.sin(turn);
+  if (lift && want < 0) {
+    const from = v.mount.pitch.getWorldPosition(_a), way = v.yaw + v.mount.yaw.rotation.y, ground = surf(from.x - Math.sin(way) * 4.2, from.z - Math.cos(way) * 4.2, v.y);
+    want = Math.max(want, -Math.asin(clamp((from.y - ground - .25) / 4.6, -.3, 1)));
+  }
+  return clamp(want - lean, elev[0], elev[1]);
+}
+// Tips it. Far down, a barrel would go through the tank's own bow: so on its way the gun comes up out of the turret, and a little forward.
+function tipGun(v, to) {
+  const { pitch } = v.mount, lift = KINDS[v.kind].mount.lift; pitch.rotation.x = to; if (!lift) return;
+  const home = pitch.userData.home ||= pitch.position.clone(), k = clamp((-to - .12) / .5, 0, 1); pitch.position.set(home.x, home.y + lift[0] * k, home.z - lift[1] * k);
+}
 // Swing the gun toward what you are looking at, no faster than its crew can turn it
 function aimMount(v, dt) {
   const K = KINDS[v.kind], mt = v.mount, def = GUNS[v.guns[0].id];
@@ -1108,9 +1122,9 @@ function aimMount(v, dt) {
   const dx = target.x - from.x, dy = target.y - from.y, dz = target.z - from.z, d = Math.hypot(dx, dz);
   const turn = wrap(Math.atan2(-dx, -dz) - v.yaw);
   const elev = def.arc ? arcAngle(d, dy, muzzleSpeed(v.guns[0].id), BULLET_GRAVITY * def.arc, v.high) : Math.atan2(dy, d);
-  const step = K.mount.traverse * dt, level = clamp(elev - (v.pitch + (v.ride?.nod || 0)) * Math.cos(turn) - v.roll * Math.sin(turn), K.mount.elev[0], K.mount.elev[1]);
+  const step = K.mount.traverse * dt, level = gunLevel(v, elev, turn);
   mt.yaw.rotation.y += clamp(wrap(turn - mt.yaw.rotation.y), -step, step);
-  mt.pitch.rotation.x += clamp(level - mt.pitch.rotation.x, -step, step);
+  tipGun(v, mt.pitch.rotation.x + clamp(level - mt.pitch.rotation.x, -step, step));
   v.kick *= Math.exp(-dt * 6);
   if (mt.slide) mt.slide.position.z = v.kick;
 }
@@ -1478,7 +1492,8 @@ function drive(v, dt) {
   if (v.tumble) { place(v); return; }
   if (flies(v) && v.y < sea() - .2) { destroy(); return; }                   // an aircraft that meets the sea is lost
   place(v);
-  const firstEye = () => camera.position.copy((v.mount && v.kind !== 'jeep' ? v.mount.yaw : v.g).localToWorld(_b.set(...K.eye)));
+  const lean = K.low ? THREE.MathUtils.smoothstep(-euler.x, .12, .42) : 0;
+  const firstEye = () => { _b.set(...K.eye); if (lean) _b.lerp(_a.set(...K.low), lean); camera.position.copy((v.mount && v.kind !== 'jeep' ? v.mount.yaw : v.g).localToWorld(_b)); };
   firstEye();
   // third person: behind and above, looking the way you look
   v.eyeY = K.ground && Math.abs(v.eyeY - v.y) < 3 ? v.eyeY + (v.y - v.eyeY) * ease(dt, 9) : v.y;                       // (bumps are for the wheels, not for the camera)
@@ -2053,8 +2068,7 @@ function botCrews(dt, now) {
       const turn = wrap(Math.atan2(v.x - p.x, v.z - p.z) - v.yaw);
       if (v.mount && v.kind !== 'howitzer' && v.kind !== 'cannon') {       // and tip it up or down at them (not the lobbing guns)
         const M = KINDS[v.kind].mount, step = M.traverse * dt, elev = Math.atan2(p.y - v.y - KINDS[v.kind].half[2] * .8, Math.hypot(p.x - v.x, p.z - v.z));
-        const level = clamp(elev - (v.pitch + (v.ride?.nod || 0)) * Math.cos(turn) - v.roll * Math.sin(turn), ...M.elev);
-        v.mount.pitch.rotation.x += clamp(level - v.mount.pitch.rotation.x, -step, step);
+        const had = v.mount.pitch.rotation.x; tipGun(v, had + clamp(gunLevel(v, elev, turn) - had, -step, step));
       }
       if (v.mount) { const step = KINDS[v.kind].mount.traverse * dt * 1.5; v.mount.yaw.rotation.y += clamp(wrap(turn - v.mount.yaw.rotation.y), -step, step); }
       if (v.kind === 'gunheli') v.refs.turret.rotation.y = clamp(turn, -1.9, 1.9);
