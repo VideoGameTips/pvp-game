@@ -599,6 +599,7 @@ socket.on('grapplePulled', data => {
   playSoundEvent('air_launch', { volume: 0.85, minGap: 80 });
 });
 socket.on('playerDied', data => {
+  if (data.told && data.targetId === myId) return;      // only the server's word for what I told it myself; on a slow line it comes when I am back already, and killed me a second time
   if (data.targetId && (data.weapon || data.cause || data.headshot || (Array.isArray(data.tags) && data.tags.length) || !_killInfo[data.targetId])) {
     noteKillInfo(data.targetId, data.killerId || data.targetId, data.weapon || null, data.headshot, {
       cause: data.cause || null,

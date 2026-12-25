@@ -4108,7 +4108,7 @@ io.on('connection', (socket) => {
     const weapon = typeof data?.weapon === 'string' ? data.weapon.slice(0, 64) : null;
     const causeRaw = typeof data?.cause === 'string' ? data.cause : '';
     const cause = causeRaw === 'fall' || causeRaw === 'ringout' ? causeRaw : null;
-    emitToMatch(p.matchId, 'playerDied', { targetId: p.id, killerId: killer ? killer.id : null, weapon, cause, tags: cleanKillTags(data?.tags), headshot: !!data?.headshot });
+    emitToMatch(p.matchId, 'playerDied', { targetId: p.id, killerId: killer ? killer.id : null, weapon, cause, tags: cleanKillTags(data?.tags), headshot: !!data?.headshot, told: true });      // (told: whoever died said so, and has long since seen to it)
   });
   // The host's bots' shots, for the other players' clients to fly through their own hitbox
   // test (the one the host runs on itself) — so a dodge counts on the dodger's screen.

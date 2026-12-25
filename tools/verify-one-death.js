@@ -24,12 +24,18 @@ async function onTheServer() {
     target.emit('iDied', { killerId: shooter.id, weapon: 'asmg9' });
     await sleep(400);
     assert.equal(deaths.length, 1, `one death was told ${deaths.length} times`);
+    // Somebody whose own screen says so first: the others hear of it, and the word is marked, so that he does not die of it again when it comes back late.
+    shooter.emit('iDied', { killerId: target.id, weapon: 'ak20' });
+    for (let i = 0; i < 40 && deaths.length < 2; i++) await sleep(25);
+    assert.deepEqual([deaths[1]?.targetId, deaths[1]?.killerId, deaths[1]?.told, deaths[0].told], [shooter.id, target.id, true, undefined], 'my own word is not marked as mine');
   } finally { shooter.close(); target.close(); server.kill(); fs.rmSync(DATA, { recursive: true, force: true }); }
 }
 
 // The page: its own list of who killed whom, in a free-for-all, a team match and a race.
 function onThePage() {
-  const run = require('./booted-game')(), rows = JSON.parse(run(`(() => {
+  const run = require('./booted-game')(), page = fs.readFileSync(path.join(__dirname, '../public/game/online.js'), 'utf8'), at = page.indexOf("socket.on('playerDied', ") + "socket.on('playerDied', ".length;
+  run('globalThis.heardOfADeath = ' + page.slice(at, page.indexOf('\n});', at) + 2) + '; 0');
+  const rows = JSON.parse(run(`(() => {
     const out = [];
     myId = 'me'; players.me = { id: 'me', name: 'Me', hp: 100, team: 'ally' };
     for (const id of ['ffa5', '3v3', '5v5']) {
@@ -44,11 +50,16 @@ function onThePage() {
       onEntityDied(foe, myId); onEntityDied(foe, myId); const first = line();
       onEntityDied(myId, foe); onEntityDied(myId, foe); const mine = line();
       botUp(gameBots[0], { x: 5, z: 5 }); onEntityDied(foe, myId); const again = line();
-      out.push({ id, first, mine, again });
+      // Up again, and now my own word for the death before comes back from the server: nothing happens. From anybody else it is a death.
+      isDead = false; _diedAt.clear(); Object.assign(players.me, { hp: 300, dead: false });
+      heardOfADeath({ targetId: 'me', killerId: foe, weapon: 'ak20', told: true });
+      const late = [match.deaths, players.me.hp, players.me.dead, isDead];
+      out.push({ id, first, mine, again, late });
     }
     return JSON.stringify(out);
   })()`));
-  for (const { id, first, mine, again } of rows) {
+  for (const { id, first, mine, again, late } of rows) {
+    assert.deepEqual(late, [1, 300, false, false], `${id}: my own word came back late, and I am [deaths, health, dead, dead] ${late}`);
     assert.deepEqual(first, [1, 1, 0, 0], `${id}: an enemy who fell once counts as [my kills, their deaths, their kills, my deaths] ${first}`);
     assert.deepEqual(mine, [1, 1, 1, 1], `${id}: my one death counts as ${mine}`);
     assert.deepEqual(again, [2, 2, 1, 1], `${id}: somebody who came back and fell again counts as ${again}`);
