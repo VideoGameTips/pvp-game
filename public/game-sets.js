@@ -30,15 +30,15 @@
   const STARTER = { matches: 3, allies: 3, enemies: 3, killGoal: 30, timeLimit: 240, botHp: 200, difficulty: 'easy' };
   // game: which of the four games of this page the group is, for the wins and the boards of the site.
   const GROUPS = {
-    fight: { game: 'arena', name: 'BATTLE', about: 'Teams, duels, everyone for themselves', quick: { mode: '5v5', starter: STARTER, starterMaps: ['rail_yard', 'forge', 'citadel', 'alleys'] },
+    fight: { game: 'arena', name: 'BATTLE', about: 'Teams and duels', quick: { mode: '5v5', starter: STARTER, starterMaps: ['rail_yard', 'forge', 'citadel', 'alleys'] },
       modes: ['5v5', '1v1', 'ffa5', '3v3', '2v2', '10v10', 'ffa15', 'm4_tower', 'm4_tower_big', 'm4_tower_super'] },
-    big: { game: 'hill', name: 'KING OF THE HILL', about: '100 fighters, tanks and planes', quick: { mode: 'koth' },
+    big: { game: 'hill', name: 'KING OF THE HILL', about: '100 fighters and tanks', quick: { mode: 'koth' },
       modes: ['koth', 'koth_hills', 'koth_islands', 'koth_volcano', 'squad3', 'squad4', 'frontlines', 'base_raid', 'dday'] },
-    zombies: { game: 'zombies', name: 'ZOMBIE TOWER', about: 'Zombies, giant robots, a story', quick: { mode: 'zombies' },
+    zombies: { game: 'zombies', name: 'ZOMBIE TOWER', about: 'Zombies and giant bosses', quick: { mode: 'zombies' },
       modes: ['zombies', 'laststand', 'infection', 'boss', 'boss_core', 'boss_arsenal', 'underworld', 'backrooms'] },
-    party: { game: 'party', name: 'PARTY BRAWL', about: 'Pies, rockets and other nonsense', quick: { mode: 'piefight', first: 'party_cup' },
+    party: { game: 'party', name: 'PARTY BRAWL', about: 'Pies, rockets, dice', quick: { mode: 'piefight', first: 'party_cup' },
       modes: ['party_cup', 'piefight', 'gungame', 'rocket_rumble', 'roulette', 'juggernaut', 'dice_duel', 'oitc', 'sniper_only', 'speedrun', 'obby', 'wave_dash'] },
-    practice: { game: 'arena', name: 'PRACTICE', about: 'Try any gun, nobody shoots back', quick: { mode: 'range', first: 'range' },
+    practice: { game: 'arena', name: 'PRACTICE', about: 'Try any gun', quick: { mode: 'range', first: 'range' },
       modes: ['range', 'aim_trainer', 'battle_simulator', 'lobby13'] },
   };
   // Ready kits: in every slot the first thing of the list that the player owns. The last of each list everybody has from the start.

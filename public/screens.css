@@ -127,6 +127,8 @@ button.kit-card:hover { border-color: var(--w-accent); }
   #easy-steps { padding: 6px 12px; }
   #mode-body { padding-top: 12px; }
   #mode-quick button { min-height: 60px; }
+  .mode-tab b { padding-bottom: 7px; font-size: 14.5px; }
+  .mode-tab span { display: none; }
   .kit-cards { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
   .kit-card small, .kit-card li:nth-child(n + 3) { display: none; }
 }
