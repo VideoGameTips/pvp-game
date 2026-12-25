@@ -279,7 +279,7 @@ function killfeedLogoURL(kind) {
   if (!KILLFEED_LOGOS[kind]) return null;
   if (_killfeedLogoCache.has(kind)) return _killfeedLogoCache.get(kind).url;
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = 128;
-  const c = canvas.getContext('2d'); c.scale(2, 2);
+  const c = canvas.getContext('2d', { willReadFrequently: true }); c.scale(2, 2);      // (it is read back at once: waiting for the graphics card there took up to 80 ms, in the middle of a fight)
   const ink = '#171923'; c.lineWidth = 2.5; c.lineJoin = c.lineCap = 'round';
   const circle = (x, y, r, color) => { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = color; c.fill(); c.strokeStyle = ink; c.stroke(); };
   const path = (points, color, closed = true) => { c.beginPath(); points.forEach(([x,y],i) => i ? c.lineTo(x,y) : c.moveTo(x,y)); if (closed) c.closePath(); c.strokeStyle = !closed && color ? color : ink; if (color && closed) { c.fillStyle = color; c.fill(); } c.stroke(); };

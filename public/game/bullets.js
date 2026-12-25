@@ -709,6 +709,7 @@ const BOOM_THEMES = {
   orbital:  { fire: 0xff7a1a, core: 0xfff0d0, smoke: 0x34363c, bits: [0xff7a1a, 0xffffff, 0x2a2c32], bit: 'chunk', ring: 0xff9a2a, flash: [255, 150, 60], orbital: true },   // the Orbital Strike launcher: a beam from the sky and a target ring
   eclipse:  { fire: 0xff2030, core: 0xffd0d4, smoke: 0x0a0406, bits: [0x8c9096, 0x0c0c0e, 0xff2030], bit: 'chunk', ring: 0xff3040, flash: [255, 40, 60], eclipse: true },   // the Eclipse Engine: a black disc and a crimson corona
   nuke:     { fire: 0xff7a1a, core: 0xfff4c8, smoke: 0x4a4540, bits: [0xff8a2a, 0xffd24a, 0x555048, 0xffffff], bit: 'chunk', ring: 0xff9a2a, flash: [255, 170, 70], mushroom: true },
+  clock:    { fire: 0x2f78d0, core: 0xeaf7ff, smoke: 0x1a2740, ring: 0x9dd8ff, stopwatch: true },   // the stopwatch grenade: its dial, with numbers flying off it
   star:     { fire: 0xfff0a0, core: 0xffffff, smoke: 0x4a5a9a, bits: [0xfff0a0, 0x8ab4ff, 0xffffff], bit: 'shard', ring: 0x8ab4ff, flash: [255, 245, 170] },
 };
 function _boomFromTint(c) {                                                  // a burst in the colour of the skin, for a skin that has none of its own

@@ -1,10 +1,10 @@
 // ── Specks ─────────────────────────────────────────────────────────────────────────────────────────
 // Everything small that flies about and is gone in a moment: sparks, chips of wall, dust, the marks shots leave. Each used to be a mesh of its own with a
 // timer of its own, 400 of them in a busy fight. Here they are entries in a list and each shape is drawn once, however many there are.
-//   PVP_SPECKS.add(shape, { at, v, size, color, alpha, life, fall, spin, turn, grow, glow, hold, streak })
-//     shape  'chip' a box | 'puff' smoke, dust or a glow, soft at the edge and always facing you | flat ones, facing the +Z of `turn`: 'hole' what a shot leaves in a wall, 'splat' what
+//   PVP_SPECKS.add(shape, { at, v, size, color, alpha, life, fall, spin, turn, grow, glow, hold, streak, floor })
+//     shape  'chip' a box | 'bead' a ball | 'gem' an eight-sided stone | 'puff' smoke, dust or a glow, soft at the edge and always facing you | flat ones, facing the +Z of `turn`: 'hole' what a shot leaves in a wall, 'splat' what
 //            paint and cream leave there, 'ring' a soft band, 'lit' light on the ground, 'burnt' soot on it
-//     size   a number (for all but 'chip' the radius) or [x, y, z], in metres
+//     size   a number (for all but 'chip' the radius) or [x, y, z], in metres          floor  how high the ground is: there it bounces once or twice and stays
 //     v      metres a second         fall  how much of that it loses to the ground every second          spin  turns, in radians a second, about x and z
 //     grow   its size at the end (1: stays)   glow  lights up what is behind it      hold  the share of its life before it starts to fade
 //     streak it lies along its flight and is as long as the way it makes in so many seconds (a spark)
@@ -13,7 +13,7 @@ window.PVP_SPECKS = (() => {
   const picture = (draw, size = SIZE) => { const c = document.createElement('canvas'); c.width = c.height = size; draw(c.getContext('2d'), size / 2); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
   const fading = (g, at, r, stops) => { const f = g.createRadialGradient(at[0], at[1], 0, at[0], at[1], r); stops.forEach(([where, color]) => f.addColorStop(where, color)); g.fillStyle = f; g.fillRect(0, 0, SIZE, SIZE); };
   const SHAPES = {
-    chip: { shape: () => new THREE.BoxGeometry(1, 1, 1) },
+    chip: { shape: () => new THREE.BoxGeometry(1, 1, 1) }, bead: { shape: () => new THREE.SphereGeometry(1, 7, 5) }, gem: { shape: () => new THREE.OctahedronGeometry(1) },
     puff: { shape: () => new THREE.PlaneGeometry(2.6, 2.6), faces: true, look: () => picture((g, m) => fading(g, [m, m], m, [[0, '#fff'], [.35, 'rgba(255,255,255,.8)'], [.7, 'rgba(255,255,255,.25)'], [1, 'rgba(255,255,255,0)']])) },
     ring: { shape: () => new THREE.PlaneGeometry(2.5, 2.5), look: () => picture((g, m) => fading(g, [m, m], m, [[0, 'rgba(255,255,255,0)'], [.5, 'rgba(255,255,255,.05)'], [.74, 'rgba(255,255,255,.4)'], [.8, '#fff'], [.86, 'rgba(255,255,255,.4)'], [1, 'rgba(255,255,255,0)']])) },
     hole: { shape: () => new THREE.PlaneGeometry(3, 3), flat: true, look: () => picture((g, m) => {       // soot, the pale rim where the paint broke off, the hole with a few cracks
@@ -54,11 +54,11 @@ window.PVP_SPECKS = (() => {
     mesh.frustumCulled = false; mesh.raycast = () => {}; mesh.userData.noSmooth = true; mesh.count = 0; scene.add(mesh);
     sorts.set(key, k = { mesh, fade, live: [], faces: kind.faces }); return k;
   }
-  function add(shape, { at, v = null, size = 0.02, color = 0xffffff, alpha = 1, life = 0.3, fall = 0, spin = 0, turn = null, grow = 1, glow = false, hold = 0, streak = 0 }) {
+  function add(shape, { at, v = null, size = 0.02, color = 0xffffff, alpha = 1, life = 0.3, fall = 0, spin = 0, turn = null, grow = 1, glow = false, hold = 0, streak = 0, floor = -Infinity }) {
     if (window.PVP_BATTLE_SIM?.lowEffects) return;
     const { live } = sort(shape, glow); if (live.length >= MOST) live.shift();
     live.push({ x: at.x, y: at.y, z: at.z, vx: v ? v.x : 0, vy: v ? v.y : 0, vz: v ? v.z : 0, size: Array.isArray(size) ? size : [size, size, size],
-      color, alpha, life, fall, spin, turn, grow, hold, streak, age: 0, rx: Math.random() * 3.14, ry: Math.random() * 3.14, rz: Math.random() * 3.14 });
+      color, alpha, life, fall, spin, turn, grow, hold, streak, floor, age: 0, rx: Math.random() * 3.14, ry: Math.random() * 3.14, rz: Math.random() * 3.14 });
   }
   function tick(dt) {
     camera.getWorldQuaternion(YOU);
@@ -68,6 +68,7 @@ window.PVP_SPECKS = (() => {
         p.age += dt; if (p.age >= p.life) continue;
         const t = p.age / p.life, big = 1 + (p.grow - 1) * t; let long = p.size[2];
         p.vy -= p.fall * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+        if (p.y < p.floor) { p.y = p.floor; p.vy *= -.25; p.vx *= .5; p.vz *= .5; p.rx += p.spin * p.age; p.rz += p.spin * p.age * .7; p.spin = 0; }
         if (p.streak) { const speed = way.set(p.vx, p.vy, p.vz).length() || 1; T.setFromUnitVectors(Z, way.divideScalar(speed)); long = Math.max(p.size[0], speed * p.streak); }
         else if (p.turn || faces) T.copy(p.turn || YOU).multiply(ROLL.setFromAxisAngle(Z, p.rz));
         else T.setFromEuler(E.set(p.rx + p.spin * p.age, p.ry, p.rz + p.spin * p.age * 0.7));

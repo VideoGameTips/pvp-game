@@ -231,7 +231,7 @@ function explodeGrenade(g) {
     if(g.stopwatch)spawnStopwatchBlast(pos);else spawnExplosion(pos,null);
     return;
   }
-  spawnExplosion(pos, g.stopwatch ? {stopwatch:true} : g.hack ? BOOM_THEMES.hacker : null);
+  spawnExplosion(pos, g.stopwatch ? BOOM_THEMES.clock : g.hack ? BOOM_THEMES.hacker : null);
   if (g.hack) { skinHitFX('hack', pos, false); _hackDigits(pos, 34, 7.5, 4, 820, 0.32); }   // the Hacker Grenade bursts in green and throws code
   const RADIUS = 5.5;
   if (g.isOwn) {
@@ -754,13 +754,6 @@ function applyBlastImpulse(pos, opts = {}) {
   airTime = 0;   // fly tech: a blast you ride starts your air gravity over
 }
 
-const _boomBits = {};
-function _boomBitGeo(kind) {                                                  // what a bit of a themed burst is (shared: a burst throws fourteen of them)
-  return _boomBits[kind] || (_boomBits[kind] = kind === 'sprinkle' ? new THREE.BoxGeometry(0.095, 0.022, 0.022)
-    : kind === 'ball' ? new THREE.SphereGeometry(0.05, 7, 5) : kind === 'drop' ? new THREE.SphereGeometry(0.042, 7, 5)
-    : kind === 'flake' ? new THREE.BoxGeometry(0.10, 0.012, 0.10) : kind === 'cube' ? new THREE.BoxGeometry(0.065, 0.065, 0.065)
-    : kind === 'shard' ? new THREE.OctahedronGeometry(0.06) : new THREE.BoxGeometry(0.055, 0.055, 0.055));
-}
 // ☢️ The Nuke Launcher's blast (a skin's look only: the same radius and damage as any rocket). A stem climbs, a cap swells on top of it and
 // rolls out into a skirt, and the whole thing goes from orange to ash and fades. About two seconds.
 function spawnMushroomCloud(pos) {
@@ -859,6 +852,7 @@ function spawnStopwatchBlast(pos) {
     sprite.scale.setScalar(.30+Math.random()*.26);sprite.visible=false;sprite.userData.sharedGeo=true;root.add(sprite);
     symbols.push({sprite,start,vel,delay:.10+(i%5)*.021,spin:(Math.random()-.5)*7});
   }
+  dial.renderOrder=4;root.traverse(o=>{if(o!==dial)o.renderOrder=5;});      // (the dial before the fire, which has 3; hands and numbers before the dial)
   playFor(1020,(p,t)=>{
     const alpha=Math.min(1,Math.max(0,(.72-t)/.39)),sweep=1+t*16;
     dial.quaternion.copy(inverse).multiply(camera.quaternion);
@@ -876,7 +870,7 @@ function spawnStopwatchBlast(pos) {
   },root);
 }
 let _industrialBlastTexture;
-function spawnIndustrialGearBlast(pos) {
+function spawnIndustrialGearBlast(pos,big=1) {
   if(!_industrialBlastTexture){
     const canvas=document.createElement('canvas');canvas.width=canvas.height=512;
     const c=canvas.getContext('2d');c.translate(256,256);c.lineJoin='round';
@@ -895,12 +889,12 @@ function spawnIndustrialGearBlast(pos) {
   }
   const mat=new THREE.MeshBasicMaterial({map:_industrialBlastTexture,transparent:true,depthWrite:false,
     toneMapped:false,blending:THREE.AdditiveBlending});
-  const gear=new THREE.Mesh(new THREE.PlaneGeometry(7,7),mat);gear.name='industrial-gear-blast';
+  const gear=new THREE.Mesh(new THREE.PlaneGeometry(7,7),mat);gear.name='industrial-gear-blast';gear.renderOrder=4;      // (before the fire, which has 3)
   const toward=camera.position.clone().sub(pos).normalize();
   gear.position.copy(pos).addScaledVector(toward,.14);gear.position.y+=.32;
-  playFor(630,t=>{
+  playFor(big>1?950:630,t=>{
     gear.quaternion.copy(camera.quaternion);gear.rotateZ(-t*2.25);
-    gear.scale.setScalar(.12+1.05*(1-Math.exp(-t*5.5)));
+    gear.scale.setScalar((.12+1.05*(1-Math.exp(-t*5.5)))*big);
     mat.opacity=(1-t)**1.25;
   },gear);
 }
@@ -911,12 +905,25 @@ function spawnExplosion(pos, boom = null, shove = 1, size = 1) {
   applyBlastImpulse(pos, { power: BLAST_POWER * shove });
   window.PVP_RAGDOLL?.blast(pos);
   window.PVP_TROWEL?.blast(pos);   // 🧱 any explosion blows bricks away
-  if(boom?.stopwatch){spawnStopwatchBlast(pos);return;}
-  if(boom?.gear){spawnIndustrialGearBlast(pos);return;}
   const under = getGroundEyeY(pos.x, pos.z, pos.y + PLAYER_EYE_HEIGHT) - PLAYER_EYE_HEIGHT, floor = under > -1000 ? under : -1000;
+  const real = PVP_BLAST.burst(pos, boom?.gear ? size * .8 : size, floor, boom);      // the ball of burning gas (blast.js), in the colours of the skin
+  if(boom?.stopwatch){spawnStopwatchBlast(pos);return;}
+  if(boom?.gear){spawnIndustrialGearBlast(pos,real?1.45*size:1);return;}
   blastFlash(pos, boom);
-  if (!boom && PVP_BLAST.burst(pos, size, floor)) return;             // the real one (blast.js). A skin with a burst of its own has that:
-  // The fireball swells and fades, a white core pops inside it, smoke drifts up.
+  if (!real) spawnPlainBall(pos, boom);
+  if (!boom) { if (!real) throwBoomBits(pos, null, floor); return; }
+  // what a skin has besides
+  if (boom.orbital) spawnOrbitalBeam(pos);
+  if (boom.eclipse) spawnEclipseFlash(pos);
+  throwBoomBits(pos, boom, floor, real ? 1.7 : 1);
+  if (real) return;
+  // ── A themed burst also throws a flat ring across the floor, in its own colour ──
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.85, 1.0, 36), new THREE.MeshBasicMaterial({ color: boom.ring, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
+  ring.rotation.x = -Math.PI / 2; ring.position.copy(pos).setY(Math.max(floor, pos.y - 2) + 0.06);
+  playFor(480, t => { ring.scale.setScalar(0.4 + t * 6.5); ring.material.opacity = 0.8 * (1 - t); }, ring);
+}
+// As long as the pictures of the real one are not here: a ball swells and fades, a white core pops inside it, smoke drifts up.
+function spawnPlainBall(pos, boom) {
   const ball = (r, color, opacity) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), new THREE.MeshBasicMaterial({ color, transparent: true, opacity })); m.position.copy(pos); return m; };
   const fire = ball(0.30, boom ? boom.fire : 0xff7700, 0.92), core = ball(0.18, boom ? boom.core : 0xffffff, 1), smoke = ball(0.22, boom ? boom.smoke : 0x444444, 0.55);
   playFor(700, t => {
@@ -926,31 +933,14 @@ function spawnExplosion(pos, boom = null, shove = 1, size = 1) {
     smoke.position.y = pos.y + 0.3 + out * 2.5; smoke.scale.setScalar(1 + out * 6); smoke.material.opacity = 0.55 * (1 - t * 0.8);
   }, fire, core, smoke);
   if (boom && boom.mushroom) spawnMushroomCloud(pos);
-  if (boom && boom.orbital) spawnOrbitalBeam(pos);
-  if (boom && boom.eclipse) spawnEclipseFlash(pos);
   if (boom && boom.splash) spawnWaterSplash(pos);
-
-  // Fourteen bits fly out, fall, and bounce once or twice on the floor under the blast. (Far away nobody sees them, and a hundred fighters throw a lot.)
-  const chunks = Array.from({ length: pos.distanceTo(camera.position) < 60 ? 14 : 0 }, (_, i) => {
-    const m = new THREE.Mesh(_boomBitGeo(boom?.bit), new THREE.MeshBasicMaterial({ color: boom?.bits ? boom.bits[i % boom.bits.length] : [0xff4400, 0xffaa22, 0x888888][i % 3] }));
-    m.position.copy(pos); m.userData.sharedGeo = true;
-    m.userData.v = new THREE.Vector3((Math.random() - 0.5) * 18, Math.random() * 12 + 4, (Math.random() - 0.5) * 18);
-    return m;
-  });
-  playFor(1200, (p, t, dt) => {
-    for (const m of chunks) {
-      const v = m.userData.v; v.y -= 18 * dt; m.position.addScaledVector(v, dt);
-      if (m.position.y < floor + 0.05) { m.position.y = floor + 0.05; v.y *= -0.25; v.x *= 0.5; v.z *= 0.5; }
-      m.rotation.x += 0.18; m.rotation.z += 0.13;
-    }
-  }, ...chunks);
-
-  // ── A themed burst also throws a flat ring across the floor, in its own colour ──
-  if (boom) {
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.85, 1.0, 36), new THREE.MeshBasicMaterial({ color: boom.ring, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
-    ring.rotation.x = -Math.PI / 2; ring.position.copy(pos).setY(Math.max(floor, pos.y - 2) + 0.06);
-    playFor(480, t => { ring.scale.setScalar(0.4 + t * 6.5); ring.material.opacity = 0.8 * (1 - t); }, ring);
-  }
+}
+// Fourteen bits fly out, fall, and bounce once or twice on the floor under the blast. (Far away nobody sees them, and a hundred fighters throw a lot.)
+const BOOM_BITS = { chunk: ['chip', [.055, .055, .055]], cube: ['chip', [.065, .065, .065]], sprinkle: ['chip', [.095, .022, .022]], flake: ['chip', [.1, .012, .1]], ball: ['bead', [.05, .05, .05]], drop: ['bead', [.042, .042, .042]], shard: ['gem', [.06, .06, .06]] };
+function throwBoomBits(pos, boom, floor, big = 1) {
+  if (pos.distanceTo(camera.position) >= 60) return;
+  const [shape, size] = BOOM_BITS[boom?.bit || 'chunk'], colours = boom?.bits || [0xff4400, 0xffaa22, 0x888888], some = () => Math.random() - .5;
+  for (let i = 0; i < 14; i++) PVP_SPECKS.add(shape, { at: pos, v: { x: some() * 18, y: Math.random() * 12 + 4, z: some() * 18 }, size: size.map(s => s * big), color: colours[i % colours.length], life: 1.8 + some(), hold: .8, fall: 18, spin: 10, floor: floor + .04 });
 }
 // The whole screen lights up for a moment when it is close.
 function blastFlash(pos, boom) {
