@@ -41,8 +41,23 @@
 #auth-status { font-size: 13.5px; line-height: 1.45; }
 #auth-status:empty { display: none; }
 
+/* The menu of the arena: a picture for each group of modes (game-sets.js), all five in one file. The same cards are on top of the mode screen (screens.css). */
+.menu-card { position: relative; overflow: hidden; aspect-ratio: 16 / 9; }
+.menu-card::before { position: absolute; left: 0; right: 0; top: 50%; aspect-ratio: 16 / 9; transform: translateY(-50%); background: #1a100d url(menu.webp) 0 calc(var(--at, 0) * 25%) / 100% 500%; content: ""; }
+.menu-card[data-group=big] { --at: 1; } .menu-card[data-group=zombies] { --at: 2; } .menu-card[data-group=party] { --at: 3; } .menu-card[data-group=practice] { --at: 4; }
+.menu-card b { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 11px 8px; background: linear-gradient(transparent, rgba(16, 11, 10, .9)); color: #fff; font-size: 16px; line-height: 1.2; font-weight: 800; text-align: left; }
+#start-menu { display: none; }
+@media (min-width: 1100px) and (min-height: 600px) {      /* a wide screen: beside the card. Everywhere else the button "All modes" leads there. */
+  #start-menu { position: absolute; left: calc(max(clamp(20px, 9vw, 170px), env(safe-area-inset-left)) + 400px); right: max(24px, env(safe-area-inset-right)); bottom: 24px; display: grid; grid-template-columns: repeat(5, minmax(0, 214px)); justify-content: end; gap: 10px; }
+  #overlay #start-menu .menu-card { padding: 0; border: 2px solid rgba(255, 255, 255, .22); background: #1a100d; box-shadow: 0 8px 26px rgba(0, 0, 0, .45); }
+  #overlay #start-menu .menu-card:hover { border-color: #ff7a59; }
+  :root:is([data-game=arena], :not([data-game])) #start-more [data-want=friends] { grid-column: 1 / -1; }
+  :root:is([data-game=arena], :not([data-game])) #overlay #start-more [data-want=modes] { display: none; }
+}
+:root:is([data-game=hill], [data-game=zombies], [data-game=party]) #start-menu, #start-card:has(#sushi-ask:not(:empty), #start-invite b) ~ #start-menu { display: none; }      /* no menu there; and a question or a friend's invitation first */
+
 /* Who is there takes a moment to find out (sushi-login.js). Until then there is no card, rather than the wrong one. */
-.sushi-asking #overlay:not([data-step]) #start-card { visibility: hidden; }
+.sushi-asking #overlay:not([data-step]) :is(#start-card, #start-menu) { visibility: hidden; }
 #overlay[data-step] #start-card { animation: start-card .22s ease-out; }
 @keyframes start-card { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #overlay[data-step] #start-card { animation: none; } }
@@ -68,13 +83,14 @@
 #overlay[data-step="form"] #sushi-other { display: none; }
 
 /* The same way in, to somewhere else. Not while there is a question to answer. */
-#start-more { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+#start-more { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 #overlay #start-more button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 46px; padding: 0 4px; border: 1px solid #4a3f36; background: #2a231e; color: #f4eee4; font-size: 14.5px; font-weight: 700; }
 #overlay #start-more button:hover { border-color: #ff7a59; }
-#overlay #start-more [data-want="friends"] { grid-column: 1 / -1; min-height: 52px; font-size: 16.5px; }
+#overlay #start-more :is([data-want=friends], [data-want=modes]) { min-height: 54px; font-size: 16px; line-height: 1.2; }
 #start-invite { padding: 13px 15px; border-radius: 13px; background: #2f231b; color: #fff; font-size: 19px; line-height: 1.35; }      /* somebody opened a friend's link (friends-door.js) */
 #start-invite b { color: #ffc861; overflow-wrap: anywhere; }
 #start-card:has(#start-invite b) [data-want="friends"] { display: none; }
+#start-card:has(#start-invite b) [data-want="modes"] { grid-column: 1 / -1; }
 #start-invite small { display: block; margin-top: 2px; color: #d8cabb; font-size: 14px; }
 #start-more .ico { width: 19px; height: 19px; color: #d8cabb; }
 #start-card:has(#sushi-ask:not(:empty)) #start-more { display: none; }

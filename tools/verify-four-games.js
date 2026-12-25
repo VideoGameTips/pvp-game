@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// One page, four games (public/which-game.js): each has its own address, name and tab, they share the arena's files, and every game
-// counts its own wins. Also: which files may be kept. Starts its own server on a spare port. ~4 s.
+// One page, four games (public/which-game.js): each has its own address, name and tab, they share the arena's files, the arena's menu leads
+// into the other three, and every game counts its own wins. Also: which files may be kept. Starts its own server on a spare port. ~4 s.
 const { spawn } = require('child_process');
 const fs = require('fs'), os = require('os'), path = require('path'), vm = require('vm');
 const root = path.join(__dirname, '..'), PORT = 4900 + Math.floor(Math.random() * 90), DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'pvp-four-')), URL = 'http://127.0.0.1:' + PORT, issues = [];
@@ -18,6 +18,20 @@ for (const [at, search, want] of [['/pvp/', '', 'arena'], ['/hill/', '', 'hill']
   const [id, mark = null] = gameAt(at, search); is(id === want && mark === want, `${at}${search} should be ${want}, it is ${id} / ${mark}`);
 }
 for (const id of ids) is(fs.existsSync(path.join(root, 'public', `start-${id}.webp`)), `the first screen of ${id} has no picture`);
+
+// The arena has everything in its menu, the other three have their own part of it, and a mode counts for the game it belongs to (game-sets.js).
+function setsAt(game) {
+  const box = { window: { PVP_GAME: game, PVP_GAMES: GAMES }, document: { baseURI: URL + '/pvp/', getElementById: () => null }, URL: globalThis.URL }; vm.runInNewContext(read('game-sets.js'), box); return box.window.PVP_SETS;
+}
+const menu = setsAt('arena'), listed = menu.groups.flatMap(g => g.modes);
+is(menu.groups.length === 5 && setsAt(null).groups.length === 5, 'the menu of the arena has ' + menu.groups.map(g => g.id)); is(menu.arena === '/pvp/', 'the way to the arena is ' + menu.arena);
+is(listed.length === new Set(listed).size && listed.length === Object.keys(menu.modes).length, 'modes that are in no group, or in two: ' + Object.keys(menu.modes).filter(id => listed.filter(x => x === id).length !== 1));
+for (const g of menu.groups) is(g.name && g.about && g.modes.includes(g.quick.mode) && (!g.quick.first || g.modes.includes(g.quick.first)), `PLAY of ${g.id} starts something of another group`);
+for (const game of ids.slice(1)) { const own = setsAt(game).groups; is(own.length === 1 && own[0].game === game, `/${game}/ has the groups ${own.map(g => g.id)}`); is(own[0].modes.every(id => menu.gameOf(id) === game), `the modes of ${game} count for another game`); }
+is(menu.gameOf('5v5') === 'arena' && menu.gameOf('range') === 'arena' && menu.gameOf(null) === 'arena', 'a match of the arena counts for another game');
+const pictures = [...read('index.html').match(/<nav id="start-menu"[\s\S]*?<\/nav>/)[0].matchAll(/data-want="modes:(\w+)" data-group="(\w+)"><b>([^<]+)</g)];
+is(JSON.stringify(pictures.map(m => [m[1], m[2], m[3]])) === JSON.stringify(menu.groups.map(g => [g.id, g.id, g.name])), 'the pictures of the first screen are not the menu: ' + pictures.map(m => m[1] + ' ' + m[3]));
+is(fs.existsSync(path.join(root, 'public', 'menu.webp')), 'the menu has no pictures');
 
 const server = spawn(process.execPath, [path.join(root, 'server.js')], { env: { ...process.env, PORT: String(PORT), DATA_DIR: DATA }, stdio: 'ignore' });
 const post = (p, body) => fetch(URL + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(async r => ({ status: r.status, body: await r.json().catch(() => ({})) }));

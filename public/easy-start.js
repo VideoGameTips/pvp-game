@@ -6,7 +6,8 @@
 // What is remembered (localStorage 'pvp_easy'): matches played and won this way, the kit you chose, how often a key was named.
 (() => {
   'use strict';
-  const $ = id => document.getElementById(id), icon = window.PVP_ICON, SETS = window.PVP_SETS, QUICK = SETS.game.quick, STARTER = QUICK.starter;
+  const $ = id => document.getElementById(id), icon = window.PVP_ICON, SETS = window.PVP_SETS;
+  let QUICK = SETS.groups[0].quick, STARTER = QUICK.starter;      // what PLAY starts: it belongs to the group that is open on the mode screen
   const LISTS = { p: () => WEAPONS, s: () => WEAPONS, m: () => MELEE_ITEMS, u: () => SUPPORT_ITEMS };
   const KEY = 'pvp_easy';
   let mine = { games: 0, wins: 0, kit: null, named: {} }, known = false;
@@ -71,6 +72,14 @@
     const map = ownMapOf(config()) || nextMap, packs = [QUICK.first, modePack(QUICK.mode), SETS.isParty(QUICK.mode) && 'party', HILL_MAPS.has(map) && 'war'].filter(name => PACKS[name]);
     packs.reduce((before, name) => before.then(() => needPack(name)), Promise.resolve()).then(() => { if (map !== 'auto') buildSoon(map); }, () => {});      // (when the line is down, PLAY asks again and says so)
   }
+  // Another group of the menu is open. Its map and files are not fetched for somebody who only looks through the pictures.
+  let lookedAt = 0;
+  function turnTo(id) {
+    const { quick } = SETS.groups.find(g => g.id === id);
+    if (quick === QUICK) return;
+    QUICK = quick; STARTER = quick.starter; nextMap = ''; paint();
+    clearTimeout(lookedAt); lookedAt = setTimeout(prepare, 900);
+  }
   function play() {
     if (QUICK.first) { selectMode(QUICK.first); return; }
     if (!gunsReady()) { withGuns(play); return; }                                   // (looks.js: they are a moment behind the page)
@@ -97,19 +106,19 @@
 
   // Where the first screen leads to. window.PVP_WANT is what was pressed there (sushi-login.js); nothing: the lobby.
   function arrive() {
-    const want = window.PVP_WANT; window.PVP_WANT = null;
+    const [want, group] = (window.PVP_WANT || '').split(':'); window.PVP_WANT = null;      // 'modes:big': that group of the menu
     meet(); paint();
     const code = window.PVP_INVITED; window.PVP_INVITED = null;
     if (want === 'friends' || code) { openModeMenu(); withPack('friends', () => PVP_FRIENDS.enter(code)); return true; }
     if (!want) return false;
     if (want === 'play') play();
-    else { openModeMenu(); if (want === 'kits') openKits(); else if (want === 'shop') openShop(); }
+    else { if (group) showModeGroup(group); openModeMenu(); if (want === 'kits') openKits(); else if (want === 'shop') openShop(); }
     return true;
   }
   function paint() {                                      // the row on top of the mode screen
     const cfg = config(), sub = $('quick-play-sub'), name = $('kit-btn-name');
     if (sub) sub.textContent = cfg.starter ? 'You and 3 teammates against 3 bots' : QUICK.first ? SETS.modes[QUICK.first][1] : `${SETS.label(QUICK.mode)} against bots`;
-    if (QUICK.first) $('quick-play').querySelector('b').textContent = SETS.label(QUICK.first);
+    $('quick-play').querySelector('b').textContent = QUICK.first ? SETS.label(QUICK.first) : 'PLAY';
     if (name) name.textContent = kitName();
   }
 
@@ -260,5 +269,5 @@
   $('kit-btn')?.addEventListener('click', () => openKits());
   // For what begins with QUICK.first and starts its matches itself: the map that is ready, and one more for the next time.
   const takeMap = () => { const id = nextMap; nextMap = ''; return id; }, prepare = () => { if (!nextMap) drawNext(); };
-  window.PVP_EASY = { takeMap, prepare, label, arrive, play, over, openKits, paint, keepHeld, holdMine, get newcomer() { return isNew(); } };
+  window.PVP_EASY = { takeMap, prepare, turnTo, label, arrive, play, over, openKits, paint, keepHeld, holdMine, get newcomer() { return isNew(); } };
 })();

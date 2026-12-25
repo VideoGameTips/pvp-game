@@ -3,7 +3,7 @@
   const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const number = value => Number.isFinite(value) ? Number(value.toFixed(4)).toLocaleString('en-US', {maximumFractionDigits:4}) : value === Infinity ? 'Unlimited' : '\u2014';
   const time = seconds => seconds < 60 ? I18N.t('{n} s', { n: Math.floor(seconds) }) : seconds < 3600 ? I18N.t('{n} min', { n: Math.floor(seconds / 60) }) : I18N.t('{h} h {m} min', { h: Math.floor(seconds / 3600), m: Math.floor(seconds % 3600 / 60) });
-  const SIDE = ['hill','zombies','party'];      // the other games of this page (which-game.js) count their wins by themselves too: hillWins, zombiesWins, partyWins
+  const SIDE = ['hill','zombies','party'];      // these three parts of the game count their wins by themselves too (gameOf, game-sets.js): hillWins, zombiesWins, partyWins
   const totals = ['seconds','wins','losses','draws','kills',...SIDE.map(g=>g+'Wins')];      // (server.js, /profile/career, has the same list)
   const empty = () => ({since:Date.now(),streak:0,best:0,lastResult:0,weapons:{},...Object.fromEntries(totals.map(key=>[key,0]))});
   let profile = null, record = empty(), lastTick = performance.now(), dirty = false, saveAt = 0, lastFocus = null;
@@ -86,7 +86,7 @@
     if (!profile || !matchObject || results.has(matchObject) || ['range','aim_trainer','obby','wave_dash'].includes(matchObject.type) || matchObject.cfg?.friendly) return;      // (friends against each other: friends.js)
     results.add(matchObject);
     if (draw) record.draws++;
-    else if (won) { record.wins++; if (SIDE.includes(window.PVP_GAME)) record[window.PVP_GAME+'Wins']++; record.streak++; record.best = Math.max(record.best, record.streak); }
+    else if (won) { const part=PVP_SETS.gameOf(currentModeId()); record.wins++; if (SIDE.includes(part)) record[part+'Wins']++; record.streak++; record.best = Math.max(record.best, record.streak); }
     else { record.losses++; record.streak = 0; }
     record.lastResult=Date.now();dirty = true; save();upload();
   }

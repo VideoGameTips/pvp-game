@@ -1,5 +1,6 @@
 // Which ways to play there are, in which group, what PLAY starts and which kits are ready to use: all of it is this one table.
-// The page is four games on the site: which one it is now says window.PVP_GAME (which-game.js); without it, everything is in one.
+// The groups are the menu of the arena: a picture for each, on the first screen and on the mode screen, and PLAY starts what belongs to the one that is
+// open. Three of them are also games of their own (/hill/, /zombies/, /party/: window.PVP_GAME, which-game.js); there it is that one group, no menu.
 // The rules of a mode are in GAME_MODE_CONFIGS (game.js). This file is there before game.js, which wires the cards.
 (() => {
   'use strict';
@@ -24,22 +25,22 @@
     range: ['SHOOTING RANGE', 'Try any gun. Nobody shoots back', 'target'], aim_trainer: ['AIM TRAINER', 'Hit the moving targets', 'scope'],
     battle_simulator: ['BATTLE SIMULATOR', 'Place two armies and watch', 'map'], lobby13: ['THE NEXUS', 'The lobby: walk about, meet people', 'home'],
   };
-  const GROUPS = {
-    fight: { name: 'BATTLE', icon: 'duel', modes: ['5v5', '1v1', 'ffa5', '3v3', '2v2', '10v10', 'ffa15', 'm4_tower', 'm4_tower_big', 'm4_tower_super'] },
-    big: { name: 'BIG MAPS', icon: 'mountain', modes: ['koth', 'koth_hills', 'koth_islands', 'koth_volcano', 'squad3', 'squad4', 'frontlines', 'base_raid', 'dday'] },
-    zombies: { name: 'ZOMBIES', icon: 'zombie', modes: ['zombies', 'laststand', 'infection', 'boss', 'boss_core', 'boss_arsenal', 'underworld', 'backrooms'] },
-    party: { name: 'PARTY', icon: 'pie', modes: ['party_cup', 'piefight', 'gungame', 'rocket_rumble', 'roulette', 'juggernaut', 'dice_duel', 'oitc', 'sniper_only', 'speedrun', 'obby', 'wave_dash'] },
-    practice: { name: 'PRACTICE', icon: 'target', modes: ['range', 'aim_trainer', 'battle_simulator', 'lobby13'] },
-  };
-  // What PLAY starts (first: something bigger than one match, that begins with that mode). starter: the same mode for somebody's first matches, with fewer and weaker bots and a goal within reach.
+  // quick: what PLAY starts while this group is open (first: something bigger than one match, that begins with that mode).
+  // starter: the same mode for somebody's first matches, with fewer and weaker bots and a goal within reach.
   const STARTER = { matches: 3, allies: 3, enemies: 3, killGoal: 30, timeLimit: 240, botHp: 200, difficulty: 'easy' };
-  const GAMES = {
-    arena: { groups: ['fight', 'practice'], quick: { mode: '5v5', starter: STARTER, starterMaps: ['rail_yard', 'forge', 'citadel', 'alleys'] } },
-    hill: { groups: ['big'], quick: { mode: 'koth' } },
-    zombies: { groups: ['zombies'], quick: { mode: 'zombies' } },
-    party: { groups: ['party'], quick: { mode: 'piefight', first: 'party_cup' } },
+  // game: which of the four games of this page the group is, for the wins and the boards of the site.
+  const GROUPS = {
+    fight: { game: 'arena', name: 'BATTLE', about: 'Teams, duels, everyone for themselves', quick: { mode: '5v5', starter: STARTER, starterMaps: ['rail_yard', 'forge', 'citadel', 'alleys'] },
+      modes: ['5v5', '1v1', 'ffa5', '3v3', '2v2', '10v10', 'ffa15', 'm4_tower', 'm4_tower_big', 'm4_tower_super'] },
+    big: { game: 'hill', name: 'KING OF THE HILL', about: '100 fighters, tanks and planes', quick: { mode: 'koth' },
+      modes: ['koth', 'koth_hills', 'koth_islands', 'koth_volcano', 'squad3', 'squad4', 'frontlines', 'base_raid', 'dday'] },
+    zombies: { game: 'zombies', name: 'ZOMBIE TOWER', about: 'Zombies, giant robots, a story', quick: { mode: 'zombies' },
+      modes: ['zombies', 'laststand', 'infection', 'boss', 'boss_core', 'boss_arsenal', 'underworld', 'backrooms'] },
+    party: { game: 'party', name: 'PARTY BRAWL', about: 'Pies, rockets and other nonsense', quick: { mode: 'piefight', first: 'party_cup' },
+      modes: ['party_cup', 'piefight', 'gungame', 'rocket_rumble', 'roulette', 'juggernaut', 'dice_duel', 'oitc', 'sniper_only', 'speedrun', 'obby', 'wave_dash'] },
+    practice: { game: 'arena', name: 'PRACTICE', about: 'Try any gun, nobody shoots back', quick: { mode: 'range', first: 'range' },
+      modes: ['range', 'aim_trainer', 'battle_simulator', 'lobby13'] },
   };
-  GAMES.all = { ...GAMES.arena, groups: Object.keys(GROUPS) };
   // Ready kits: in every slot the first thing of the list that the player owns. The last of each list everybody has from the start.
   const KITS = [
     { id: 'all', name: 'ALL-ROUND', about: 'Good everywhere. Start with this one', icon: 'star', p: ['ak20'], s: ['pistol'], m: ['frying_pan'], u: ['frag'] },
@@ -50,30 +51,30 @@
 
   window.I18N?.add?.({ 'PARTY CUP': '派对杯', 'Five games in a row, then the podium': '五个小游戏连着打，最后上领奖台' });      // (on the first screen, before the cup's own words are here)
 
-  const game = GAMES[window.PVP_GAME] || GAMES.all, groups = game.groups.map(id => ({ id, ...GROUPS[id] }));
+  const alone = !!window.PVP_GAME && window.PVP_GAME !== 'arena', groups = Object.entries(GROUPS).map(([id, g]) => ({ id, ...g })).filter(g => !alone || g.game === window.PVP_GAME);
   window.PVP_SETS = {
-    game, groups, kits: KITS, modes: MODES,
+    groups, kits: KITS, modes: MODES,
     label: id => MODES[id]?.[0] || String(id || '').toUpperCase(),
     icon: id => MODES[id]?.[2] || 'play',
-    groupOf: id => groups.find(g => g.modes.includes(id))?.id || groups[0].id,
+    gameOf: id => Object.values(GROUPS).find(g => g.modes.includes(id))?.game || 'arena',
     isParty: id => GROUPS.party.modes.includes(id),
+    arena: new URL(document.baseURI).pathname.startsWith('/pvp/') ? '/pvp/' : '?game=arena',      // the address of the game with the menu
   };
 
-  // The cards of the mode screen. (A mode is a button: it can be reached with the keyboard too.)
+  // The menu and the cards of the mode screen. (A mode is a button: it can be reached with the keyboard too.)
   const icon = window.PVP_ICON || (() => '');
   const tabs = document.getElementById('mode-tabs'), lists = document.getElementById('mode-lists');
   if (!tabs || !lists) return;
   tabs.hidden = groups.length < 2;
-  tabs.innerHTML = groups.map((g, i) => `<button class="mode-tab${i ? '' : ' on'}" role="tab" aria-selected="${!i}" data-group="${g.id}">${icon(g.icon)}<span>${g.name}</span></button>`).join('');
-  lists.innerHTML = groups.map((g, i) => `<div class="mode-group" data-group="${g.id}"${i ? ' hidden' : ''}>` + g.modes.filter(id => id !== game.quick.first).map(id => {      // (that one is the big button already)
+  tabs.innerHTML = groups.map((g, i) => `<button type="button" class="mode-tab menu-card${i ? '' : ' on'}" role="tab" aria-selected="${!i}" data-group="${g.id}"><b>${g.name}</b><span>${g.about}</span></button>`).join('');
+  lists.innerHTML = groups.map((g, i) => `<div class="mode-group" data-group="${g.id}"${i ? ' hidden' : ''}>` + g.modes.filter(id => id !== g.quick.first).map(id => {      // (that one is the big button already)
     const [name, about, ico] = MODES[id];
     return `<button type="button" class="mode-card" data-mode="${id}">${icon(ico)}<b>${name}</b><span>${about}</span></button>`;
   }).join('') + '</div>').join('');
 
-  // On the site the other three games are one click away: their pictures, under the modes.
-  const more = document.getElementById('other-games'), onSite = new URL(document.baseURI).pathname.startsWith('/pvp/');
-  if (!more || !window.PVP_GAME) return;
+  // One of the three by itself: the way to the arena, where all of it is.
+  const more = document.getElementById('other-games');
+  if (!more || !alone) return;
   more.hidden = false;
-  more.innerHTML = '<h2>MORE GAMES</h2><div>' + Object.entries(window.PVP_GAMES).filter(([id]) => id !== window.PVP_GAME).map(([id, g]) =>
-    `<a href="${onSite ? `/${g.slug}/` : `?game=${id}`}"><img src="start-${id}.webp" alt="" loading="lazy"><b>${g.name}</b><span>${g.line}</span></a>`).join('') + '</div>';
+  more.innerHTML = `<h2>MORE GAMES</h2><div><a href="${window.PVP_SETS.arena}"><img src="start-arena.webp" alt="" loading="lazy"><b>PVP ARENA</b><span>Every way to play, in one menu</span></a></div>`;
 })();

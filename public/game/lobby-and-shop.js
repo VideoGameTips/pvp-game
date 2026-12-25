@@ -859,7 +859,7 @@ function adminBoomId(b) { return EXPLOSIVE_KINDS.has(projectileKind(b.weaponId, 
 document.querySelectorAll('.mode-card').forEach(card => {
   card.addEventListener('click', () => selectMode(card.dataset.mode));
 });
-// The modes as tabs (#24): one group on screen at a time, and the screen reopens on the group you were in.
+// The menu (#24, game-sets.js): one group of modes on screen at a time, PLAY is that group's, and the screen reopens on the one you were in.
 let modeGroup = PVP_SETS.groups[0].id;
 function showModeGroup(group) {
   modeGroup = group;
@@ -869,6 +869,7 @@ function showModeGroup(group) {
     t.setAttribute('aria-selected', String(on));
   });
   document.querySelectorAll('.mode-group').forEach(g => { g.hidden = g.dataset.group !== group; });
+  window.PVP_EASY?.turnTo(group);
 }
 document.querySelectorAll('.mode-tab').forEach(t => t.addEventListener('click', () => showModeGroup(t.dataset.group)));
 // ⋯ MORE (#24): the less-used buttons, same ids and handlers as before. Picking one, a click

@@ -99,15 +99,13 @@
 
   // ── the card ──
   const group = id => PVP_SETS.groups.some(g => g.modes.includes(id));
-  const gameOf = id => PVP_SETS.isParty(id) ? 'party' : id.startsWith('koth') ? 'hill' : ['zombies', 'laststand'].includes(id) ? 'zombies' : 'arena';
-  const link = id => { const game = gameOf(id); return new URL(document.baseURI).pathname.startsWith('/pvp/') ? `/${PVP_GAMES[game].slug}/` : `?game=${game}`; };      // (one of the other three games of this page)
   function row(g, withWay) {
     const n = done(g) ? g.n : G.have(at[g.id]), go = withWay && g.go && !done(g);
     const inside = `<i class="dg-mark">${icon(done(g) ? 'check' : g.go ? PVP_SETS.icon(g.go) : 'star')}</i><b>${g.en}</b>
       <span class="dg-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${g.n}" aria-valuenow="${n}"><i style="width:${n / g.n * 100}%"></i></span><small data-no-i18n>${n}/${g.n}</small>
       ${pays() ? `<em data-no-i18n>${icon('donut')}${g.pay}</em>` : ''}`;
     const cls = `dg-goal${done(g) ? ' done' : ''}`;
-    return !go ? `<div class="${cls}">${inside}</div>` : group(g.go) ? `<button type="button" class="${cls}" data-go="${g.go}">${inside}</button>` : `<a class="${cls}" href="${link(g.go)}">${inside}</a>`;
+    return !go ? `<div class="${cls}">${inside}</div>` : group(g.go) ? `<button type="button" class="${cls}" data-go="${g.go}">${inside}</button>` : `<a class="${cls}" href="${PVP_SETS.arena}">${inside}</a>`;
   }
   function place(id, after) {
     let el = $(id);

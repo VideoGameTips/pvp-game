@@ -5,14 +5,14 @@
   <!-- minimum-scale: a phone must never zoom out to fit something too wide (after turning it, the old wide canvas shrank the whole game to half size). -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>PVP Arena — free 3D multiplayer shooter in your browser</title>
-  <meta name="description" content="A free 3D multiplayer first-person shooter that runs in the browser. Guns, melee weapons, a shop and in-room chat — no download, no install." />
+  <meta name="description" content="A free 3D multiplayer shooter that runs in the browser: 5 against 5, 100 fighters on one hill, a tower full of zombies, silly party fights. No download, no install." />
   <!-- Absolute on purpose: this file gets served from more than one host, and
        this is the address that should be the indexed one. -->
   <link rel="canonical" href="https://sushigamelab.com/pvp/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Sushi Game Lab" />
   <meta property="og:title" content="PVP Arena — free 3D multiplayer browser shooter" />
-  <meta property="og:description" content="Free 3D multiplayer FPS in the browser. Guns, melee, a shop and room chat — no download." />
+  <meta property="og:description" content="5 against 5, 100 fighters on one hill, a tower full of zombies, silly party fights: free, in the browser, no download." />
   <meta property="og:url" content="https://sushigamelab.com/pvp/" />
   <meta property="og:image" content="https://sushigamelab.com/og-cover.png" />
   <script src="older-safari.js"></script>   <!-- what older iPads lack -->
@@ -679,7 +679,7 @@
       <!-- The same way in, to somewhere else (easy-start.js). -->
       <div id="start-more">
         <button type="button" data-want="friends"><i data-ico="team"></i><span>Play with friends</span></button>
-        <button type="button" data-want="modes"><i data-ico="modes"></i><span>Modes</span></button>
+        <button type="button" data-want="modes"><i data-ico="modes"></i><span>All modes</span></button>
         <button type="button" data-want="kits"><i data-ico="gun"></i><span>Weapons</span></button>
         <button type="button" data-want="shop"><i data-ico="shop"></i><span>Shop</span></button>
       </div>
@@ -688,6 +688,14 @@
       <p id="sushi-why" hidden>Keeps your level and skins, on every computer.</p>
       <button id="login-toggle" type="button" aria-expanded="false" aria-controls="login-box">I have a password for this game ▾</button>
     </div>
+    <!-- The menu of the arena, for wide screens: each picture leads into that group of modes (game-sets.js). On a phone "All modes" does it. -->
+    <nav id="start-menu" aria-label="All modes">
+      <button type="button" class="menu-card" data-want="modes:fight" data-group="fight"><b>BATTLE</b></button>
+      <button type="button" class="menu-card" data-want="modes:big" data-group="big"><b>KING OF THE HILL</b></button>
+      <button type="button" class="menu-card" data-want="modes:zombies" data-group="zombies"><b>ZOMBIE TOWER</b></button>
+      <button type="button" class="menu-card" data-want="modes:party" data-group="party"><b>PARTY BRAWL</b></button>
+      <button type="button" class="menu-card" data-want="modes:practice" data-group="practice"><b>PRACTICE</b></button>
+    </nav>
     <div id="welcome-back" style="color:#88ccff;display:none;"></div>
   </div>
   <!-- Signed in on sushigamelab.com = signed in here. Before the game itself, so that this screen is right from the first moment. -->
@@ -724,15 +732,15 @@
       </div>
     </div>
     <div id="mode-body">
+      <div id="mode-tabs" role="tablist" aria-label="All modes"></div>
       <div id="mode-quick">
         <button id="quick-play" type="button"><i data-ico="play"></i><span><b>PLAY</b><small id="quick-play-sub"></small></span></button>
         <button id="kit-btn" type="button"><i data-ico="gun"></i><span><small>WEAPONS</small><b id="kit-btn-name">ALL-ROUND</b></span></button>
         <button id="diff-pick-btn" type="button" aria-haspopup="dialog"><i data-ico="robot"></i><span><small>BOTS</small><b id="diff-pick-value">MEDIUM</b></span></button>
       </div>
       <h2>OR CHOOSE ANOTHER WAY TO PLAY</h2>
-      <div id="mode-tabs" role="tablist"></div>
       <div id="mode-lists"></div>
-      <nav id="other-games" hidden></nav>   <!-- on the site: the other three games of this page (game-sets.js) -->
+      <nav id="other-games" hidden></nav>   <!-- /hill/, /zombies/ and /party/: the way to the arena (game-sets.js) -->
     </div>
     <!-- BOT DIFFICULTY, one tap away (#24) -->
     <div id="diff-dialog" class="win" role="dialog" aria-label="Bots" style="display:none;">

@@ -37,11 +37,16 @@
 #mode-quick #friends-btn .ico { width: 34px; height: 34px; color: var(--w-accent); }
 #mode-quick #friends-btn b { font-size: 21px; }
 
-#mode-tabs { display: flex; flex-wrap: wrap; gap: 7px; }
+/* The menu (game-sets.js): the open group in colour with a frame, the others a little darker. The pictures: start-screen.css. */
+#mode-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
 #mode-tabs[hidden] { display: none; }
-.mode-tab { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 17px; border: 1px solid var(--w-line); border-radius: 99px; background: none; color: var(--w-dim); font: inherit; font-weight: 700; white-space: nowrap; cursor: pointer; }
-.mode-tab:hover { color: var(--w-text); border-color: var(--w-accent); }
-.mode-tab.on { background: var(--w-text); border-color: var(--w-text); color: var(--w-on-accent); }
+.mode-tab { aspect-ratio: 16 / 8.4; padding: 0; border: 2px solid var(--w-line); border-radius: var(--w-R); background: #1a100d; color: #fff; font: inherit; cursor: pointer; }
+.mode-tab::before { filter: brightness(.62); transition: filter .15s; }
+.mode-tab b { padding-bottom: 27px; font-size: 17px; }
+.mode-tab span { position: absolute; left: 11px; right: 8px; bottom: 8px; overflow: hidden; color: #e2d6c8; font-size: 13px; line-height: 1.3; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.mode-tab:hover::before { filter: brightness(.85); }
+.mode-tab.on { border-color: var(--w-accent); box-shadow: 0 0 0 1px var(--w-accent); }
+.mode-tab.on::before { filter: none; }
 .mode-group { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 10px; margin-top: 14px; }
 .mode-group[hidden] { display: none; }
 .mode-card { display: grid; grid-template-columns: 34px 1fr; align-content: center; column-gap: 14px; min-height: 84px; padding: 12px 16px; border: 1px solid var(--w-line); border-radius: var(--w-R); background: var(--w-bg); color: var(--w-text); font: inherit; text-align: left; cursor: pointer; }
@@ -104,8 +109,11 @@ button.kit-card:hover { border-color: var(--w-accent); }
   #mode-quick { grid-template-columns: 1fr 1fr; }
   #mode-quick :is(#quick-play, #friends-btn) { grid-column: 1 / 3; }
   #mode-quick button { min-height: 68px; padding: 8px 14px; }
-  #mode-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; }
-  .mode-tab { flex-direction: column; justify-content: center; gap: 3px; min-height: 60px; padding: 0 2px; border-radius: var(--w-r); font-size: 14px; }
+  #mode-tabs { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 7px; margin-bottom: 10px; }
+  .mode-tab { grid-column: span 2; aspect-ratio: 16 / 8.6; }
+  .mode-tab:nth-child(n + 4) { grid-column: span 3; aspect-ratio: 24.6 / 8.6; }
+  .mode-tab b { padding: 18px 8px 6px; font-size: 14.5px; }
+  .mode-tab span { display: none; }
   .mode-group { grid-template-columns: 1fr; gap: 8px; }
   .mode-card { min-height: 66px; padding: 9px 14px; }
   .kit-cards { grid-template-columns: 1fr; }

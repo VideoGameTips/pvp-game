@@ -1,5 +1,5 @@
-// One page, four games. On sushigamelab.com /pvp/ is the arena, and /hill/, /zombies/ and /party/ are games of their own: each has its ways to
-// play and what PLAY starts (game-sets.js), its name and picture on the first screen, its boards on the site. They share this page, its files (the
+// One page, four games. On sushigamelab.com /pvp/ is the arena with all of it in its menu; /hill/, /zombies/ and /party/ are three parts of that menu as
+// games of their own, each with its name and picture on the first screen and its boards on the site. (The site shows only the arena, for now.) They share this page, its files (the
 // server says <base href="/pvp/"> in them, so nothing is fetched twice) and the accounts. Anywhere else, or with ?game=all, everything is in one game.
 // ?game=hill does the same as the address /hill/: for trying it on your own computer.  Read before everything else.
 (() => {

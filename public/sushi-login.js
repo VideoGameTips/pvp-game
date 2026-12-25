@@ -82,7 +82,7 @@
   // (PVP_EASY.arrive, easy-start.js). Whatever else signs you in leads to the lobby.
   const want = what => () => { window.PVP_WANT = what; };
   for (const type of ['click', 'touchstart']) for (const b of [$('play-btn'), first]) b.addEventListener(type, want('play'), { capture: true, passive: true });
-  for (const b of $('start-more').children) b.addEventListener('click', () => { (screen.dataset.step === 'card' ? first : $('play-btn')).click(); window.PVP_WANT = b.dataset.want; });
+  for (const b of [...$('start-more').children, ...$('start-menu').children]) b.addEventListener('click', () => { (screen.dataset.step === 'card' ? first : $('play-btn')).click(); window.PVP_WANT = b.dataset.want; });
 
   // PLAY pressed before the game has arrived is not lost.
   const early = e => {
@@ -114,12 +114,14 @@
   // The site's rankings: every game has boards of its own (api/config.js over there). What a match is worth on them; null: nothing.
   // Matches against waves of soldiers or zombies have no place on the board of kills: hundreds of them there, ten in a duel.
   const HORDES = ['laststand', 'dday', 'boss'], PRACTICE = ['range', 'aim_trainer', 'obby', 'wave_dash', 'lobby'];
-  const wins = () => window.PVP_PLAYER_RECORD?.winsOf(GAME) || 0, fights = (m, kills) => HORDES.includes(m.type) || m.arcade === 'zombie' ? { wins: wins() } : { wins: wins(), kills };
+  const wins = game => ({ wins: window.PVP_PLAYER_RECORD?.winsOf(game) || 0 }), fights = game => (m, kills) => HORDES.includes(m.type) || m.arcade === 'zombie' ? wins(game) : { ...wins(game), kills };
   const WORTH = {
-    arena: fights, hill: fights, party: () => ({ wins: wins() }),
+    arena: fights('arena'), hill: fights('hill'), party: () => wins('party'),
     zombies: m => m.cfg.forcedMap === 'zombie_tower' ? { floor: m.zombie?.tower?.topFloor || 0 } : m.type === 'laststand' ? { waves: Math.max(0, (lastStandState?.wave || 0) - 1) } : null,
   };
-  const worth = (m, kills = 0) => PRACTICE.includes(m.type) || m.cfg.starter || m.cfg.friendly ? null : WORTH[GAME](m, kills);      // (somebody's first, easier matches are no ranking matches, nor are those of friends against each other: one could stand still for the other)
+  // A match in the arena's menu counts for the game it belongs to: its boards are called 'hill/wins' here (sushi.js of the site).
+  const onBoards = (game, m, kills) => { const scores = WORTH[game](m, kills); return scores && game !== GAME ? Object.fromEntries(Object.entries(scores).map(([board, n]) => [`${window.PVP_GAMES[game].slug}/${board}`, n])) : scores; };
+  const worth = (m, kills = 0) => PRACTICE.includes(m.type) || m.cfg.starter || m.cfg.friendly ? null : onBoards(PVP_SETS.gameOf(currentModeId()), m, kills);      // (somebody's first, easier matches are no ranking matches, nor are those of friends against each other: one could stand still for the other)
   window.PVP_SUSHI = {
     play: () => { if (screen.dataset.step !== 'card') return false; first.click(); return true; },
     // After a password sign-in on this screen: connect it if that is what it was for. Returns what to play with.
