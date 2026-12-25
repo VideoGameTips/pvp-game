@@ -482,7 +482,7 @@ const CLIENT_WEAPON_DAMAGE = Object.fromEntries([
   ['flare_burn', 5],
   ['molotov_burn', 10], ['molotov_fire', 5],  // 🔥 inside-the-flames tick / lingering on-fire DOT
   ['rpg_splash', 70], ['bazooka_splash', 85], ['gravity_cannon_splash', 20], ['gravity_cannon_c1', 7], ['javelin_launcher_splash', 70], // rocket area splash
-  ['grenade_launcher_splash', 54], ['gravity_launcher_splash', 45], ['potato_cannon_splash', 36], ['mortar_rifle_splash', 51], ['firework_launcher_splash', 30], ['shockwave_launcher_splash', 29], ['storm_cannon_splash', 42], ['pinball_launcher_splash', 36], ['nebula_mortar_splash', 66],  // 💣 launcher area splash (60% of the direct hit)
+  ['grenade_launcher_splash', 75], ['gravity_launcher_splash', 45], ['potato_cannon_splash', 36], ['mortar_rifle_splash', 51], ['firework_launcher_splash', 30], ['shockwave_launcher_splash', 29], ['storm_cannon_splash', 42], ['pinball_launcher_splash', 36], ['nebula_mortar_splash', 66],  // 💣 launcher area splash (60% of the direct hit)
   // 3rd-batch primaries + abilities
   ['coilgun_ab', 220], ['needle_storm', 16], ['vent_burst', 30], ['dragon_breath', 4],
   // 3rd-batch secondaries

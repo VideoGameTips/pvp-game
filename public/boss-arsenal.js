@@ -43,13 +43,14 @@
     aim(mount,arcTime ? point.clone().add(new THREE.Vector3(0,.5*BULLET_GRAVITY*1.5*arcTime**2,0)) : point);
     const w=projectileWeaponSpec(mount.weaponId),origin=_bossWorld(mount.muzzle),dir=point.clone().sub(origin).normalize();
     const opts={botId:B.bot.id,botTeam:'enemy',bossOwner:B.bot.id,preciseHeadshot:w.id==='srx'};
+    // (its grenades fly as slowly as they always did: there is time to get out of the way)
     if(arcTime){
       dir.copy(point).sub(origin).divideScalar(arcTime);
       dir.y+=.5*BULLET_GRAVITY*1.5*arcTime;
       Object.assign(opts,{speed:dir.length(),_arc:1,_arcG:1.5,_flightMs:4500});
       dir.normalize();
     }
-    spawnLocalBullet(origin,dir,`arsenal_${B.bot.id}_${B.serial=(B.serial||0)+1}`,false,w.bulletSpeed,w.bulletColor,w.bulletSize,w.id,opts);
+    spawnLocalBullet(origin,dir,`arsenal_${B.bot.id}_${B.serial=(B.serial||0)+1}`,false,w.id==='grenade_launcher'?52:w.bulletSpeed,w.bulletColor,w.bulletSize,w.id,opts);
     playWeaponSound(w.id,{baseWeapon:w,remote:true,position:origin,source:B.bot.id});
     mount.kick=.05;if(mount.gun._flash)mount.gun._flash.visible=true;
   }

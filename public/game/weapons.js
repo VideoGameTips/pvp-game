@@ -140,9 +140,10 @@ const WEAPONS = [
   },
   {
     id: 'grenade_launcher', name: 'Grenade Launcher', type: 'Explosive', slot: 'primary',
-    mag: 6, reserve: 18, damage: 90, fireRate: 692, reloadTime: 1500,
-    auto: false, pellets: 1, spread: 0.006, adsZoom: 52, bulletSpeed: 52, noReload: false,
-    bulletColor: 0x2f8f2f, bulletSize: 0.14,
+    // One of the dearest guns, so it has to be worth it: three on the body or four beside somebody are enough (300 health). Its own blast does not hurt whoever fired it.
+    mag: 6, reserve: 30, damage: 120, fireRate: 550, reloadTime: 1500,
+    auto: false, pellets: 1, spread: 0.006, adsZoom: 52, bulletSpeed: 74, noReload: false,
+    bulletColor: 0x2f8f2f, bulletSize: 0.14, splashRadius: 6,
     ability: { name: 'Cluster', cd: 15000, desc: 'Fire 3 grenades in a spread', type: 'multishot', count: 3, spread: 0.12, noADS: true },
   },
   {
