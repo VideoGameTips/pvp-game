@@ -3466,7 +3466,7 @@ if (ok && process.argv.includes('--flare')) {
   // The same for me in my own fire. Somebody else's fire is only seen. Water puts it out. A hit sets alight as well.
   issues.push(...vm.runInThisContext(`(() => {
     const issues = [], is = (ok, what) => { if (!ok) issues.push(what); }, f = WEAPONS.find(w => w.id === 'flare');
-    is(f.fire.radius === 7.2 && f.fire.tickMs === 100 && f.fire.damage === 5, 'the fire of the flare: ' + JSON.stringify(f.fire));
+    is(f.fire.radius === 4.2 && f.fire.tickMs === 100 && f.fire.damage === 5, 'the fire of the flare: ' + JSON.stringify(f.fire));
     const keep = { now: Date.now, emit: emitHit, dot: damagePlayerDOT, sound: playSoundEvent, walls: wallColliders.slice(), pos: camera.position.clone(), match, inLobby, dead: isDead };
     let clock = keep.now(); Date.now = () => clock; playSoundEvent = () => {}; wallColliders.length = 0; burnZones.length = 0; inLobby = false; isDead = false; match = { type: 'ffa', cfg: {}, over: false, ffaKills: {}, lives: {} };
     const hits = [], mine = []; emitHit = (id, bullet, weapon, at, head, o) => hits.push([clock, id, weapon, o?.damageOverride ?? getClientWeaponDamage(weapon)]); damagePlayerDOT = (n, weapon, by) => mine.push([clock, n, weapon, by]);
@@ -3475,7 +3475,7 @@ if (ok && process.argv.includes('--flare')) {
     const land = own => { burnZones.length = 0; flareLands({ weaponId: 'flare', isOwn: own }, new THREE.Vector3(0, 0, 0)); };
     try {
       for (const fps of [30, 60, 144]) {
-        delete _dotTargets[foe]; _playerDot = null; hits.length = mine.length = 0; camera.position.set(200, 1.65, 0); body.position.set(6.9, 0, 0); land(true); run(2, fps);
+        delete _dotTargets[foe]; _playerDot = null; hits.length = mine.length = 0; camera.position.set(200, 1.65, 0); body.position.set(3.9, 0, 0); land(true); run(2, fps);
         const inside = hits.length; is(inside >= 19 && inside <= 21, fps + ' frames: ' + inside + ' burns in two seconds in the flames, twenty are right');
         is(hits.every(h => h[2] === 'flare_burn' && h[3] === 5), 'a burn is not 5: ' + JSON.stringify(hits[0]));
         body.position.set(60, 0, 0); hits.length = 0; run(5.95, fps); const early = hits.length; run(3, fps);

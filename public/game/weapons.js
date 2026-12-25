@@ -195,7 +195,7 @@ const WEAPONS = [
     bulletColor: 0xff5500, bulletSize: 0.22, arcShot: true, arcGravity: 0.18, flightMs: 5000, // lobs and falls, doesn't fly flat like a bullet
     // It burns on where it lands. In the flames: ten times a second. Whoever has touched them, or was hit by it: one and a half times a second for six seconds
     // more, counted from the moment they are out (nine times). Each time 5.
-    fire: { radius: 7.2, dur: 10000, tickMs: 100, damage: 5 },
+    fire: { radius: 4.2, dur: 10000, tickMs: 100, damage: 5 },
     burnOnHit: { dps: 5, dur: 6000, every: 2000 / 3, as: 'flare_burn' },
     ability: { name: 'Signal Flare', cd: 22000, desc: 'Reveal all enemies 4 s + AOE 50 dmg', type: 'aoe', radius: 8, damage: 50, color: 0xff5500, reveal: true, revealDur: 4000 },
   },

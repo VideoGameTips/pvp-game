@@ -49,14 +49,15 @@ function boom(at, s) {
   const floor = all.ground(at.x, at.z), low = at.y - floor < 6 * s;
   PVP_SPECKS.add('puff', { at, size: 9 * s, grow: 1.5, life: .22, color: 0xfff1c8, glow: true });
   PVP_SPECKS.add('ring', { at, size: 3 * s, grow: 10, life: .5, color: 0xffe2b8, alpha: .6, glow: true, turn: new THREE.Quaternion().setFromUnitVectors(P(0, 0, 1), P(0, 1, 0)) });
-  for (let i = 0; i < 16; i++) PVP_SPECKS.add('puff', { at: near(at, 1.5 * s), v: anyway(-.2).multiplyScalar(rnd(2, 8) * s), size: rnd(1.6, 2.6) * s, grow: 2, life: rnd(.45, 1.1), color: pick([0xff9a2a, 0xffc25a, 0xf0641a]), alpha: .95, hold: .25, glow: i % 3 === 0 });
-  for (let i = 0; i < 12; i++) PVP_SPECKS.add('puff', { at: near(at, 2 * s), v: P(rnd(-2, 2), rnd(3, 9) * s, rnd(-2, 2)), size: rnd(2, 3) * s, grow: 2.6, life: rnd(2.5, 5), color: pick([0x1f1b18, 0x2f2a26, 0x47413b]), alpha: .55, hold: .15 });
+  const real = PVP_BLAST.ready;                                      // the simulated fireballs (blast.js) in place of these
+  if (!real) for (let i = 0; i < 16; i++) PVP_SPECKS.add('puff', { at: near(at, 1.5 * s), v: anyway(-.2).multiplyScalar(rnd(2, 8) * s), size: rnd(1.6, 2.6) * s, grow: 2, life: rnd(.45, 1.1), color: pick([0xff9a2a, 0xffc25a, 0xf0641a]), alpha: .95, hold: .25, glow: i % 3 === 0 });
+  for (let i = 0; i < (real ? 5 : 12); i++) PVP_SPECKS.add('puff', { at: near(at, 2 * s), v: P(rnd(-2, 2), rnd(3, 9) * s, rnd(-2, 2)), size: rnd(2, 3) * s, grow: 2.6, life: rnd(2.5, 5), color: pick([0x1f1b18, 0x2f2a26, 0x47413b]), alpha: .55, hold: .15 });
   for (let i = 0; i < 26; i++) PVP_SPECKS.add('chip', { at, v: anyway(-.1).multiplyScalar(rnd(18, 46) * s), size: [.07, .07, .3], streak: .03, color: i % 2 ? 0xffd27a : 0xff8a30, life: rnd(.5, 1.3), fall: 18, glow: true });
   pieces(at, P(0, 4, 0), 20, s);
   if (low) { dust(P(at.x, floor + 1, at.z), 18, 1.6 * s, 18 * s); scorch(at, 6 * s); }
   fires.push({ at: P(at.x, low ? floor + .6 : at.y, at.z), s, left: low ? 15 : 1, next: 0 });
-  spawnExplosion(at.clone());                                        // the game's own bang: the sound and the shove
-  inMatch(190, () => spawnExplosion(near(at, 3)));
+  spawnExplosion(at.clone(), null, 1, 1.9 * s);                      // the game's own bang: the sound, the shove and the fire
+  inMatch(190, () => spawnExplosion(near(at, 3), null, 1, 1.4 * s));
 }
 function tick(dt) {
   for (let i = trails.length - 1; i >= 0; i--) {

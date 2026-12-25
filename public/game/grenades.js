@@ -904,7 +904,7 @@ function spawnIndustrialGearBlast(pos) {
     mat.opacity=(1-t)**1.25;
   },gear);
 }
-function spawnExplosion(pos, boom = null, shove = 1) {
+function spawnExplosion(pos, boom = null, shove = 1, size = 1) {
   // 💥 Boom — positional volume based on distance from camera. `boom` (BOOM_THEMES, or a tint of a skin) changes only the colours and what the bits are:
   // the blast, the damage and the sound are the same for every skin.
   playSoundEvent('explosion', { position: pos, remote: pos.distanceTo(camera.position) > 5, volume: (boom && boom.splash) ? 0.5 : 1.1, minGap: 80 });   // (a balloon: a thump, not a bang)
@@ -913,6 +913,9 @@ function spawnExplosion(pos, boom = null, shove = 1) {
   window.PVP_TROWEL?.blast(pos);   // 🧱 any explosion blows bricks away
   if(boom?.stopwatch){spawnStopwatchBlast(pos);return;}
   if(boom?.gear){spawnIndustrialGearBlast(pos);return;}
+  const under = getGroundEyeY(pos.x, pos.z, pos.y + PLAYER_EYE_HEIGHT) - PLAYER_EYE_HEIGHT, floor = under > -1000 ? under : -1000;
+  blastFlash(pos, boom);
+  if (!boom && PVP_BLAST.burst(pos, size, floor)) return;             // the real one (blast.js). A skin with a burst of its own has that:
   // The fireball swells and fades, a white core pops inside it, smoke drifts up.
   const ball = (r, color, opacity) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), new THREE.MeshBasicMaterial({ color, transparent: true, opacity })); m.position.copy(pos); return m; };
   const fire = ball(0.30, boom ? boom.fire : 0xff7700, 0.92), core = ball(0.18, boom ? boom.core : 0xffffff, 1), smoke = ball(0.22, boom ? boom.smoke : 0x444444, 0.55);
@@ -928,7 +931,6 @@ function spawnExplosion(pos, boom = null, shove = 1) {
   if (boom && boom.splash) spawnWaterSplash(pos);
 
   // Fourteen bits fly out, fall, and bounce once or twice on the floor under the blast. (Far away nobody sees them, and a hundred fighters throw a lot.)
-  const under = getGroundEyeY(pos.x, pos.z, pos.y + PLAYER_EYE_HEIGHT) - PLAYER_EYE_HEIGHT, floor = under > -1000 ? under : -1000;
   const chunks = Array.from({ length: pos.distanceTo(camera.position) < 60 ? 14 : 0 }, (_, i) => {
     const m = new THREE.Mesh(_boomBitGeo(boom?.bit), new THREE.MeshBasicMaterial({ color: boom?.bits ? boom.bits[i % boom.bits.length] : [0xff4400, 0xffaa22, 0x888888][i % 3] }));
     m.position.copy(pos); m.userData.sharedGeo = true;
@@ -949,7 +951,9 @@ function spawnExplosion(pos, boom = null, shove = 1) {
     ring.rotation.x = -Math.PI / 2; ring.position.copy(pos).setY(Math.max(floor, pos.y - 2) + 0.06);
     playFor(480, t => { ring.scale.setScalar(0.4 + t * 6.5); ring.material.opacity = 0.8 * (1 - t); }, ring);
   }
-  // ── Screen flash if close ──
+}
+// The whole screen lights up for a moment when it is close.
+function blastFlash(pos, boom) {
   if (camera.position.distanceTo(pos) < 9) {
     const alpha = Math.max(0, 0.65 - camera.position.distanceTo(pos) / 9 * 0.65);
     const fl = document.createElement('div');

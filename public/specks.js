@@ -3,7 +3,7 @@
 // timer of its own, 400 of them in a busy fight. Here they are entries in a list and each shape is drawn once, however many there are.
 //   PVP_SPECKS.add(shape, { at, v, size, color, alpha, life, fall, spin, turn, grow, glow, hold, streak })
 //     shape  'chip' a box | 'puff' smoke, dust or a glow, soft at the edge and always facing you | flat ones, facing the +Z of `turn`: 'hole' what a shot leaves in a wall, 'splat' what
-//            paint and cream leave there, 'ring' a soft band
+//            paint and cream leave there, 'ring' a soft band, 'lit' light on the ground, 'burnt' soot on it
 //     size   a number (for all but 'chip' the radius) or [x, y, z], in metres
 //     v      metres a second         fall  how much of that it loses to the ground every second          spin  turns, in radians a second, about x and z
 //     grow   its size at the end (1: stays)   glow  lights up what is behind it      hold  the share of its life before it starts to fade
@@ -30,6 +30,15 @@ window.PVP_SPECKS = (() => {
       blob(1, '#cfcfcf'); blob(.93, '#f2f2f2'); g.globalAlpha = .55; for (const [r, a, big] of [[.2, .6, .2], [.26, 2.6, .16], [.24, 4.5, .19]]) { drop(r, a, big, '#d8d8d8'); drop(r, a - .25, big * .8, '#ffffff'); }
     }, 128) },
   };
+  Object.assign(SHAPES, {
+    lit: { shape: SHAPES.puff.shape, flat: true, look: SHAPES.puff.look },                                  // a patch of ground with light on it
+    burnt: { shape: () => new THREE.PlaneGeometry(2.8, 2.8), flat: true, look: () => picture((g, m) => {    // what a blast leaves on the ground: soot, thrown outwards in streaks, darkest round the middle
+      const soot = g.createRadialGradient(m, m, 0, m, m, m * .62); for (const [at, a] of [[0, .82], [.35, .88], [.7, .5], [1, 0]]) soot.addColorStop(at, `rgba(13,10,8,${a})`); g.fillStyle = soot; g.fillRect(0, 0, m * 2, m * 2);
+      let r = 7; const some = () => (r = r * 16807 % 2147483647) / 2147483647;
+      for (let i = 0; i < 90; i++) { const a = some() * 6.283, from = m * (.18 + .3 * some()), to = m * (.55 + .43 * some() ** 1.6), wide = .02 + .06 * some(); g.fillStyle = `rgba(14,11,9,${.12 + .3 * some()})`; g.beginPath(); g.moveTo(m + Math.cos(a - wide) * from, m + Math.sin(a - wide) * from); g.lineTo(m + Math.cos(a) * to, m + Math.sin(a) * to); g.lineTo(m + Math.cos(a + wide) * from, m + Math.sin(a + wide) * from); g.fill(); }
+      for (let i = 0; i < 60; i++) { const a = some() * 6.283, d = m * (.1 + .8 * some()); g.fillStyle = `rgba(12,9,7,${.2 + .4 * some()})`; g.beginPath(); g.arc(m + Math.cos(a) * d, m + Math.sin(a) * d, 1 + 2.4 * some(), 0, 7); g.fill(); }
+    }, 256) },
+  });
   const sorts = new Map(), M = new THREE.Matrix4(), T = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(), where = new THREE.Vector3(), way = new THREE.Vector3(), C = new THREE.Color();
   const Z = new THREE.Vector3(0, 0, 1), ROLL = new THREE.Quaternion(), YOU = new THREE.Quaternion();
   function sort(shape, glow) {

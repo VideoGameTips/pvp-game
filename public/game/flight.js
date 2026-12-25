@@ -263,11 +263,11 @@ function rocketExplode(pos, weaponId, excludePid, opts = {}) {
   const w = projectileWeaponSpec(weaponId) || {};
   const radius = w.splashRadius || 5;
   const boom = (opts.skinLook && opts.skinLook.boom) || null;               // the burst of the skin that fired it: what it LOOKS like, not what it does (same radius, same damage)
-  spawnExplosion(pos, boom, opts.bossOwner ? BOSS_SHOVE : 1);
+  spawnExplosion(pos, boom, opts.bossOwner ? BOSS_SHOVE : 1, Math.min(1.7, Math.max(.6, radius / 5.5)));
   if (w.bigBoom) window.PVP_VEHICLES?.bigBoom(pos, radius);
   if (opts.damageRemotes !== false) window.PVP_VEHICLES?.blast(pos, radius, weaponId);
   if (opts.skinLook && opts.skinLook.hit === 'hack') { skinHitFX('hack', pos, false); _hackDigits(pos, 34, 7.5, 4, 820, 0.32); }   // a hacker round that bursts (the Hacker Launcher's, or somebody else's Hacker Grenade; your own grenade bursts in explodeGrenade) throws its code
-  if(!boom?.gear)spawnAbilityAOEFX(pos.clone().setY(0.2), radius, boom ? boom.ring : 0xff7722);
+  if(!boom?.gear&&(boom||!PVP_BLAST.ready))spawnAbilityAOEFX(pos.clone().setY(0.2), radius, boom ? boom.ring : 0xff7722);
   playSoundEvent('explosion', { position: pos, volume: (boom && boom.splash) ? 0.5 : 1.1, minGap: 60 });
   const splashId = weaponId + '_splash';
   const damageRemotes = opts.damageRemotes !== false;

@@ -1282,7 +1282,7 @@ eachFrame('dots', updateDots);                            // anything set alight
 eachFrame('bullets', updateBullets);
 eachFrame('donut-trails', updateDonutMotionTrails);
 eachFrame('scythe-afterimages', updateScytheGhosts);
-eachFrame('specks', dt => PVP_SPECKS.tick(dt));
+eachFrame('specks', dt => { PVP_BLAST.tick(dt); PVP_SPECKS.tick(dt); });
 // the others
 eachFrame('bot-ai', dt => updateBotAI(dt));
 eachFrame('remote-interp', updateRemoteInterp);
