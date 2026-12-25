@@ -10,7 +10,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
   const server = fs.readFileSync(path.join(__dirname, '../server.js'), 'utf8'), cut = (from, to) => { const i = server.indexOf(from); assert(i > 0, from + ' is not in server.js'); return server.slice(i, server.indexOf(to, i) + to.length); };
   const context = { ensureShopFields() {}, saveUsers() {}, RANK: { LEGEND_AT: 1 }, PRESTIGE_WRAP: { grant() {}, IDS: {} }, todayUTC: () => '', ffaProgressOf: () => ({}), levelProgressOf: () => ({}) };
   vm.runInNewContext(cut('const UNLOCK_CODES = {', '\n};') + cut('function signedIn(', '\n}\n') + 'this.come = signedIn;', context);
-  assert(context.come('a', { isAdmin: true, unlocks: ['c4'] }).unlocks.includes('antimatter_bomb'), 'an admin of old does not get it'); assert.deepEqual([...context.come('b', { unlocks: ['c4'] }).unlocks], ['c4'], 'somebody who is no admin gets it');
+  const old = context.come('a', { isAdmin: true, unlocks: ['c4', 'from_long_ago'] }).unlocks; assert(old.includes('antimatter_bomb'), 'an admin of old does not get it'); assert(old.includes('from_long_ago') && old.filter(id => id === 'c4').length === 1, 'an admin loses something, or has it twice'); assert.deepEqual([...context.come('b', { unlocks: ['c4'] }).unlocks], ['c4'], 'somebody who is no admin gets it');
 }
 
 (async () => {

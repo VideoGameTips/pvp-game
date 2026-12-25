@@ -2008,7 +2008,7 @@ app.post('/auth/claim-admin', (req, res) => {
 // What the game is told about an account when somebody gets into it.
 function signedIn(username, u) {
   ensureShopFields(u);
-  if (u.isAdmin) u.unlocks = Object.values(UNLOCK_CODES);       // (what came later, too)
+  if (u.isAdmin) u.unlocks = [...new Set([...(u.unlocks || []), ...Object.values(UNLOCK_CODES)])];       // (what came later, too; nothing is taken away)
   if (u.rank?.peak >= RANK.LEGEND_AT) PRESTIGE_WRAP.grant(u, PRESTIGE_WRAP.IDS.legend);
   saveUsers();
   return { ok: true, username, unlocks: u.unlocks || [], purchased: u.purchased, credits: u.credits, fragments: u.fragments || 0, chests: u.chests, upgrades: u.upgrades, skinCases: u.skinCases || [], skinCasePacks: u.skinCasePacks || {}, skinInventory: u.skinInventory || [], freeSpinAvailable: u.lastFreeSpinDate !== todayUTC(), adminPassExpiresAt: u.adminPassExpiresAt || 0, kills: u.kills || 0, deaths: u.deaths || 0, ...ffaProgressOf(u), ...levelProgressOf(u), isAdmin: !!u.isAdmin };
