@@ -56,7 +56,7 @@
       g.mesh.position.copy(g.origin).addScaledVector(g.dir,.5+t*8.5);g.mesh.scale.set(1+t*4,1,1+t*4);g.mat.opacity=.55*(1-t)*(1-t);
     }
     for(const bot of gameBots)if(!bot.dead&&bot._fireUntil>now)show(bot.id,bot._fireUntil-now);
-    for(const [id,d] of Object.entries(_dotTargets))if(d.weaponId==='flame_burn'&&d.until>now)show(id,d.until-now);
+    for(const [id,d] of Object.entries(_dotTargets))if(DOT_FIRES.has(d.weaponId)&&d.until>now)show(id,d.until-now);
     for(const [key,f] of jets){
       const range=PVP_FLAME_RULES.range,speed=PVP_FLAME_RULES.speed/1000;
       const tail=Math.max(0,(clock-f.last-100)*speed/range);
@@ -116,6 +116,7 @@
     float off=abs(uvF.x-center)/w,a=(1.-smoothstep(.45,1.,off))*(1.-smoothstep(.6,1.,y))*smoothstep(0.,.12,y)*fade*seen;
     vec3 c=mix(vec3(1.,.16,.01),vec3(1.,.86,.36),clamp(1.25-y*1.3-off*.7,0.,1.));if(a<.015)discard;gl_FragColor=vec4(c,a*.8);}`;
   function tongues(list,body){                       // list: [x, y, z, width, height, turn] each
+    if(!list.length)list=[[0,0,.3,.6,.7]];
     const one=new THREE.PlaneGeometry(1,1,1,6),g=PVP_DRAW.join(list.map(([x,y,z])=>({geometry:one,matrix:new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion(),new THREE.Vector3(0,0,0))})),{uv:true});
     const each=one.attributes.position.count,leaf=new Float32Array(list.length*each*4);one.dispose();
     list.forEach(([,,,w,h,turn=0],n)=>{for(let k=0;k<each;k++)leaf.set([w,h,turn,n],(n*each+k)*4);});
@@ -123,12 +124,14 @@
     const mat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,defines:body?{BODY:1}:{},uniforms:{time:{value:0},fade:{value:.8}},vertexShader:TONGUE_MOVES,fragmentShader:TONGUE_LOOK});
     const m=new THREE.Mesh(g,mat);m.name='tongues';return m;
   }
-  function ground(radius,color=0xff731b){
+  // lies(dx, dz): how much higher the floor is there than in the middle, null where it does not burn. Without it: a flat round fire.
+  function ground(radius,color=0xff731b,lies=null){
     const shape=new THREE.Shape();
-    for(let i=0;i<=16;i++){const a=i*Math.PI/8,r=radius*(.76+.12*Math.sin(i*2.7));i?shape.lineTo(Math.cos(a)*r,Math.sin(a)*r):shape.moveTo(Math.cos(a)*r,Math.sin(a)*r);}
+    const wide=radius>4,n=wide?Math.min(150,Math.round(2.8*radius*radius)):34,edge=wide?.95:.88;      // a wide fire has more flames, and they reach as far as it burns
+    for(let i=0;i<=16;i++){const a=i*Math.PI/8,turn=[Math.cos(a),Math.sin(a)];let r=radius*(edge-.12+.12*Math.sin(i*2.7));while(lies&&r>.6&&!(Math.abs(lies(turn[0]*r,-turn[1]*r)??9)<.3))r-=radius*.12;i?shape.lineTo(Math.cos(a)*r,Math.sin(a)*r):shape.moveTo(Math.cos(a)*r,Math.sin(a)*r);}
     const root=new THREE.Mesh(new THREE.ShapeGeometry(shape),new THREE.MeshBasicMaterial({color:0x271c17,transparent:true,opacity:.38,depthWrite:false,side:THREE.DoubleSide}));
     root.userData.firePatch=true;
-    root.add(tongues(Array.from({length:34},(_,i)=>{const a=i*2.39996,r=radius*Math.sqrt((i+.5)/34)*.88;return [Math.cos(a)*r,Math.sin(a)*r,.3,.34+radius*.06+(i%4)*.05,.5+(i%3)*.2];})));
+    root.add(tongues(Array.from({length:n},(_,i)=>{const a=i*2.39996,r=radius*Math.sqrt((i+.5)/n)*edge;const up=lies?lies(Math.cos(a)*r,-Math.sin(a)*r):0;return up===null?null:[Math.cos(a)*r,Math.sin(a)*r,.3+up,.34+Math.min(4,radius)*.06+(i%4)*.05,.5+(i%3)*.2];}).filter(Boolean)));
     return root;
   }
   function groundStep(root,now,fade){const u=root.children[0].material.uniforms;u.time.value=now*.001%1000;u.fade.value=fade;}

@@ -406,7 +406,7 @@ socket.on('damageGuarded', data => {
   floatDamage(data.targetId,remoteMeshes[data.targetId],0,0,false,false,{shield:true,blocked:true});
 });
 socket.on('playerHit', data => {
-  if(['flamethrower','flame_burn','molotov_burn','molotov_fire'].includes(data.weapon)&&!data.reflected)window.PVP_FLAMES?.show(data.targetId,data.weapon==='flamethrower'?8000:1000);
+  if(['flamethrower','flame_burn','flare_burn','molotov_burn','molotov_fire'].includes(data.weapon)&&!data.reflected)window.PVP_FLAMES?.show(data.targetId,data.weapon==='flamethrower'?8000:1000);
   if(data.targetId!==myId&&data.healthEvent!=='heal'&&((data.dealt||0)>0||data.hp<(players[data.targetId]?.hp??data.hp)))flashDamagedCharacter(remoteMeshes[data.targetId]);
   const healthOnly = data.healthEvent === 'environment' || data.healthEvent === 'heal' || data.periodic === true;
   if (data.shooterId && data.weapon) noteKillInfo(data.targetId, data.shooterId, data.weapon, data.headshot, { tags: data.tags });   // for the kill feed

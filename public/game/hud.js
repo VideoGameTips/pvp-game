@@ -479,6 +479,7 @@ const CLIENT_WEAPON_DAMAGE = Object.fromEntries([
   ['hellfire_burn',7],['hellfire_pool',10],
   ['switchblade_charged', 100],
   ['lancer_blade', 50],   // ⚔️ Lancer bayonet-charge hit (main shot uses the WEAPONS 'lancer' damage)
+  ['flare_burn', 5],
   ['molotov_burn', 10], ['molotov_fire', 5],  // 🔥 inside-the-flames tick / lingering on-fire DOT
   ['rpg_splash', 70], ['bazooka_splash', 85], ['gravity_cannon_splash', 20], ['gravity_cannon_c1', 7], ['javelin_launcher_splash', 70], // rocket area splash
   ['grenade_launcher_splash', 54], ['gravity_launcher_splash', 45], ['potato_cannon_splash', 36], ['mortar_rifle_splash', 51], ['firework_launcher_splash', 30], ['shockwave_launcher_splash', 29], ['storm_cannon_splash', 42], ['pinball_launcher_splash', 36], ['nebula_mortar_splash', 66],  // 💣 launcher area splash (60% of the direct hit)

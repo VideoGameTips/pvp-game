@@ -2667,7 +2667,7 @@ const WEAPON_DAMAGE = {
   bear_trap:35,
   rad_pulse:18, rad_pulse_dot:6,
   // Damage-over-time ticks arrive as their own weapon ids, one tick a second.
-  flame_burn: 7,flamethrower_burn:3,
+  flame_burn: 7,flamethrower_burn:3,flare_burn: 5,
   caustic_burn: 12,
   // The sci-fi block. These were absent because they had been deleted from
   // WEAPONS entirely when the earlier mirror sweep ran, so the sweep could not

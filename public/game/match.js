@@ -361,7 +361,7 @@ function killfeedGagKind(weaponId, info = {}, self = false) {
   if (killfeedLaser(weaponId) || look === 'beam' || info.label === KILLFEED_HAZARDS.laser) return 'laser';
   const w = projectileWeaponSpec(weaponId), kind = weaponId && projectileKind(weaponId, w);
   if (kind === 'spark' || kind === 'ball_lightning' || weaponId === 'storm_bloom' || info.label === KILLFEED_HAZARDS.lightning_strike) return 'electric';
-  if (kind === 'flame' || weaponId === 'flame_burn' || look === 'hellfire' || info.label === KILLFEED_HAZARDS.lava) return 'fire';
+  if (kind === 'flame' || weaponId === 'flame_burn' || weaponId === 'flare_burn' || look === 'hellfire' || info.label === KILLFEED_HAZARDS.lava) return 'fire';
   if (isExplosiveKill(weaponId, w, SUPPORT_ITEMS.find(s => s.id === weaponId))) return 'boom';
   if (['bat', 'frying_pan', 'sledge', 'baguette', 'tennis_racket', 'shovel'].includes(weaponId) || info.label === KILLFEED_HAZARDS.chandelier) return 'bonk';
   if (['throwing_knives', 'throwing_axes', 'boomerang', 'traffic_cone', 'cream_pie'].includes(weaponId)) return 'thrown';
@@ -603,7 +603,7 @@ function _renderWeaponIcon(model,options={}) {
   return cv.toDataURL('image/png');
 }
 // Damage-over-time ids that are not items of their own borrow their gun's icon.
-const _KILLFEED_ICON_ALIAS = { rad_pulse_dot:'rad_pulse', flame_burn: 'flamethrower', caustic_burn: 'dart_gun', flame: 'flamethrower', gatecrasher_beam: 'gatecrasher', cyroclasm_laser: 'cyroclasm' };
+const _KILLFEED_ICON_ALIAS = { rad_pulse_dot:'rad_pulse', flame_burn: 'flamethrower', flare_burn: 'flare', caustic_burn: 'dart_gun', flame: 'flamethrower', gatecrasher_beam: 'gatecrasher', cyroclasm_laser: 'cyroclasm' };
 // A small head with a red target on it: this kill was a headshot.
 const _HEAD_ICON = 'data:image/svg+xml;utf8,' + encodeURIComponent(
   "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M4 23c0-5 3.5-7.5 8-7.5s8 2.500 8 7.500z' fill='#7d838c'/>" +

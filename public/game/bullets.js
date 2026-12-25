@@ -560,7 +560,7 @@ const { SKIN_SHAPES, SHOT_LOOKS } = (() => {
     pie: [0, () => ({ level: true, spin: { x: 2, y: 17, z: 2 }, parts: [part(Cy(1.25, 1, .42, 12), D(0xb9bcc2)), part(new THREE.SphereGeometry(1.05, 10, 6, 0, PI * 2, 0, PI / 2), D(0xfbf6e6), [0, .16, 0])] })],
     pellet: [0, (c, r) => { const len = Math.max(.24 / r, 4.4); return { parts: [part(Bl(.55, 6, 5), Sh(0x2b2b2e, 30, 0x555555)), part(Tu(.275, .0275, len, 5), See(0x4a4a4a, .3, { side: THREE.DoubleSide }), back(len / 2))] }; }],      // buckshot: small dull lead, a short dim streak
     stone: [0, () => ({ level: true, spin: { x: 8, y: 5, z: 6 }, parts: [part(new THREE.DodecahedronGeometry(1.2), D(0x7a7268), null, null, [1, .85, 1.1])] })],
-    flare: [0xff5522, c => ({ parts: [part(Bl(1.1, 8, 7), K(c)), part(Bl(2.1, 8, 7), G(c)), ...[0, 1, 2].map(i => part(Bl(.9 + i * .405, 6, 5), K(0x6a5a52), back(1.6 + i * 1.5)))] })],
+    flare: [0xff5522, (c, r) => ({ level: true, more: { _flare: { tint: c, r, way: 0 } }, parts: flareStarParts(c).map(([mat, size]) => part(null, mat, null, null, [size * 13, size * 13, 1])) })],      // a star too bright to look at
     nail: [0xc8ccd2, c => ({ spin: { x: 0, y: 22, z: 0 }, parts: [part(Cy(.1, .24, 4.2, 6), Sh(0xb8bec6, 140)), part(Cy(.62, .62, .3, 8), Sh(0x9aa2ac, 120), back(2.1)), part(Cy(.36, .36, 4.4, 6), G(c))] })],
     drone: [0xffb43a, c => ({ spin: { x: 0, y: 14, z: 0 }, parts: [part(Cy(.7, .7, 2, 8), Sh(0x3c4a44, 90, 0xa2bab2)), part(Bl(.34, 7, 6), K(c), [0, 1, 0]), ...around(4, a => part(Cy(.62, .62, .1, 8), See(0x8a949c, .45, { side: THREE.DoubleSide }), [Math.cos(a) * 1.1, .5, Math.sin(a) * 1.1])), part(Bl(1.5, 7, 6), G(c))] })],
     shock: [0xd8c8a0, c => ({ parts: [part(Ri(1.7, .28, 6, 16), G(c), null, flat), part(Ri(1.1, .2, 6, 14), G(c), back(.9), flat), part(Bl(.8, 7, 6), See(c, .75))] })],
@@ -590,6 +590,39 @@ const { SKIN_SHAPES, SHOT_LOOKS } = (() => {
   };
   return { SKIN_SHAPES, SHOT_LOOKS };
 })();
+// ✦ The burning star of a signal flare: a red glow, long thin rays, and a white-hot middle; each is one picture that always faces you. It flickers (flareFlicker).
+let _flareStarTex = null;
+function _getFlareStarTex() {
+  if (_flareStarTex) return _flareStarTex;
+  const S = 256, m = S / 2, c = document.createElement('canvas'); c.width = c.height = S;
+  const x = c.getContext('2d'); x.globalCompositeOperation = 'lighter'; x.translate(m, m);
+  const ray = (turn, long, wide, light) => {                                    // from the middle outwards on both sides, to nothing
+    x.save(); x.rotate(turn); const g = x.createLinearGradient(-long, 0, long, 0);
+    for (const [at, a] of [[0, 0], [.3, .16], [.5, 1], [.7, .16], [1, 0]]) g.addColorStop(at, `rgba(255,255,255,${a * light})`);
+    x.fillStyle = g; x.beginPath(); x.moveTo(-long, 0); x.lineTo(0, -wide); x.lineTo(long, 0); x.lineTo(0, wide); x.closePath(); x.fill(); x.restore();
+  };
+  for (let i = 0; i < 2; i++) { ray(i * Math.PI / 2, m, 9, 1); ray(i * Math.PI / 2, m * .8, 20, .4); ray(Math.PI / 4 + i * Math.PI / 2, m * .62, 7, .85); }
+  for (let i = 0; i < 4; i++) ray(Math.PI / 8 + i * Math.PI / 4, m * .4, 5, .6);
+  const g = x.createRadialGradient(0, 0, 1, 0, 0, m * .3); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.4, 'rgba(255,255,255,.75)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.fillRect(-m, -m, S, S);
+  return (_flareStarTex = new THREE.CanvasTexture(c));
+}
+const _starRays = (color, opacity, turn = 0) => new THREE.SpriteMaterial({ map: _getFlareStarTex(), color, rotation: turn, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+const flareStarParts = c => [[_soft(c, .9), .62], [_starRays(c, .95, .32), 1.1], [_starRays(0xfff1e0, 1), 1], [_soft(0xffffff, 1), .2], [_soft(c, .3), 1.5]];      // what of, and how big
+function flareStar(color, size) {
+  const g = new THREE.Group(); g.name = 'flare-star';
+  for (const [mat, s] of flareStarParts(color || 0xff5522)) { const m = new THREE.Sprite(mat); m.scale.setScalar(s * size); g.add(m); }
+  return g;
+}
+// In the air: it flickers, and leaves a thin red line of sparks (thin, or whoever fired it sees the line and not the star).
+function flareFlies(star, now, from, to) {
+  const f = star._flare; flareFlicker(star, now); f.way += from.distanceTo(to);
+  if (f.way > .55) { f.way = 0; PVP_SPECKS.add('puff', { at: _trailWay.copy(from), size: f.r * .34, color: f.tint, alpha: .7, life: .4, glow: true }); }
+}
+function flareFlicker(star, now, fade = 1) {
+  const quick = Math.sin(now * .047) * .5 + Math.sin(now * .031 + 1.7) * .3 + Math.sin(now * .113) * .2;
+  star.children.forEach((m, i) => { m.userData.size ??= m.scale.x; m.scale.setScalar(m.userData.size * fade * (1 + quick * (i === 2 ? .3 : i === 1 ? -.22 : .1))); });
+}
 const _soft = (color, opacity) => new THREE.SpriteMaterial({ map: _getGlowPuffTex(), color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });      // a round glow that always faces you
 // One round, put together from its parts. What it is made of is shared by all rounds of the kind, colour and size.
 function _shotMesh(P) {
@@ -601,7 +634,8 @@ function _shotMesh(P) {
   }
   if (P.spin) g._spin = P.spin;
   g._alignToDir = !P.level;
-  return Object.assign(g, P.more);
+  Object.assign(g, P.more); if (g._flare) g._flare = { ...g._flare };
+  return g;
 }
 function _shotLook(kind, color, r = 1) {
   const [usual, make, least = 0] = SHOT_LOOKS[kind], c = color || usual, R = Math.max(r, least);

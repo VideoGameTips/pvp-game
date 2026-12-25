@@ -710,6 +710,7 @@ function updateBullets(dt) {
     if (!b.isOwn && b.mesh.visible && !b._lingerMs) { const past = _trailWay.subVectors(b.mesh.position, camera.position).dot(b.dir); if (past > 0 && _trailWay.lengthSq() - past * past < .16) b.mesh.visible = false; }      // it went by your ear: from that close its tail would fill the screen
     if (b.mesh._growTrail) b.mesh._growTrail.scale.y = 0.08 + 0.92 * Math.min(1, (now - b.createdAt) / 90);
     if (b.mesh._donutTrail) _emitDonutTrail(b.mesh._donutTrail.tint, b.mesh._donutTrail.r, _bulletPrevTrail.set(px0, py0, pz0), b.mesh.position);
+    if (b.mesh._flare) flareFlies(b.mesh, now, _bulletPrevTrail.set(px0, py0, pz0), b.mesh.position);
     if (b.mesh._bloodTrail) _emitBloodTrail(b.mesh._bloodTrail.tint, b.mesh._bloodTrail.r, _bulletPrevTrail.set(px0, py0, pz0), b.mesh.position);
     // Grenades, blobs and shards tumble; tracers and rockets hold their line.
     if (b.mesh._spin) {
@@ -891,6 +892,7 @@ function updateBullets(dt) {
           if(b.mesh._apexTrail)_emitApexTrail(_bulletPrevTrail.set(px0,py0,pz0),wallHitPt);
           if (b.skinLook && b.skinLook.hit && wallHitPt.distanceToSquared(camera.position) < 3600) skinHitFX(b.skinLook.hit, wallHitPt.clone(), false);   // their Hacker rounds puff on the wall too (close enough to see)
           roundBursts(b, wallHitPt);
+          if (b.weaponId === 'flare' && !b.botId) flareLands(b, wallHitPt.clone().addScaledVector(wallHitNormal, .3));              // somebody else's: you see what burns you
           if (b._booms) {
             rocketExplode(wallHitPt.clone().addScaledVector(wallHitNormal, .25), b.weaponId, null, { damageRemotes: false, damagePlayer: !!b.botId, skinLook: b.skinLook, by: b.botId });      // (a real player's burst is dealt by whoever shot it)
           } else {
@@ -1001,11 +1003,7 @@ function updateBullets(dt) {
         if (b.weaponId === 'firework_launcher') {
           spawnBurnZone(wallHitPt, 3, 3, 10000);
         }
-        // Flare / Signal Pistol: a burn zone where it lands (it was a glowing blob with its own point light and smoke puffs,
-        // which made the screen lag: a light added to the scene recompiles every material, and each puff was another draw)
-        if (b.weaponId === 'flare' || b.weaponId === 'signal_pistol') {
-          spawnBurnZone(wallHitPt, 2.4, 5, 10000, { color: WEAPONS.find(w => w.id === b.weaponId)?.bulletColor || 0xff5500, tickWeapon:b.weaponId });
-        }
+        if (b.weaponId === 'flare' || b.weaponId === 'signal_pistol') flareLands(b, wallHitPt.clone().addScaledVector(wallHitNormal, .3));      // (off the wall: from inside it a fire reaches nobody)
         // 🚀💣 Rockets AND grenades detonate on terrain impact. Keyed off the
         // projectile kind rather than two hardcoded ids, so every launcher in
         // the roster explodes instead of only the two rockets.

@@ -573,21 +573,29 @@ function updateSwitchbladeHUD() {
     + (!switchbladeCharged ? `<div style="font-size:10px;opacity:0.7;">[E] swap mode</div>` : '');
 }
 
+// How far above or below its middle a fire burns (as foesNear has it for the others).
+const fireReach = radius => Math.max(2, radius * .6);
 // ── Firework Launcher: burn-zone system ────────────────────────────────────
 function spawnBurnZone(pos, radius, dps, durationMs, opts = {}) {
   const ringGeo = new THREE.RingGeometry(radius * 0.85, radius, 24);
   const ringMat = new THREE.MeshBasicMaterial({ color: opts.color || 0xff5522, side: THREE.DoubleSide, transparent: true, opacity: 0.55 });
-  const ring = opts.acid || !window.PVP_FLAMES ? new THREE.Mesh(ringGeo, ringMat) : window.PVP_FLAMES.ground(radius,opts.color);
+  const floor = getGroundEyeY(pos.x, pos.z, pos.y + PLAYER_EYE_HEIGHT) - PLAYER_EYE_HEIGHT, y = floor > -1000 ? floor : pos.y;      // it lies on the floor it fell on, upstairs too
+  // A wide fire burns where it can be seen from its middle: no flames behind a wall, and round a crate they stand on the ground. How much higher the floor is there; null: none.
+  const lies = opts.star && ((dx, dz) => {
+    const x = pos.x + dx, z = pos.z + dz, up = getGroundEyeY(x, z, y + PLAYER_EYE_HEIGHT + .6) - PLAYER_EYE_HEIGHT - y;
+    return Math.abs(up) < fireReach(radius) && openLine(pos.x, y + .5, pos.z, x, y + up + .6, z) ? up : null;
+  });
+  const ring = opts.acid || !window.PVP_FLAMES ? new THREE.Mesh(ringGeo, ringMat) : window.PVP_FLAMES.ground(radius,opts.color,lies);
   if(!opts.acid){ringGeo.dispose();ringMat.dispose();}
   ring.rotation.x = -Math.PI / 2;
-  const floor = getGroundEyeY(pos.x, pos.z, pos.y + PLAYER_EYE_HEIGHT) - PLAYER_EYE_HEIGHT, y = floor > -1000 ? floor : pos.y;      // it lies on the floor it fell on, upstairs too
   ring.position.set(pos.x, y + 0.04, pos.z);
   scene.add(ring);
   if (!opts.silent) playSoundEvent('fire_sizzle', { position: pos, volume: 0.85, minGap: 180 });
   burnZones.push({ x: pos.x, z: pos.z, radius, dps, until: Date.now() + durationMs, mesh: ring, lastTick: 0,
     tickMs: opts.tickMs || 1000, molotov: !!opts.molotov, igniteDur: opts.igniteDur || 0,
     acid: !!opts.acid, slowFloor: opts.slowFloor || 40, acidRate: opts.acidRate || 70, tickWeapon: opts.tickWeapon || null,
-    hellfire:!!opts.hellfire,ownerId:opts.ownerId,theirs:!!opts.theirs,y });
+    hellfire:!!opts.hellfire,ownerId:opts.ownerId,theirs:!!opts.theirs,leaves:opts.leaves||null,y });      // leaves: the weapon whose burn goes on after somebody has touched these flames
+  if (opts.star) { const star = flareStar(opts.color, 3); star.position.z = .6; ring.add(star); ring._star = star; }      // (the ground lies flat: its z is up)
   if(opts.hellfire){
     for(let i=0;i<10;i++){
       const angle=i*Math.PI/5,r=radius*(i%2?.7:.35);
@@ -595,6 +603,12 @@ function spawnBurnZone(pos, radius, dps, durationMs, opts = {}) {
       flame.rotation.x=Math.PI/2;flame.position.set(Math.cos(angle)*r,Math.sin(angle)*r,.30);ring.add(flame);
     }
   }
+}
+// The flare burns on where it lands, a star in the middle of the flames. (No light of its own: one more in the scene has every material made anew, and the
+// screen stood still for a moment.) Mine burns whoever I may hurt, and me; another player's is only seen here, their own screen deals the burns.
+function flareLands(b, at) {
+  const w = WEAPONS.find(x => x.id === b.weaponId), f = w.fire || { radius: 2.4, dur: 10000, tickMs: 1000, damage: 5 };
+  spawnBurnZone(at, f.radius, f.damage, f.dur, { color: w.bulletColor || 0xff5500, tickMs: f.tickMs, tickWeapon: w.burnOnHit?.as || w.id, leaves: w.burnOnHit ? w.id : null, ownerId: b.isOwn ? myId : null, theirs: !b.isOwn, star: true });
 }
 // 🔥 Lingering "on fire" status — Molotov sets this when you touch the flames; it
 // keeps ticking after you leave (5/sec for ~10s). Player + per-bot timers.
@@ -837,9 +851,9 @@ function isWaterWeapon(weaponId) {
 function dousePlayer(ms) {
   if(window.PVP_FLAMES?.douse(myId))socket.emit('flameDouse',{targetId:myId});
   const now = Date.now();
-  const burning = playerFireUntil > now || (_playerDot && _playerDot.weaponId === 'flame_burn');
+  const dot = _playerDot && DOT_FIRES.has(_playerDot.weaponId), burning = playerFireUntil > now || dot;
   playerFireUntil = 0;
-  if (_playerDot && _playerDot.weaponId === 'flame_burn') _playerDot = null;
+  if (dot) _playerDot = null;
   playerWetUntil = Math.max(playerWetUntil, now + ms);
   if (burning) { try { flashAbilityName('FIRE PUT OUT'); } catch (e) {} }
 }
@@ -996,6 +1010,7 @@ function updateBurnZones(dt) {
     if (!z) break;                                 // (the one before it ended the match, and every fire with it)
     if (now >= z.until) { scene.remove(z.mesh); z.mesh.traverse(_disposeFinisherObject);burnZones.splice(i, 1); continue; }
     z.mesh.material.opacity = 0.35 + 0.2 * Math.sin(now * 0.008);
+    if (z.mesh._star) flareFlicker(z.mesh._star, now, Math.min(1, (z.until - now) / 600));
     if(z.mesh.userData.firePatch){z.mesh.material.opacity=.36;window.PVP_FLAMES?.groundStep(z.mesh,now,Math.min(1,(z.until-now)/600));}
     if(z.hellfire){
       z.mesh.children.forEach((flame,i)=>{flame.scale.y=.75+Math.sin(now*.018+i*2.1)*.25;});
@@ -1024,15 +1039,18 @@ function updateBurnZones(dt) {
     }
     // Inside-the-pool damage tick (Molotov: every 200ms; thermite/firework/acid: 1s)
     if (now - z.lastTick < z.tickMs) continue;
-    z.lastTick = now;
+    z.lastTick = now - z.lastTick < z.tickMs * 2 ? z.lastTick + z.tickMs : now;             // (from when it was due, not from this frame: as often as it says, at 60 frames and at 144)
     if (!z.acid) playSoundEvent('fire_sizzle', { position: new THREE.Vector3(z.x, z.y, z.z), remote: true, volume: 0.55, minGap: 260 });
     const tickWeapon = z.tickWeapon || (z.molotov ? 'molotov_burn' : 'firework_launcher');
-    if (pInside) {
+    // (a wide one, as for everybody else: higher and lower as well, but not through a wall)
+    const burnsMe = z.leaves ? Math.hypot(camera.position.x - z.x, camera.position.z - z.z) < z.radius && Math.abs(playerFeetY() - z.y) < fireReach(z.radius) && openLine(z.x, z.y + .5, z.z, camera.position.x, playerFeetY() + 1, camera.position.z) : pInside;
+    if (burnsMe) {
       const wet = now < playerWetUntil && !z.acid;             // wet: a third of the heat, and nothing to catch
       const again = z.molotov && now - (_burntBy[z.ownerId] || 0) < z.tickMs * .9;            // (where one thrower's fires lie on top of each other it is one fire)
       if (z.molotov && !again) _burntBy[z.ownerId] = now;
       if (!z.theirs && !again) damagePlayerDOT(wet ? z.dps / 3 : z.dps, tickWeapon, z.ownerId);      // (whoever threw it deals the hits: theirs arrive as theirs)
       if (z.molotov && !wet) { playerFireUntil = now + (z.igniteDur || 10000); playerFireBy = z.ownerId; } // catch fire
+      if (z.leaves && !z.theirs) applyDotToPlayer(z.leaves, z.ownerId);
     }
     if (z.theirs) continue;
     for (const foe of foesNear(z, z.radius, z.ownerId || myId)) {
@@ -1040,6 +1058,7 @@ function updateBurnZones(dt) {
       strikeById(foe.id, tickWeapon, { damageOverride: z.dps, periodic: true });
       const bot = z.molotov && resolveBot(foe.id);
       if (bot) bot._fireUntil = now + (z.igniteDur || 10000);
+      if (z.leaves) applyDotOnHit(z.leaves, foe.id);
     }
   }
   // 🔥 Lingering fire DOT — 5/sec while "on fire" and OUTSIDE the flames (so it
@@ -1058,7 +1077,8 @@ function updateBurnZones(dt) {
 // does NOT stack: touching a target again refreshes its ten seconds instead of
 // adding a second burn, so holding the trigger on one person is no better than
 // tagging them once and moving on.
-const _dotTargets = {};        // botId/pid -> { until, dps, weaponId }
+const _dotTargets = {};        // botId/pid -> { until, dps, weaponId, every, next }
+const DOT_FIRES = new Set(['flame_burn', 'flare_burn']);      // (water puts these out; poison it does not)
 let playerFireBy = null, _playerDot = null;         // the same, for you
 
 function applyDotOnHit(weaponId, targetPid) {
@@ -1066,11 +1086,13 @@ function applyDotOnHit(weaponId, targetPid) {
   const w = WEAPONS.find(x => x.id === weaponId);
   const d = w && (w.burnOnHit || w.poisonOnHit);
   if (!d) return;
-  const until = Date.now() + d.dur;
-  const cur = _dotTargets[targetPid];
   // Refresh, never add. A longer burn already running is left alone.
-  _dotTargets[targetPid] = { until: Math.max(until, cur ? cur.until : 0),
-                             dps: d.dps, weaponId: weaponId==='hellfire'?'hellfire_burn':w.burnOnHit ? 'flame_burn' : 'caustic_burn' };
+  _dotTargets[targetPid] = dotOf(d, _dotTargets[targetPid], weaponId==='hellfire'?'hellfire_burn':w.burnOnHit ? 'flame_burn' : 'caustic_burn');
+}
+// `every`: the burn has a pace of its own, and begins once they are out: in the flames the flames count (the flare).
+function dotOf(d, had, usual, by) {
+  const now = Date.now(), as = d.as || usual;
+  return { by, dps: d.dps, weaponId: as, every: d.every || 1000, next: had && !d.every ? had.next : now + (d.every || 1000), until: Math.max(now + d.dur, had && !d.every ? had.until : 0) };
 }
 function applyDotToPlayer(weaponId, by) {
   if(weaponId==='flamethrower')return;
@@ -1078,28 +1100,25 @@ function applyDotToPlayer(weaponId, by) {
   const d = w && (w.burnOnHit || w.poisonOnHit);
   if (!d) return;
   if (w.burnOnHit && Date.now() < playerWetUntil) return;       // wet: fire does not take
-  const until = Date.now() + d.dur;
-  _playerDot = { by, until: Math.max(until, _playerDot ? _playerDot.until : 0), dps: d.dps,
-                 weaponId: w.burnOnHit ? 'flame_burn' : 'caustic_burn' };
+  _playerDot = dotOf(d, _playerDot, w.burnOnHit ? 'flame_burn' : 'caustic_burn', by);
 }
-let _lastDotTick = 0;
+// Each on its own clock, the last time at its very end: 4 seconds once a second are four times.
 function updateDots() {
   updateRadiation();
-  const now = Date.now();
-  if (now - _lastDotTick < 1000) return;
-  _lastDotTick = now;
+  const now = Date.now(), over = d => d.next > d.until + 1 || now > d.until + d.every;
+  const due = d => { if (now < d.next) return false; d.next = Math.max(d.next, now - d.every) + d.every; return true; };
   for (const pid of Object.keys(_dotTargets)) {
-    const d = _dotTargets[pid];
+    const d = _dotTargets[pid], mesh = remoteMeshes[pid];
     if (!d) continue;                              // (the hit before this one ended the match, and every fire with it)
-    if (d.until <= now) { delete _dotTargets[pid]; continue; }
-    const mesh = remoteMeshes[pid];
-    if (!mesh) { delete _dotTargets[pid]; continue; }
-    emitHit(pid, `dot_${myId}_${now}_${pid}`, d.weaponId, chestOf(mesh));
+    if (!mesh || over(d)) { delete _dotTargets[pid]; continue; }
+    if (!due(d)) continue;
+    const dummy = TRAINING_DUMMIES.find(t => t.id === pid);
+    if (dummy) handleDummyHit(dummy, mesh, { weaponId: d.weaponId, damage: d.dps, periodic: true }, chestOf(mesh));
+    else emitHit(pid, `dot_${myId}_${now}_${pid}`, d.weaponId, chestOf(mesh));
   }
-  if (_playerDot) {
-    if (_playerDot.until <= now) _playerDot = null;
-    else if (typeof damagePlayerDOT === 'function') damagePlayerDOT(_playerDot.dps, _playerDot.weaponId, _playerDot.by);
-  }
+  if (!_playerDot) return;
+  if (over(_playerDot)) _playerDot = null;
+  else if (due(_playerDot)) damagePlayerDOT(_playerDot.dps, _playerDot.weaponId, _playerDot.by);
 }
 
 const _radLocal=new Map(), _radVisual=new Map();
