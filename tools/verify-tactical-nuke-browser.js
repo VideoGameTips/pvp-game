@@ -2,7 +2,7 @@
 // The Tactical Nuke, on the page and on the server. It comes down where you look, up a hillside too; everybody sees a ring with a wall of light, reads the seconds (RUN for whoever
 // stands in it) and hears the siren; the cloud is one stroke of simulated fire, climbs forty metres and is gone after eleven seconds; inside the ring everybody and every vehicle is
 // dead, outside nobody; the side that dropped it is spared; no tank saves a player. One white flash, and for three seconds it is the only light there is. Its shock wave reaches people one
-// after the other, throws and hurts them the less the farther out they are (75 m), turns over light vehicles, and leaves nothing behind. ~12 s.
+// after the other, throws and hurts them the less the farther out they are (75 m), turns over light vehicles, and leaves nothing behind. The Mega Nuke is the same, ten times as large. ~12 s.
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
@@ -17,14 +17,17 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     hellfireWeapon: () => false, blocksFriendlyFire: () => false, validJavelinHit: () => true, validFissionHit: () => true, tryDeflectPlayerHit: () => false, serverHitDamage: d => d.damageOverride || ({ tac_nuke: 500 })[d.weapon] || 100, shielded: () => false, creditFfaDamage() {}, flames: { contact: () => true } };
   vm.createContext(context); vm.runInContext(source.match(/^const (?:near|text|shown) = .*$/gm).join('\n'), context);
   for (const fn of ['cleanSkinId', 'cleanKillTags']) { const at = source.indexOf(`function ${fn}(`); vm.runInContext(source.slice(at, source.indexOf('\n}\n', at) + 3), context); }
-  for (const from of ['const TAC_NUKE_RADIUS', "socket.on('hit',"]) { const at = source.indexOf(from); assert(at > 0, from + ' is not in server.js'); vm.runInContext(source.slice(at, source.indexOf('\n  });', at) + 6), context); }
+  vm.runInContext(source.match(/^const BIG_BOMBS = .*$/m)[0], context);
+  for (const from of ["socket.on('tacNuke',", "socket.on('hit',"]) { const at = source.indexOf(from); assert(at > 0, from + ' is not in server.js'); vm.runInContext(source.slice(at, source.indexOf('\n  });', at) + 6), context); }
   handlers.tacNuke({ x: 'here', z: 0 }); handlers.tacNuke(null); assert.equal(sent.length, 0, 'nonsense is passed on');
   handlers.tacNuke({ x: 0, z: 0, delay: 5000 }); handlers.tacNuke({ x: 0, z: 0, delay: 5000 });
   assert.deepEqual(sent.map(s => [s.to, s.event, s.data.ownerId]), [['others', 'tacNuke', 'self']], 'the others are told once, and who it was'); assert.equal(later[0][1], 5000);
   later[0][0](); assert.deepEqual(sick, ['self', 'far'], 'fallout is for this match, outside the ring (radiation.apply leaves out the side that dropped it)');
   // the Antimatter Bomb goes the same way: they hear which one it is, it leaves no fallout, no tank stops it. Nothing else is passed on as a weapon
   const again = (weapon, wait = 4000) => { players.self._nukeAt -= wait; sent.length = 0; handlers.tacNuke({ x: 0, z: 0, delay: 3000, weapon }); return sent[0]?.data.weapon; }, rang = later.length;
-  assert.equal(again('antimatter_bomb'), 'antimatter_bomb', 'the others are not told that it is antimatter'); assert.equal(later.length, rang, 'antimatter leaves fallout'); assert.equal(again('<b>'), 'tac_nuke', 'anything is passed on as a weapon');
+  assert.equal(again('antimatter_bomb'), 'antimatter_bomb', 'the others are not told that it is antimatter'); assert.equal(later.length, rang, 'antimatter leaves fallout'); assert.equal(again('<b>'), 'tac_nuke', 'anything is passed on as a weapon'); assert.equal(again('constructor'), 'tac_nuke', 'a word of the language is taken for a bomb');
+  // the Mega Nuke's fallout begins where its ring ends, 250 metres out
+  sick.length = 0; players.far.dead = false; players.far.x = 240; players.near.x = 260; assert.equal(again('mega_nuke'), 'mega_nuke'); later.at(-1)[0](); assert.deepEqual(sick, ['near'], 'the fallout of the Mega Nuke is for ' + sick); players.near.x = 24; players.far.x = 26;
   players.far._veh = { i: 1, hp: 2500, at: Date.now() }; handlers.hit({ targetId: 'far', weapon: 'antimatter_bomb', bulletId: 'c', damageOverride: 999 }); assert(players.far.dead, 'a tank stops antimatter');
   players.near._veh = { i: 0, hp: 2500, at: Date.now() }; handlers.hit({ targetId: 'near', weapon: 'ak20', bulletId: 'a' }); assert.equal(players.near.hp, 300, 'a tank stops bullets');
   handlers.hit({ targetId: 'near', weapon: 'tac_nuke', bulletId: 'w', damageOverride: 160 }); assert(players.near.hp === 300 && players.near._veh.hp === 2240, 'the shock wave is for the armour, not for who sits behind it');
@@ -84,6 +87,12 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       const hurt = Object.fromEntries(hits.map(h => h.split(' ')).map(([id, , n]) => [id, +n])); is(hurt.w30 > hurt.w50 && hurt.w50 > hurt.w70 && hurt.w70 >= 20 && hurt.w30 <= 160 && !hurt.w90, `hurt: ${JSON.stringify(hurt)}`); is(hurt.walled < hurt.w30 * .5, `behind a wall it costs ${hurt.walled}`); is(!hurt.mate && thrown('mate') < thrown('w30') * .75, 'our own side is hurt by it, or thrown as far'); is(!thrown('w90'), 'it throws people ninety metres away');
       is(new Set(hits).size === hits.length, `somebody is hit twice: ${hits}`); is(jeep.tumble || jeep.dead, 'a jeep stays where it is'); is(!heavy.dead && !heavy.tumble && heavy.hp < 2000, `a tank 41 m away has ${heavy.hp} left`); is(far.hp === 2500, 'a tank 80 m away is hurt');
       after(4); is(!nukeWaves.length, 'the wave never ends'); wallColliders.pop(); PVP_VEHICLES.fleet.length -= 3; friendlyFireBlocked = blocked; for (const b of people) delete remoteMeshes[b.id]; gameBots.splice(0, 99, ...squad); _extVel.x = _extVel.z = 0; slamState = null;
+      // the Mega Nuke, ten times as large: from the middle outwards nobody is left within 250 metres, and that is not done in one picture; its wave ends at 750; its cloud is as high as a mountain, and a small map is seen far enough for it
+      { PVP_BLAST.clear(); PVP_SPECKS.clear(); nukeWaves.length = 0; hits.length = 0; for (const id in remoteMeshes) if (!TRAINING_DUMMIES.some(d => d.id === id)) delete remoteMeshes[id]; for (const [id, x, z] of [['m30', 30, 0], ['m200', 200, 0], ['m245', 0, 245], ['m300', -300, 0], ['m700', 0, -700], ['m800', 800, 0], ['mate', 60, 0]]) body(id, x, z);
+        friendlyFireBlocked = id => id === 'mate'; const was = camera.far = 200, truck = tank(150), away = tank(260), burnt = () => hits.filter(h => h.endsWith('mega_nuke')).map(h => h.split(' ')[0]).join(), run = secs => { for (let i = 0; i < secs * 20; i++) { ahead += 50; nukeWave(Date.now()); PVP_BLAST.tick(.05); PVP_SPECKS.tick(.05); } };
+        camera.position.set(0, 1.65, 480); detonateTacNuke({ x: 0, z: 0, radius: SUPPORT_ITEMS.find(s => s.id === 'mega_nuke').nukeRadius, ownerId: myId, damage: 999, weapon: 'mega_nuke', kind: BIG_BOMBS.mega_nuke }); is(burnt() === 'm30', `at once it kills ${burnt() || 'nobody'}`); is(camera.far > 2000, `one sees only ${camera.far} metres far`);
+        run(.5); is(burnt() === 'm30,m200,m245', `the Mega Nuke kills ${burnt()}`); is(truck.dead && !away.dead, `vehicles: at 150 metres ${truck.dead}, at 260 ${away.dead}`); run(4); const cost = Object.fromEntries(hits.filter(h => / \d+$/.test(h)).map(h => [h.split(' ')[0], +h.split(' ')[2]])); is(cost.m300 > cost.m700 && cost.m700 >= 20 && cost.m300 <= 200 && !cost.m800 && !cost.mate, `its wave costs ${JSON.stringify(cost)}`);
+        run(5); is(top() > 300, `its cloud is ${top().toFixed(0)} metres high`); await later(30); is(camera.far === was, `afterwards one sees ${camera.far} metres far instead of ${was}`); PVP_BLAST.clear(); nukeWaves.length = 0; PVP_VEHICLES.fleet.length -= 2; friendlyFireBlocked = blocked; camera.position.set(0, 1.65, 60); }
       // grass and trees bow to it
       { const m = new THREE.InstancedMesh(new THREE.BoxGeometry(.2, 4, .2).translate(0, 2, 0), PVP_BLAST.bows(new THREE.MeshLambertMaterial(), .05), 1); m.setMatrixAt(0, new THREE.Matrix4()); m.frustumCulled = false; scene.add(m); renderer.render(scene, camera); is(renderer.info.programs.some(p => /bows/.test(p.cacheKey)) && !renderer.getContext().getError(), 'the paint of the trees does not compile'); scene.remove(m); m.geometry.dispose(); m.material.dispose(); m.dispose(); }
       // the pictures are not here: the plain mushroom, larger
@@ -97,5 +106,5 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       MAP_TERRAIN[activeMapName] = land; camera.position.copy(stood[0]); camera.quaternion.copy(stood[1]); await wait(60); return issues;
     }));
   } finally { await browser.close(); }
-  console.log(issues.length ? 'NUKE FAILED\n  ' + issues.join('\n  ') : 'nuke OK — lands where you look, everybody is warned, one stroke of real fire, dead inside the ring also in a tank; one flash, one shock wave that throws and hurts less the farther out, and nothing of it stays'); process.exit(issues.length ? 1 : 0);
+  console.log(issues.length ? 'NUKE FAILED\n  ' + issues.join('\n  ') : 'nuke OK — lands where you look, everybody is warned, one stroke of real fire, dead inside the ring also in a tank; one flash, one shock wave that throws and hurts less the farther out, and nothing of it stays; the Mega Nuke does the same ten times as large'); process.exit(issues.length ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

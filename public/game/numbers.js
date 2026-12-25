@@ -508,6 +508,7 @@ const SUPPORT_ITEMS = [
   // Put it down, walk away, enter the code: antimatter.js. (nukeRadius: nothing is left inside it, you neither; farther out is the shock wave: BIG_BOMBS)
   { id: 'antimatter_bomb', name: 'Antimatter Bomb', type: 'Admin · Annihilation', uses: 1, damage: 999, cooldown: 1500, nukeRadius: 35, nukeDelay: 3000, adminItem: true,
     ability: { name: 'Keypad', type: 'antimatter_pad', cd: 0 } },
+  { id: 'mega_nuke', name: 'Mega Nuke', type: 'Admin · Nuclear Strike', uses: 1, damage: 999, cooldown: 3000, nukeRadius: 250, nukeDelay: 5000, adminItem: true },   // (the Tactical Nuke, ten times as large in every direction)
 ];
 const ARCHIVED_ITEM_IDS = new Set([...WEAPONS, ...MELEE_ITEMS, ...SUPPORT_ITEMS].filter(x => x.archived).map(x => x.id));
 

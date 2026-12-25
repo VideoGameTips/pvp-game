@@ -1013,7 +1013,7 @@ function blast(pos, radius, weaponId, all = false) {      // all: nothing is in 
   const full = all ? 99999 : CLIENT_WEAPON_DAMAGE[weaponId + '_splash'] || getClientWeaponDamage(weaponId);
   for (const v of fleet) {
     if (v.dead || v === mine || v.driver || !v.box) continue;
-    if (all && (Math.abs(v.y - pos.y) > 60 || friendlyFireBlocked(v.bot?.body?.id, myId))) continue;
+    if (all && (Math.abs(v.y - pos.y) > radius * 2.4 || friendlyFireBlocked(v.bot?.body?.id, myId))) continue;
     const d = all ? Math.hypot(v.x - pos.x, v.z - pos.z) : v.box.distanceToPoint(pos);
     if (d > radius) continue;
     v.box.clampPoint(pos, _on2);
@@ -1111,7 +1111,7 @@ function wave(w, meets) {
     const at = new THREE.Vector3(v.x, v.y + 1, v.z), out = at.clone().sub(_on2.set(w.x, v.y + 1, w.z)).normalize(), s = Math.sin(v.yaw), c = Math.cos(v.yaw);
     if (v === mine) { PVP_RIDE.jolt(v, (out.x * s + out.z * c) * 1.5 * k, (out.z * s - out.x * c) * 1.5 * k, -.8 * k); if (flies(v) && !fixedWing(v)) { v.vx += out.x * 16 * k; v.vz += out.z * 16 * k; } }      // (yours rocks on its springs, or is blown aside)
     if (!w.damage || v === mine || v.driver || friendlyFireBlocked(v.bot?.body?.id, w.ownerId)) continue;
-    const open = openLine(w.x, w.y + 8, w.z, v.x, v.y + 2, v.z);
+    const open = openLine(w.x, w.y + 8 * w.kind.size, w.z, v.x, v.y + 2, v.z);
     if (HEAVY.has(v.kind) || k < .35 || !open) { const n = Math.round(1500 * k * (open ? 1 : .35)); if (v.bot) shotBot(v, n, w.weapon); else hurtParked(v, n); continue; }
     const crew = v.bot?.body; if (crew) { release(v, false); crew.x = v.x; crew.z = v.z; if (!crew.dead) emitHit(crew.id, `nukewave_${w.from}_${crew.id}`, w.weapon, at, false, { damageOverride: 999 }); }
     crash(v, out.multiplyScalar(10 + 14 * k).setY(9 + 7 * k));

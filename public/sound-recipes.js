@@ -1177,6 +1177,12 @@ const EVENT_SOUNDS = {
     s.noise(.15, 5.4, .5, 'lowpass', 135, .6, .25, 1.2);
     s.noise(1, 3.4, .2, 'lowpass', 460, .5, .6, 1.3);                  // the wind that comes back
   } },
+  mega_boom: { db: -11, on: 'boom', room: .5, make: s => {             // the same from ten times as much: it comes in three blows and rolls round the hills for ten seconds
+    for (const [at, level] of [[0, 1], [.42, .7], [1.05, .5]]) { s.sweep(at, .9, level, 'lowpass', 3400, 110, .8, 1); s.tone(at, 1.3, 78, 20, .6 * level, 'sine'); }
+    s.noise(.02, 3.2, .8, 'lowpass', 230, .7, .01, 1.3);
+    s.noise(.3, 10, .6, 'lowpass', 105, .6, .4, 1.1);
+    s.noise(2, 6, .2, 'lowpass', 420, .5, 1.2, 1.2);
+  } },
   nuke_wave: { db: -13, on: 'boom', room: .3, make: s => {             // its shock wave goes over you: one blow, then all the air that rushes after it
     s.noise(0, .03, .9, 'lowpass', 1400, .6, .0004, 0);
     s.tone(0, .5, 105, 25, .55, 'sine');

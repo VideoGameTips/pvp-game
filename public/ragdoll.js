@@ -109,7 +109,7 @@
     const previous=[...active,...resting].find(e=>e.id===id);if(previous){previous.dead=true;previous.life=Math.max(previous.life,previous.age+4);return true;}
     const source=sourceFor(id);if(!source||(!source.visible&&id!==myId))return false;
     const bot=resolveBot(id),velocity=new THREE.Vector3(bot?.kbVX||0,Math.max(0,bot?.yVel||0),bot?.kbVZ||0);
-    const info=_killInfo[id],weapon=info?.weapon||weaponId||'',base=weapon.replace(/_splash$/,''),explosive=EXPLOSIVE_KINDS.has(projectileKind(base,projectileWeaponSpec(base)))||/^(frag|c4|satchel|explosive_barrel|tac_nuke|antimatter_bomb|airburst|mortar)(_|$)/.test(weapon)||info?.cause==='hazard'&&/bomb|explos|air.?raid|mortar/i.test(info.label||'');
+    const info=_killInfo[id],weapon=info?.weapon||weaponId||'',base=weapon.replace(/_splash$/,''),explosive=EXPLOSIVE_KINDS.has(projectileKind(base,projectileWeaponSpec(base)))||/^(frag|c4|satchel|explosive_barrel|tac_nuke|antimatter_bomb|mega_nuke|airburst|mortar)(_|$)/.test(weapon)||info?.cause==='hazard'&&/bomb|explos|air.?raid|mortar/i.test(info.label||'');
     if(explosive){
       const recent=lastBlast&&performance.now()-lastBlast.time<500&&source.position.distanceTo(lastBlast.pos)<lastBlast.radius;
       const killer=players[info?.killer],origin=recent?lastBlast.pos:new THREE.Vector3(killer?.x??source.position.x-1,source.position.y-.5,killer?.z??source.position.z);

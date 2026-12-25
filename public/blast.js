@@ -20,18 +20,19 @@ window.PVP_BLAST = (() => {
   }
   // place: where its middle is and how wide it is. look: which picture (with a fraction: a mix of two), how it is turned, whether it is seen in a mirror (sign), how high the ground is
   // (it thins out towards it, or it would end there in a straight line). dye: three colours of a skin, each in one number, and whether it has any (2: water, which is nowhere dark; 3: only the smoke is painted; 4: hotter than fire, white in the middle).
-  const MOVES = `attribute vec4 place,look,dye;varying vec2 a,b,at01;varying float mixed,above,own;varying vec3 fire,core,soot;
+  const MOVES = `attribute vec4 place,look,dye;varying vec2 a,b,at01;varying float mixed,above,own,clear;varying vec3 fire,core,soot;
     vec3 colour(float n){return vec3(floor(n/65536.),mod(floor(n/256.),256.),mod(n,256.))/255.;}
     vec2 cell(float n,vec2 q){n=min(n,35.);return (vec2(mod(n,6.),5.-floor(n/6.))+q)/6.;}
     void main(){own=dye.w;fire=colour(dye.x);core=colour(dye.y);soot=colour(dye.z);vec2 q=vec2(look.z<0.?1.-uv.x:uv.x,uv.y);at01=q-.5;float now=floor(look.x);mixed=look.x-now;q=mix(vec2(.004),vec2(.996),q);a=cell(now,q);b=cell(now+1.,q);
-      vec3 to=cameraPosition-place.xyz;float far=length(to);vec3 ahead=to/max(far,.01),side=normalize(cross(vec3(0.,1.,0.),ahead)+vec3(1e-4,0.,0.)),up=cross(ahead,side);
+      vec3 to=cameraPosition-place.xyz;float far=length(to);clear=place.w>40.?smoothstep(.25,.85,far/place.w):1.;      // (the largest nuke: whoever stands in a ball of it sees through that one)
+      vec3 ahead=to/max(far,.01),side=normalize(cross(vec3(0.,1.,0.),ahead)+vec3(1e-4,0.,0.)),up=cross(ahead,side);
       float s=sin(look.y),c=cos(look.y),near=min(place.w*.34,far*.5);vec2 p=mat2(c,s,-s,c)*(uv-.5)*place.w*(1.-near/max(far,.01));      // (a little towards you, and that much smaller: the ground and the wall do not cut it in two)
       vec3 at=place.xyz+ahead*near+side*p.x+up*p.y;above=(at.y-look.w)/place.w;gl_Position=projectionMatrix*viewMatrix*vec4(at,1.);}`;
   // The pictures are orange and grey. How hot it is there can be read from how bright it is, and smoke is what has no colour: with that it is painted again.
-  const LOOK = `uniform sampler2D blast;varying vec2 a,b,at01;varying float mixed,above,own;varying vec3 fire,core,soot;
+  const LOOK = `uniform sampler2D blast;varying vec2 a,b,at01;varying float mixed,above,own,clear;varying vec3 fire,core,soot;
     vec3 dyed(vec3 c,float d){vec3 k=c/max(d,.03);float hot=(k.r+k.g+k.b)/3.,burns=max(smoothstep(.22,.6,(k.r-k.b)/max(k.r,.02)),smoothstep(.58,.74,hot)),x=smoothstep(0.,own>3.5?.56:1.,hot);bool plain=own>2.5&&own<3.5;
       return mix(soot*(own>2.5?.35+hot*1.6:own>1.5?.6+hot:hot*2.4),plain?k:x<.5?mix(own>1.5?fire*.62:fire*fire*.3,fire,x*2.):mix(fire,core,x*2.-1.),burns)*d;}
-    void main(){float there=smoothstep(-.02,.13,above);vec2 half_=vec2(.5,1.),right=vec2(.5,0.);vec3 c=mix(texture2D(blast,a*half_).rgb,texture2D(blast,b*half_).rgb,mixed);float d=mix(texture2D(blast,a*half_+right).g,texture2D(blast,b*half_+right).g,mixed);
+    void main(){float there=smoothstep(-.02,.13,above)*clear;vec2 half_=vec2(.5,1.),right=vec2(.5,0.);vec3 c=mix(texture2D(blast,a*half_).rgb,texture2D(blast,b*half_).rgb,mixed);float d=mix(texture2D(blast,a*half_+right).g,texture2D(blast,b*half_+right).g,mixed);
       there*=1.-smoothstep(.36,.5,length(at01)+.1*(1.-d));if(max(d,c.r)*there<.012)discard;      // (round, not square: the picture ends there)
      if(own>.5)c=dyed(c,d);gl_FragColor=vec4(c*there*1.08,d*there);}`;
   function make() {
@@ -109,17 +110,17 @@ window.PVP_BLAST = (() => {
   }
   // What you see of it is a skin of pressed air: like a lens it bends what is behind it, and it is white at the rim and along the ground, where the damp is squeezed out of it. (No lens on phones.)
   const NOISE = 'float some(vec3 q){vec3 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);vec4 h=i.x+vec4(0.,1.,0.,1.)+57.*(i.y+vec4(0.,0.,1.,1.))+113.*i.z;vec4 u=fract(sin(h)*43758.5453),v=fract(sin(h+113.)*43758.5453),w=mix(u,v,f.z);return mix(mix(w.x,w.y,f.x),mix(w.z,w.w,f.x),f.y);}';      // clouds, for a shader: 0 to 1
-  const skin = () => new THREE.Mesh(new THREE.SphereGeometry(1, 72, 24, 0, 6.2832, 0, 1.75), new THREE.ShaderMaterial({ uniforms: { seen: { value: null }, wide: { value: new THREE.Vector2() }, lens: { value: 0 }, left: { value: 1 }, inside: { value: 0 }, time: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, toneMapped: false,
+  const skin = () => new THREE.Mesh(new THREE.SphereGeometry(1, 72, 24, 0, 6.2832, 0, 1.75), new THREE.ShaderMaterial({ uniforms: { seen: { value: null }, wide: { value: new THREE.Vector2() }, lens: { value: 0 }, left: { value: 1 }, inside: { value: 0 }, time: { value: 0 }, foot: { value: 16 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, toneMapped: false,
       vertexShader: 'varying vec3 n,p,way3;varying float high;void main(){vec4 at=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;p=at.xyz;way3=position;high=(modelMatrix*vec4(position,0.)).y;gl_Position=projectionMatrix*at;}',
-      fragmentShader: `uniform sampler2D seen;uniform vec2 wide;uniform float lens,left,inside,time;varying vec3 n,p,way3;varying float high;${NOISE}
-        void main(){if(gl_FrontFacing==(inside>.5))discard;vec3 N=normalize(n);float rim=1.-abs(dot(N,normalize(p))),low=1.-smoothstep(0.,16.,abs(high)),damp=.6*some(way3*vec3(7.,11.,7.)+time)+.4*some(way3*vec3(19.,27.,19.)-time);
+      fragmentShader: `uniform sampler2D seen;uniform vec2 wide;uniform float lens,left,inside,time,foot;varying vec3 n,p,way3;varying float high;${NOISE}
+        void main(){if(gl_FrontFacing==(inside>.5))discard;vec3 N=normalize(n);float rim=1.-abs(dot(N,normalize(p))),low=1.-smoothstep(0.,foot,abs(high)),damp=.6*some(way3*vec3(7.,11.,7.)+time)+.4*some(way3*vec3(19.,27.,19.)-time);
           float mist=clamp((pow(rim,4.)*1.3+low*low*(.3+.6*rim))*smoothstep(.2,.75,damp),0.,.92)*left;vec3 c=vec3(.96,.98,1.);
           if(lens>0.){vec2 way=N.xy/max(length(N.xy),.001);float bend=pow(rim,2.5)*(.75+.5*damp);c=mix(texture2D(seen,gl_FragCoord.xy/wide-way*bend*lens*left).rgb*(1.-.35*left*smoothstep(.3,.8,rim)*(1.-smoothstep(.8,1.,rim))),c,mist);mist=1.;}gl_FragColor=vec4(c,mist);}` }));
   let known = null;
   function brace() { if (!known) { known = skin(); renderer.compile(known, camera, scene); } }      // while the bomb is still falling: the graphics card is to know that paint before the bang (and keeps it, as `known` is never thrown away)
-  function wave(x, y, z, speed) {
+  function wave(x, y, z, speed, G = 1) {
     brace(); const dome = skin(), u = dome.material.uniforms, size = u.wide.value, corner = new THREE.Vector2(), eye = P(0, 0, 0); let copy = null;
-    dome.position.set(x, y, z); dome.renderOrder = 4; dome.frustumCulled = false; dome.raycast = () => {}; dome.name = 'shock-wave';
+    dome.position.set(x, y, z); dome.renderOrder = 4; dome.frustumCulled = false; dome.raycast = () => {}; dome.name = 'shock-wave'; u.foot.value = 16 * Math.max(1, G / 2.5);
     dome.onBeforeRender = (r, s, cam) => {
       u.inside.value = eye.setFromMatrixPosition(cam.matrixWorld).distanceTo(dome.position) < dome.scale.x ? 1 : 0; if (isTouchUI() || r.getRenderTarget()) { u.lens.value = 0; return; }
       r.getDrawingBufferSize(size); if (copy?.image.width !== size.x || copy.image.height !== size.y) { copy?.dispose(); u.seen.value = copy = new THREE.FramebufferTexture(size.x, size.y); copy.minFilter = copy.magFilter = THREE.LinearFilter; }
@@ -133,18 +134,18 @@ window.PVP_BLAST = (() => {
     for (let i = 0, n = Math.round(44 * hard); i < n; i++) { const back = rnd(4, 15), wide = rnd(-8, 8), v = rnd(24, 46), at = P(me.x - dx * back - dz * wide, me.y + rnd(-1.5, 2.6), me.z - dz * back + dx * wide), to = P(dx * v, rnd(-.5, 2.5), dz * v), late = rnd(0, .55);
       later.push([late, i % 4 ? () => add('puff', { at, v: to, size: rnd(.25, .9), grow: 2.4, life: rnd(.35, .7), color: 0xc2b08e, alpha: .3 }) : () => add('chip', { at, v: to, size: [.03, .02, .05], color: one([0x3a3129, 0x6b5b48, 0x8a7a62]), life: .7, spin: 14 })]); }
   }
-  const seenFrom = far => Math.max(.25, Math.min(1, 1.25 - far / 400));                            // how strong its light still is, so many metres away
+  const seenFrom = (far, size = 1) => Math.max(.25, Math.min(1, 1.25 - far / 400 / size));                            // how strong its light still is, so many metres away (size: of a nuke so many times as large)
   // For three seconds it is the only sun there is: everything is lit from over there and throws its shadow away from it; the sky, and what its light does not reach, look dark.
   // It is put on for each picture and taken off again right after it: so nothing of it can stay, and whoever else changes the light is not in its way.
-  // how: colours, and what there is after t seconds: strong(t) 1: its light alone, 0: none of it; power(t): how bright its light is; dark(t): how much of the day is gone; lasts: seconds
+  // how: colours, and what there is after t seconds: strong(t) 1: its light alone, 0: none of it; power(t): how bright its light is; dark(t): how much of the day is gone; lasts: seconds; size: as many times a nuke
   const fades = t => t < .6 ? 1 : Math.max(0, 1 - (t - .6) / 3) ** 1.5;
-  function glare(x, y, z, { hot = 0xfff4de, fire = 0xff9348, night = 0x100c0c, strong = fades, power = () => 7.5, dark = strong, lasts = 3.6 } = {}) {
+  function glare(x, y, z, { hot = 0xfff4de, fire = 0xff9348, night = 0x100c0c, strong = fades, power = () => 7.5, dark = strong, lasts = 3.6, size = 1 } = {}) {
     const born = performance.now(), run = matchEpoch, HOT = new THREE.Color(hot), FIRE = new THREE.Color(fire), NIGHT = new THREE.Color(night), from = P(0, 0, 0);
     scene.onBeforeRender = (r, s, cam) => {
-      const t = (performance.now() - born) / 1000, near = run !== matchEpoch ? 0 : seenFrom(Math.hypot(cam.position.x - x, cam.position.z - z)), k = near * strong(t), gone = near * dark(t), turned = Math.min(1, k * 3), sky = [scene.background?.isColor && scene.background, scene.fog?.color].filter(Boolean), dome = ATMO.dome?.visible ? ATMO.dome.material.color : null;
+      const t = (performance.now() - born) / 1000, near = run !== matchEpoch ? 0 : seenFrom(Math.hypot(cam.position.x - x, cam.position.z - z), size), k = near * strong(t), gone = near * dark(t), turned = Math.min(1, k * 3), sky = [scene.background?.isColor && scene.background, scene.fog?.color].filter(Boolean), dome = ATMO.dome?.visible ? ATMO.dome.material.color : null;
       if (!near || t > lasts) { delete scene.onBeforeRender; delete scene.onAfterRender; return; }
       const was = [sun.position.clone(), sun.color.clone(), sun.intensity, mapAmbient.intensity, mapSkyFill.intensity, sky.map(c => c.clone()), dome?.clone()], far = was[0].length();
-      from.set(x, y + 20, z).sub(P(0, 0, 0).setFromMatrixPosition(cam.matrixWorld)); from.y = Math.max(from.y, .32 * Math.hypot(from.x, from.z)); from.normalize().lerp(was[0].clone().normalize(), 1 - turned).normalize();
+      from.set(x, y + 20 * size, z).sub(P(0, 0, 0).setFromMatrixPosition(cam.matrixWorld)); from.y = Math.max(from.y, .32 * Math.hypot(from.x, from.z)); from.normalize().lerp(was[0].clone().normalize(), 1 - turned).normalize();
       sun.position.copy(from).multiplyScalar(far); sun.color.lerp(HOT.clone().lerp(FIRE, Math.min(1, t / 2)), turned); sun.intensity += (power(t) - sun.intensity) * Math.max(k, gone); mapAmbient.intensity *= 1 - .75 * gone; mapSkyFill.intensity *= 1 - .75 * gone; for (const c of sky) c.lerp(NIGHT, .84 * gone); dome?.multiplyScalar(1 - .84 * gone); sun.updateMatrixWorld();
       scene.onAfterRender = () => { sun.position.copy(was[0]); sun.color.copy(was[1]); [, , sun.intensity, mapAmbient.intensity, mapSkyFill.intensity] = was; sky.forEach((c, i) => c.copy(was[5][i])); dome?.copy(was[6]); sun.updateMatrixWorld(); };
     };
@@ -155,15 +156,17 @@ window.PVP_BLAST = (() => {
   const LASTS = 11, WHEN = [[0, 3], [.7, 7], [2, 11.5], [4, 16], [6.5, 20], [8.6, 24.5], [LASTS, 35.5]], SUN = P(.42, .82, .39);
   const picked = t => { let i = 1; while (i < WHEN.length - 1 && WHEN[i][0] < t) i++; const [t0, a] = WHEN[i - 1], [t1, b] = WHEN[i]; return a + (b - a) * Math.min(1, Math.max(0, (t - t0) / (t1 - t0))); };
   const between = (dark, light, k) => { let n = 0; for (const s of [16, 8, 0]) { const a = dark >> s & 255, b = light >> s & 255; n += Math.round(a + (b - a) * Math.min(1, Math.max(0, k))) << s; } return n; };
-  // look: { size, has, speed, light }: larger, in other colours (has: like PLAIN), with a faster shock wave and another light
-  function nuke(x, z, ground, { size: grand = 1, has = PLAIN, speed = 40, light } = {}) {
+  // look: { size, slow, has, speed, light }: larger, so many times slower (what is large has to be), in other colours (has: like PLAIN), with a faster shock wave and another light
+  function nuke(x, z, ground, { size: G = 1, slow = 1, has = PLAIN, speed = 40, light = { strong: t => fades(t / slow), lasts: 3.6 * slow, size: G } } = {}) {
     if (window.PVP_BATTLE_SIM?.lowEffects) return false;
-    const y = ground(x, z); wave(x, y, z, speed); glare(x, y, z, light); if (!here) return false;
+    const y = ground(x, z), LIFE = LASTS * slow, hard = Math.sqrt(G); wave(x, y, z, speed, G); glare(x, y, z, light); if (!here) return false;
     make();
     const add = PVP_SPECKS.add, few = isTouchUI() ? .55 : 1, count = n => Math.round(n * few), right = P(1, 0, 0), wide = few < 1 ? 1.2 : 1;
     const grown = t => 1 - (1 - Math.min(1, t / 4.5)) ** 3, roll = t => 5.4 * (1 - Math.exp(-t * .34)), wobble = (q, t) => { q.x += Math.sin(t * 1.1 + q.ph) * .5; q.y += Math.sin(t * 1.3 + q.ph * 2) * .4; q.z += Math.cos(t * .9 + q.ph * 3) * .5; };
     const lit = (q, nx, ny, nz, low, high) => { if (has.soot) [low, high] = has.soot; q.dyes[2] = between(low, high, .5 + .62 * (nx * SUN.x + ny * SUN.y + nz * SUN.z)); };
-    const put = (n, size, floor, path) => { for (let i = 0; i < n; i++) { const q = ball(P(x, y, z), sky, 1, LASTS, floor, has === PLAIN ? [0, 0, 0, 3] : [...has.dyes], { turn: 3.14, path: (b, t) => { path(b, t, i, (i + .5) / n); wobble(b, t); if (grand !== 1 && !b.runs) { b.x = x + (b.x - x) * grand; b.z = z + (b.z - z) * grand; const foot = b.floor > -1000 ? b.floor = ground(b.x, b.z) : y; b.y = foot + (b.y - y) * grand; b.size *= grand; } } }); q.ph = rnd(0, 6.28); q.big = rnd(.86, 1.16) * size * wide; q.first = q.turn; } };
+    // (the paths are written for a nuke of size 1; runs: this one goes with the shock wave, at its speed)
+    const put = (n, size, floor, path, runs = false) => { for (let i = 0; i < n; i++) { const q = ball(P(x, y, z), sky, 1, LIFE, floor, has === PLAIN ? [0, 0, 0, 3] : [...has.dyes], { turn: 3.14, path: (b, now) => { const t = runs ? now : now / slow; path(b, t, i, (i + .5) / n); wobble(b, t); if (G === 1) return;
+      if (runs) { const k = Math.max(1, G * .7); b.y = b.floor + (b.y - b.floor) * k; b.size *= k; return; } b.x = x + (b.x - x) * G; b.z = z + (b.z - z) * G; const foot = b.floor > -1000 ? b.floor = ground(b.x, b.z) : y; b.y = foot + (b.y - y) * G; b.size *= G; } }); q.ph = rnd(0, 6.28); q.big = rnd(.86, 1.16) * size * wide; q.first = q.turn; } };
     // the ring that rolls: up the middle, out over the top, down the rim. Its balls turn with it, as far as you see it from the side
     put(count(58), 13, -1000, (q, t, i) => { const g = grown(t), a = i * 2.39996, turn = q.ph - roll(t), tube = 2 + 5 * g, out = 3 + 9.5 * g, r = out + Math.cos(turn) * tube, up = Math.sin(turn), c = Math.cos(a), s = Math.sin(a);
       q.x = x + c * r; q.y = y + 5 + 30 * g + up * tube * .8; q.z = z + s * r; q.size = q.big * (.42 + .58 * g); q.shown = picked(t) + 1.2 * Math.cos(turn) + (q.ph - 3.14) * .5; q.turn = q.first - roll(t) * (c * right.x + s * right.z);
@@ -180,27 +183,28 @@ window.PVP_BLAST = (() => {
     // the white rings of the photographs: the wave squeezes the water out of the damp air. A wide one round the cap, a small one round the stem; they widen, and thin away long before the smoke does
     const vapour = [0xdfe8ef, 0xffffff, 0xf6f9fb, 2];
     for (const [n, size, from, gone, high, r0, wide_] of [[48, 7.4, .7, 8, .9, 7, 22], [26, 5.4, 1.3, 6.8, .4, 4, 11.5]]) put(few < 1 ? Math.round(n * .7) : n, size, -1000, (q, t, i, k) => { const g = grown(t), on = Math.max(0, t - from), a = k * 6.2832, r = r0 + wide_ * (1 - Math.exp(-on * .62));
-      if (on >= gone - from) q.age = LASTS; q.dyes = vapour; q.x = x + Math.cos(a) * r; q.y = y + 5 + 30 * g * high + Math.sin(a * 3 + q.ph * .2) * .35; q.z = z + Math.sin(a) * r; q.size = on ? q.big * (.35 + .65 * Math.min(1, on * .9)) : 0; q.shown = 20 + 15.4 * (on / (gone - from)) ** 1.5; q.turn = q.first + on * .35; });
+      if (on >= gone - from) q.age = LIFE; q.dyes = vapour; q.x = x + Math.cos(a) * r; q.y = y + 5 + 30 * g * high + Math.sin(a * 3 + q.ph * .2) * .35; q.z = z + Math.sin(a) * r; q.size = on ? q.big * (.35 + .65 * Math.min(1, on * .9)) : 0; q.shown = 20 + 15.4 * (on / (gone - from)) ** 1.5; q.turn = q.first + on * .35; });
     // what the shock wave tears off the ground, three rows of it one behind the other
-    put(count(96), 7.6, y, (q, t, i, k) => { const a = k * 6.2832 + q.ph * .02, r = Math.max(2, front(t, speed) - 2 - (i % 3) * 3.2); q.runs = true; if (t > SEEN - .3) q.age = LASTS; q.x = x + Math.cos(a) * r; q.z = z + Math.sin(a) * r; q.floor = ground(q.x, q.z);
-      q.size = q.big * Math.min(1.25, .3 + t * .8); q.y = q.floor + q.size * (.16 + .1 * (i % 3)); q.shown = Math.min(35.5, 21.5 + t * 4.4 + (q.ph - 3.14) * .3); q.turn = q.first - t * 1.6; lit(q, Math.cos(a) * .7, .55, Math.sin(a) * .7, 0x7a6b54, 0xe4d6bd); });
+    put(count(96), 7.6, y, (q, t, i, k) => { const a = k * 6.2832 + q.ph * .02, r = Math.max(2, front(t, speed) - 2 - (i % 3) * 3.2 * G); if (t > SEEN - .3) q.age = LIFE; q.x = x + Math.cos(a) * r; q.z = z + Math.sin(a) * r; q.floor = ground(q.x, q.z);
+      q.size = q.big * Math.min(1.25, .3 + t * .8); q.y = q.floor + q.size * (.16 + .1 * (i % 3)); q.shown = Math.min(35.5, 21.5 + t * 4.4 + (q.ph - 3.14) * .3); q.turn = q.first - t * 1.6; lit(q, Math.cos(a) * .7, .55, Math.sin(a) * .7, 0x7a6b54, 0xe4d6bd); }, true);
     // pieces of the ground, burning, thrown far out
-    for (let i = 0; i < 9; i++) { const a = i * .698 + rnd(-.25, .25), v = rnd(16, 38); trails.push({ at: P(x, y + 4, z), v: P(Math.cos(a) * v, rnd(20, 38), Math.sin(a) * v), left: rnd(1.9, 3.2), next: 0, size: rnd(3, 5), floor: y, has }); }
+    for (let i = 0; i < 9; i++) { const a = i * .698 + rnd(-.25, .25), v = rnd(16, 38) * hard; trails.push({ at: P(x, y + 4 * G, z), v: P(Math.cos(a) * v, rnd(20, 38) * hard, Math.sin(a) * v), left: rnd(1.9, 3.2) * hard, next: 0, size: rnd(3, 5) * hard, floor: y, has }); }
     // the first second: a ball that is only light
-    for (let i = 0; i < 4; i++) ball(P(x + rnd(-2, 2), y + 6 + i * 1.5, z + rnd(-2, 2)), P(rnd(-3, 3), 9, rnd(-3, 3)), 30 - i * 3, 1.5, y, has.dyes, { wait: i * .03 });
-    const at = P(x, y + 9, z); add('puff', { at, size: 46, grow: 1.5, life: .5, color: has.flash, glow: true, hold: .35 }); add('puff', { at: P(x, y + 12, z), size: 17, grow: 1.9, life: 1.7, color: has.flash, glow: true, hold: .3 }); add('puff', { at, size: 40, grow: 1.7, life: 3.6, color: has.glow, alpha: .42, glow: true });
-    for (let i = 0; i < 70; i++) { const a = rnd(0, 6.28), e = rnd(.1, 1.3), v = rnd(24, 62); add('chip', { at: P(x, y + 3, z), v: P(Math.cos(a) * Math.cos(e) * v, Math.sin(e) * v, Math.sin(a) * Math.cos(e) * v), size: [.09, .09, .5], streak: .03, color: one(has.sparks), life: rnd(.8, 2.2), fall: 17, glow: true }); }
+    for (let i = 0; i < 4; i++) ball(P(x + rnd(-2, 2) * G, y + (6 + i * 1.5) * G, z + rnd(-2, 2) * G), P(rnd(-3, 3) * G, 9 * G, rnd(-3, 3) * G).divideScalar(slow), (30 - i * 3) * G, 1.5 * slow, y, has.dyes, { wait: i * .03 });
+    const at = P(x, y + 9 * G, z); add('puff', { at, size: 46 * G, grow: 1.5, life: .5 * slow, color: has.flash, glow: true, hold: .35 }); add('puff', { at: P(x, y + 12 * G, z), size: 17 * G, grow: 1.9, life: 1.7 * slow, color: has.flash, glow: true, hold: .3 }); add('puff', { at, size: 40 * G, grow: 1.7, life: 3.6 * slow, color: has.glow, alpha: .42, glow: true });
+    for (let i = 0; i < 70; i++) { const a = rnd(0, 6.28), e = rnd(.1, 1.3), v = rnd(24, 62) * hard; add('chip', { at: P(x, y + 3 * G, z), v: P(Math.cos(a) * Math.cos(e) * v, Math.sin(e) * v, Math.sin(a) * Math.cos(e) * v), size: [.09 * hard, .09 * hard, .5 * hard], streak: .03, color: one(has.sparks), life: rnd(.8, 2.2) * hard, fall: 17, glow: true }); }
     // light on the land, and later the land is black
-    const shine = carpet(x, z, 60 * grand, 'lit', has.lit, true), soot = carpet(x, z, 24 * grand, 'burnt'); playFor(3200, p => { shine.material.opacity = (1 - p) ** 1.6; }, shine); playFor(30000, (p, t) => { soot.material.opacity = .94 * Math.min(1, t * 1.4) * Math.min(1, (1 - p) * 5); }, soot);
+    const shine = carpet(x, z, 60 * G, 'lit', has.lit, true), soot = carpet(x, z, 24 * G, 'burnt'); playFor(3200 * slow, p => { shine.material.opacity = (1 - p) ** 1.6; }, shine); playFor(30000, (p, t) => { soot.material.opacity = .94 * Math.min(1, t * 1.4) * Math.min(1, (1 - p) * 5); }, soot);
+    if (G > 3 && camera.far < 2500) { const was = camera.far; camera.far = 2500; camera.updateProjectionMatrix(); playFor(LIFE * 1000, () => {}).then(() => { if (camera.far === 2500) { camera.far = was; camera.updateProjectionMatrix(); } }); }      // (a small map is not seen farther than two hundred metres)
     // then ash comes down round you, some of it still burning
-    let next = .9; playFor(LASTS * 1000, (p, t) => { right.set(1, 0, 0).applyQuaternion(camera.quaternion); const me = camera.position; if (Math.hypot(me.x - x, me.z - z) > 130) return;
+    let next = .9; playFor(LIFE * 1000, (p, t) => { right.set(1, 0, 0).applyQuaternion(camera.quaternion); const me = camera.position; if (Math.hypot(me.x - x, me.z - z) > 130 * G) return;
       while (t > next) { next += .035; const hot = Math.random() < .3; add('puff', { at: P(me.x + rnd(-16, 16), me.y + rnd(3, 9), me.z + rnd(-16, 16)), v: P(rnd(.2, 1.4), rnd(-2.2, -1.1), rnd(-.5, .8)), size: hot ? rnd(.02, .045) : rnd(.03, .07), life: rnd(2.2, 3.6), color: hot ? has.ember : 0x4d4741, glow: hot, alpha: .85, hold: .6 }); } });
     return true;
   }
   // One of the specks' pictures (or one of your own) laid over the land, up and down the hills.
   function carpet(x, z, r, shape, color = 0xffffff, glow = false) {
-    const hill = MAP_TERRAIN[activeMapName], n = hill ? 28 : 1, g = new THREE.PlaneGeometry(2 * r, 2 * r, n, n), p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) p.setZ(i, hill ? hill(x + p.getX(i), z - p.getY(i)) + .22 : .06);
+    const hill = MAP_TERRAIN[activeMapName], n = hill ? Math.min(88, Math.max(28, Math.round(r / 3))) : 1, up = Math.max(1, r / 60), g = new THREE.PlaneGeometry(2 * r, 2 * r, n, n), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setZ(i, hill ? hill(x + p.getX(i), z - p.getY(i)) + .22 * up : .06);
     const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: shape.isTexture ? shape : PVP_SPECKS.pictureOf(shape), color, opacity: 0, transparent: true, depthWrite: false, toneMapped: false, fog: !glow, blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending, polygonOffset: true, polygonOffsetFactor: -2 }));
     m.name = 'on-the-ground'; m.rotation.x = -Math.PI / 2; m.position.set(x, 0, z); m.raycast = () => {}; return m;
   }

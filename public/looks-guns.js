@@ -3755,6 +3755,11 @@ function buildTacNukeDefault() { const k = lpProp(), { g, M, plate, box, can, pa
   for (let i = 0; i < 3; i++) can(glow([0xff3a2a, 0xffb020, 0x35ff6a][i]), 0.0026, 0.0026, 0.003, -0.044 + i * 0.010, 0.0155, -0.034, 0, 0, 6); can(M.dark, 0.0060, 0.0070, 0.010, -0.050, 0.018, -0.034); can(M.steel, 0.0016, 0.0022, 0.090, -0.050, 0.064, -0.038, -0.12, 0, 6); can(M.red, 0.0034, 0.0034, 0.005, -0.050, 0.110, -0.0435, -0.12, 0, 6);
   const out = end(-0.108, -0.250, 0.075); out.rotation.x = 0.72; out.userData.handsAt = [0.074, -0.030, 0.034]; return out; }
 
+// The Mega Nuke: the same box in red, larger, with a second button under a cover and a longer aerial.
+function buildMegaNukeDefault() { const g = buildTacNukeDefault(), red = lpSteel(0xa31f17, 0.45, 0.45), black = lpSteel(0x17161b, 0.5, 0.4), was = new Map([[0x3e463c, red], [0xe8b420, black]]);
+  g.traverse(o => { const to = o.isMesh && o.material.metalness !== undefined && was.get(o.material.color.getHex()); if (to) o.material = to; else if (o.isMesh && o.material.color?.getHex() === 0x14130f) o.material = new THREE.MeshBasicMaterial({ color: 0xffc21a }); });
+  for (let i = 0; i < 4; i++) gpBox(g, i % 2 ? black : lpSteel(0xe8b420, 0.5, 0.2), 0.030, 0.0020, 0.006, -0.045 + i * 0.030, 0.0148, 0.0345).userData.noSmooth = true; g.scale.setScalar(1.12); return g; }
+
 // The Antimatter Bomb. Between two caps hangs a grain of it that nothing may touch: magnet rings turn round it and hold it in the middle of its glass. Its foot is at 0. Returns what turns the rings.
 function antimatterBottle(k) { const { g, M, can, box, paint, glow } = k, yellow = paint(0xe8b420, 0.5, 0.2), shell = paint(0x2f3140, 0.45, 0.5), light = glow(0xb48cff), glass = new THREE.MeshStandardMaterial({ color: 0xd9ccff, roughness: 0.06, metalness: 0.2, transparent: true, opacity: 0.2, flatShading: true, depthWrite: false });
   can(shell, 0.044, 0.052, 0.016, 0, 0.008, 0, 0, 0, 10); can(yellow, 0.0452, 0.0456, 0.005, 0, 0.0185, 0, 0, 0, 10); can(M.grey, 0.036, 0.043, 0.010, 0, 0.026, 0, 0, 0, 10); can(light, 0.0312, 0.0312, 0.003, 0, 0.0325, 0, 0, 0, 12);

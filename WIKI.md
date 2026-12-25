@@ -68,7 +68,7 @@ Unlockable via promo codes (case-sensitive). Includes:
 - Heavy primaries (Minigun M134, Anti-Material Barrett, MK-44 Bushmaster)
 - Tactical secondaries (Desert Eagle, M1911, PPK)
 - Combat knives (Karambit, Bayonet, Tomahawk, OTs-04, Spec-Ops Garrote)
-- Utilities (C4, Claymore, Stun Grenade, Thermite, Predator UAV, Care Package, Tactical Nuke, Antimatter Bomb)
+- Utilities (C4, Claymore, Stun Grenade, Thermite, Predator UAV, Care Package, Tactical Nuke, Mega Nuke, Antimatter Bomb)
 
 ---
 

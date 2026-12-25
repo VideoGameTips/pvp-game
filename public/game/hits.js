@@ -721,7 +721,7 @@ function damageSymbolMeta(weaponId, targetId, mesh, opts = {}, damage, falloff =
   else if (opts.periodic && weapon?.poisonOnHit) kind = 'poison';
   else if (opts.periodic && weapon?.burnOnHit) kind = 'burning';
   else if (/bleed/.test(weaponId) || opts.periodic && MELEE_ITEMS.find(m => m.id === weaponId)?.bleedOnHit) kind = 'bleed';
-  else if (EXPLOSIVE_KINDS.has(projectileKind(weaponId)) || ['frag','satchel','c4','sticky_charge','explosive_barrel','orbital_strike','tac_nuke','antimatter_bomb'].includes(weaponId)) kind = 'explosion';
+  else if (EXPLOSIVE_KINDS.has(projectileKind(weaponId)) || ['frag','satchel','c4','sticky_charge','explosive_barrel','orbital_strike','tac_nuke','antimatter_bomb','mega_nuke'].includes(weaponId)) kind = 'explosion';
   else if (weapon?.knockback && !kind) kind = 'shockwave';
   const bot = resolveBot(targetId);
   return {

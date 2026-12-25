@@ -887,7 +887,7 @@ const SUPPORT_USES = {
   bounce_pad: deployField, bear_trap: deployField, flashbang_basic: throwFlashbang,
   medkit: startMedkitHeal, adrenaline: applyAdrenaline, nano_shield: activateNanoShield,
   guardian_drone: deployGuardianDrone, bee_jar: releaseBeeSwarm, air_blaster: doAirBlaster, grapple_hook: doGrappleHook, freeze_ray: fireFreezeRay,
-  orbital_strike: callOrbitalStrike, predator_uav: activateUAV, tac_nuke: dropTacNuke,
+  orbital_strike: callOrbitalStrike, predator_uav: activateUAV, tac_nuke: dropTacNuke, mega_nuke: dropTacNuke,
 };
 for (const id in DEPLOY) SUPPORT_USES[id] = deployItem;                                      // put down, or thrown: deployables.js
 for (const id in LOB) SUPPORT_USES[id] = LOB[id].up ? lobItem : throwSupportItem;
@@ -1158,7 +1158,7 @@ function detonateSatchels() {
   updateAmmoHUD(); return true;
 }
 
-socket.on('tacNuke', data => {                                            // somebody else's Tactical Nuke, or Antimatter Bomb: the warning and the cloud (the hits come from them)
+socket.on('tacNuke', data => {                                            // somebody else's nuke, or Antimatter Bomb: the warning and the cloud (the hits come from them)
   if (!inLobby && data && Number.isFinite(data.x) && Number.isFinite(data.z)) warnTacNuke(data.x, data.z, Number(data.delay) || 5000, 0, data.ownerId, Object.hasOwn(BIG_BOMBS, data.weapon) ? data.weapon : undefined);
 });
 socket.on('satchelEvent', data => {

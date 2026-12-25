@@ -759,7 +759,7 @@ const ADMIN_ITEM_IDS = new Set([
   'desert_eagle', 'm1911', 'glock18', 'five_seven', 'chrono_pistol', 'phase_rifle',
   'karambit', 'bayonet', 'tomahawk', 'ots04', 'garrote',
   'c4', 'claymore', 'stun_grenade', 'thermite', 'predator_uav',
-  'care_package', 'tac_nuke', 'antimatter_bomb',
+  'care_package', 'tac_nuke', 'antimatter_bomb', 'mega_nuke',
 ]);
 
 function sanitizeBotWeaponId(id, ownerMode = '') {
@@ -1884,6 +1884,7 @@ const UNLOCK_CODES = {
   'AIRDROP':         'care_package',
   'GOODGAMEEVERYBODY':'tac_nuke',
   'EMC2':            'antimatter_bomb',
+  'TSARBOMBA':       'mega_nuke',
 };
 
 // ── Auth + account endpoints ───────────────────────────────────────────────
@@ -2118,6 +2119,8 @@ app.use((err, req, res, next) => {
   res.status(status).json({ error: status === 500 ? 'Something went wrong. Try again.' : 'bad request' });
 });
 
+// The bombs a whole match sees (BIG_BOMBS in public/game/fire-and-water.js). fallout: from how far out on they leave a dose of radiation (the item's nukeRadius: whoever is nearer is dead); antimatter leaves none.
+const BIG_BOMBS = { tac_nuke: { fallout: 25 }, mega_nuke: { fallout: 250 }, antimatter_bomb: { fallout: 0 } };
 const PLAYER_MAX_HP  = 300;
 const SPAWN_SHIELD_MS = 2500;   // the client's RESPAWN_SHIELD_MS: a hit during it must cost no HP here either (#22)
 const shielded = p => Date.now() < (p.shieldUntil || 0);
@@ -2785,7 +2788,7 @@ event_horizon: 75,
   desert_eagle: 65, m1911: 50,  glock18: 30, five_seven: 40,
   karambit: 80, bayonet: 100, tomahawk: 120, tomahawk_throw: 180, ots04: 90, garrote: 9999,
   c4: 200, claymore: 250, stun_grenade: 10, thermite: 8, predator_uav: 0,
-  care_package: 0, tac_nuke: 500, antimatter_bomb: 999,
+  care_package: 0, tac_nuke: 500, antimatter_bomb: 999, mega_nuke: 999,
   // 🔬 Tech / Physics batch
   prism_launcher: 38, foam_cannon: 18, airburst_projector: 22, glassmaker: 28,
    seismic_hammer: 70, painter_beam: 6, portal_launcher: 10,
@@ -3908,19 +3911,18 @@ io.on('connection', (socket) => {
     emitToMatchExcept(p.matchId, socket.id, 'heliState', { id: socket.id, on: data.on === true });
   });
 
-  const TAC_NUKE_RADIUS = 25;   // the item's nukeRadius in public/game.js
   socket.on('tacNuke', data => {
     const p = players[socket.id];
     if (!p || !p.matchId || p.matchId === 'lobby' || p.matchId === HUB_MATCH || !data) return;
     if (![data.x, data.z].every(v => Number.isFinite(v) && Math.abs(v) < 1000) || Date.now() - (p._nukeAt || 0) < 3000) return;
     p._nukeAt = Date.now();
-    const delay = Math.max(0, Math.min(10000, Number(data.delay) || 5000)), match = p.matchId, { x, z } = data, weapon = data.weapon === 'antimatter_bomb' ? data.weapon : 'tac_nuke';
+    const delay = Math.max(0, Math.min(10000, Number(data.delay) || 5000)), match = p.matchId, { x, z } = data, weapon = Object.hasOwn(BIG_BOMBS, data.weapon) ? data.weapon : 'tac_nuke', { fallout } = BIG_BOMBS[weapon];
     emitToMatchExcept(match, socket.id, 'tacNuke', { x, z, delay, weapon, ownerId: socket.id });
-    if (weapon !== 'tac_nuke') return;                       // (antimatter leaves no fallout)
+    if (!fallout) return;
     // ☢️ Inside the ring the dropper's own hits kill. Everyone farther out takes a dose of radiation (radiation.apply skips the dropper's team).
     setTimeout(() => {
       if (players[socket.id] !== p || p.matchId !== match) return;
-      for (const t of Object.values(players)) if (t.matchId === match && !shielded(t) && Math.hypot(t.x - x, t.z - z) > TAC_NUKE_RADIUS) radiation.apply(t, p);
+      for (const t of Object.values(players)) if (t.matchId === match && !shielded(t) && Math.hypot(t.x - x, t.z - z) > fallout) radiation.apply(t, p);
     }, delay);
   });
 
@@ -4009,7 +4011,7 @@ io.on('connection', (socket) => {
       return;
     }
     // In a vehicle: the armour takes it (their screen keeps the count) until this side has seen it used up
-    if (target._veh && Date.now() - target._veh.at < 3000 && target._veh.hp > 0 && (!['tac_nuke', 'antimatter_bomb'].includes(data.weapon) || dmg < 400)) {      // (no armour is thick enough for the two big bombs; their shock wave, farther out, is for the armour)
+    if (target._veh && Date.now() - target._veh.at < 3000 && target._veh.hp > 0 && (!Object.hasOwn(BIG_BOMBS, data.weapon) || dmg < 400)) {      // (no armour is thick enough for the big bombs; their shock wave, farther out, is for the armour)
       target._veh.hp -= dmg;
       io.to(target.id).emit('vehicleHit', { dmg, shooterId: socket.id });
       return;

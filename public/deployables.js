@@ -303,12 +303,12 @@ function groundAimedAt(least, most, sky) {
 }
 // A ring on the ground, up and down the hills where there are any. high: with a wall of light on it, so that it can also be seen from the side.
 function groundRing(x, z, inner, outer, opacity, high = 0, color = 0xff2200) {
-  const hill = MAP_TERRAIN[activeMapName], look = more => new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity, ...more }), ring = new THREE.Mesh(new THREE.RingGeometry(inner, outer, 96), look());
+  const hill = MAP_TERRAIN[activeMapName], round = Math.max(96, Math.round(outer * 1.4)), look = more => new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity, ...more }), ring = new THREE.Mesh(new THREE.RingGeometry(inner, outer, round), look());
   const p = ring.geometry.attributes.position;
   if (hill) for (let i = 0; i < p.count; i++) p.setZ(i, hill(x + p.getX(i), z - p.getY(i)) + .25);
   ring.rotation.x = -Math.PI / 2; ring.position.set(x, .05, z);
   if (high) {
-    const wall = new THREE.Mesh(new THREE.CylinderGeometry(outer, outer, high, 96, 1, true).rotateX(Math.PI / 2), look({ vertexColors: true, color: 0xffffff, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false })), w = wall.geometry.attributes.position, tint = [], foot = new THREE.Color(color).lerp(new THREE.Color(0xffffff), .1).toArray();
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(outer, outer, high, round, 1, true).rotateX(Math.PI / 2), look({ vertexColors: true, color: 0xffffff, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false })), w = wall.geometry.attributes.position, tint = [], foot = new THREE.Color(color).lerp(new THREE.Color(0xffffff), .1).toArray();
     for (let i = 0; i < w.count; i++) { const top = w.getZ(i) > 0; w.setZ(i, (hill ? hill(x + w.getX(i), z - w.getY(i)) : 0) + (top ? high : 0)); tint.push(...(top ? [0, 0, 0] : foot)); }
     wall.geometry.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3)); wall.frustumCulled = false; ring.add(wall);
   }
