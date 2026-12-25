@@ -1011,7 +1011,7 @@ function updateBurnZones(dt) {
     if (now >= z.until) { scene.remove(z.mesh); z.mesh.traverse(_disposeFinisherObject);burnZones.splice(i, 1); continue; }
     z.mesh.material.opacity = 0.35 + 0.2 * Math.sin(now * 0.008);
     if (z.mesh._star) flareFlicker(z.mesh._star, now, Math.min(1, (z.until - now) / 600));
-    if(z.mesh.userData.firePatch){z.mesh.material.opacity=.36;window.PVP_FLAMES?.groundStep(z.mesh,now,Math.min(1,(z.until-now)/600));}
+    if (z.mesh.userData.firePatch) window.PVP_FLAMES?.groundStep(z.mesh, now, Math.min(1, (z.until - now) / 600));
     if(z.hellfire){
       z.mesh.children.forEach((flame,i)=>{flame.scale.y=.75+Math.sin(now*.018+i*2.1)*.25;});
       if(z.ownerId===myId&&currentUser?.isAdmin&&now-z.lastTick>=200){

@@ -1372,7 +1372,8 @@
     "desc": "Reveal all enemies 4 s + AOE 50 dmg"
    },
    "traits": [
-    "Lobbed: the shot arcs and drops"
+    "Lobbed: the shot arcs and drops",
+    "Sets the target on fire"
    ]
   },
   {
