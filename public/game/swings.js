@@ -445,6 +445,8 @@ const USE_TRACKS = {
   plant: { ms: 820, lift: [.14, .94], keys: [_U(.24, [0, -.06, .02], [.5, 0, 0]), _U(.40, [0, -.17, -.04], [.9, 0, 0]), _U(.54, [0, -.17, -.04], [.9, 0, 0]), _U(.70, [0, -.08, 0], [.4, 0, 0])], beats: [[.40, 'thud']] },
   // a cannon or a blower: it kicks back and settles
   pop: { ms: 480, lift: [.10, .90], keys: [_U(.14, [0, .06, .18], [.75, 0, 0]), _U(.28, [0, 0, .06], [.25, 0, 0]), _U(.44, [0, .02, .11], [.45, 0, 0]), _U(.64, [0, 0, .03], [.12, 0, 0])] },
+  // a pistol: it kicks and comes down again, where it is held
+  kick: { ms: 420, view: false, keys: [_U(.12, [0, .012, .075], [.24, 0, .02]), _U(.34, [0, .006, .03], [.09, 0, .01]), _U(.62, [0, -.002, .006], [-.02, 0, 0])] },
   // food: to the mouth, three bites, down again
   eat: { ms: 1500, lift: [.14, .88], keys: [_U(.28, [-.01, .03, .03], [.5, -.1, 0]), _U(.34, [0, .02, .01], [.5, -.1, 0]), _U(.48, [-.01, .03, .03], [.5, -.1, 0]), _U(.54, [0, .02, .01], [.5, -.1, 0]),
     _U(.68, [-.01, .03, .03], [.5, -.1, 0]), _U(.74, [0, .02, .01], [.5, -.1, 0])],
@@ -465,12 +467,12 @@ const SUPPORT_USE_KIND = {
   medkit: 'open', stim: 'inject', vampire_syringe: 'inject', adrenaline: 'injectX', berserker_serum: 'injectX',
   smoke: 'pin', molotov: 'pin', acid_grenade: 'pin', emp_grenade: 'pin', flashbang_basic: 'pin', stun_grenade: 'pin', taser_grenade: 'pin', ink_bomb: 'pin', thermite: 'pin', dynamite: 'pin', sticky_charge: 'pin', air_grenade: 'pin',
   blink_pearl: 'toss', moon_mine: 'toss', black_hole_seed: 'toss', rubber_duck: 'toss', glitch_cube: 'toss', bee_jar: 'toss', satchel: 'toss', teleport_beacon: 'toss', warp_beacon: 'toss', bounce_pad:'plant',
-  confetti_cannon: 'pop', air_blaster: 'pop', grapple_hook: 'pop',
+  confetti_cannon: 'pop', air_blaster: 'pop', grapple_hook: 'pop', freeze_ray: 'kick',
   ammo_fountain: 'plant', land_mine: 'plant', mini_turret: 'plant', tripwire: 'plant', magnet_mine: 'plant', bear_trap: 'plant', proximity_mine: 'plant', stasis_mine: 'plant', caltrops: 'plant', c4: 'plant', antimatter_bomb: 'plant', claymore: 'plant', tesla_coil: 'plant',
   hamburger: 'eat',
 };
 function supportUseKind(item) { return (item && SUPPORT_USE_KIND[item.baseId || item.id]) || 'device'; }
-const USE_KINDS_READY = new Set(['open', 'inject', 'injectX', 'pin', 'toss', 'plant', 'pop', 'eat', 'device', 'throw', 'flick', 'stab']);       // the kinds that are switched on (the others are written, but still being tuned to show in view)
+const USE_KINDS_READY = new Set(['open', 'inject', 'injectX', 'pin', 'toss', 'plant', 'pop', 'eat', 'device', 'throw', 'flick', 'stab', 'kick']);       // the kinds that are switched on (the others are written, but still being tuned to show in view)
 const _USE_PARTS = ['_lid', '_plunger', '_rod', '_liquid', '_pin', '_bandage'];
 let useAnim = null;       // { model, slot, item, kind, T, ms, t0, base, baseRot, baseScale, order, beat, hidden, snap, epoch }
 function _useSound(name) {

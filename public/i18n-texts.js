@@ -123,7 +123,7 @@ I18N.add({
   "Lunge forward · blade contact deals 50": "向前突刺 · 刀碰到就 50 伤害",
   "Hurl 4 cones in a spread": "散开扔出 4 个路锥",
   "Fling 5 pies at once": "一次扔 5 个派",
-  "Spend mag · beam deals ammo ×10 · slows 50% for 3s": "用光弹匣 · 光束伤害 = 子弹数 ×10 · 变慢一半 3 秒",
+  "Whole magazine in one huge ice ball · ammo ×20 damage · freezes 2.5 s": "整匣子弹变成一个大冰球 · 伤害 = 子弹数 ×20 · 冻住 2.5 秒",
   "3s · fire rate doubled": "3 秒 · 射速翻倍",
   "Lightning Shotgun": "闪电霰弹枪",
   "Slow orb · aura roots 1s · direct roots 3s": "慢速光球 · 光圈定住 1 秒 · 直接打中定住 3 秒",
@@ -342,7 +342,6 @@ I18N.add({
   // SKINS
   "White armour, a black visor, and your team's colour on the shoulders and chest.": "白盔甲、黑面罩，肩膀和胸口是你队伍的颜色。",
   // SPECIAL_PROJECTILE_SPECS
-  "Cryo Beam": "冰冻光束",
   "Static Field": "静电场",
   "Vehicle Gun": "车载机枪",
   // ROUND4_GUN_SKINS

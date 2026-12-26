@@ -138,6 +138,7 @@ const BODY_AT_REST = {
 const _toThem = new THREE.Vector3(), _ahead = new THREE.Vector3();
 let _personTurn = 0;
 function limbTime(mesh, dt) {
+  if (mesh._ice?.block) return 0;                                                          // (in a block of ice nobody moves: ice.js)
   mesh._limbDt = (mesh._limbDt || 0) + dt; mesh._limbTurn ??= _personTurn++ % 3;
   _toThem.subVectors(mesh.position, camera.position); const far = _toThem.length();
   gunFromAfar(mesh, far > (mesh._gun?._isFar ? FAR_GUN_FROM - 3 : FAR_GUN_FROM));
@@ -147,7 +148,7 @@ function limbTime(mesh, dt) {
 }
 // A bot makes up its mind in an instant; its body takes a moment to come round (half a turn in about a third of a second).
 function turnBody(mesh, dt) {
-  if (mesh._turnTo === undefined || mesh._ragdoll || mesh._finisher) return;
+  if (mesh._turnTo === undefined || mesh._ragdoll || mesh._finisher || mesh._ice?.block) return;
   const d = mesh._turnTo - mesh.rotation.y, left = Math.atan2(Math.sin(d), Math.cos(d)), most = Math.min(14, Math.abs(left) * 12 + 2) * dt;
   mesh.rotation.y += Math.max(-most, Math.min(most, left));
 }

@@ -313,8 +313,18 @@
       victim._simRadSource=attacker;
       showRadiation(victim.id,victim._simRadiation.stacks);
     }
+    iceIn(victim,attacker,amount,id);
     if(players[victim.id])players[victim.id].hp=victim.hp;
     if(victim.hp<=0){victim.dead=true;victim._simKillingWeapon=id;_killInfo[victim.id]={weapon:id,killer:attacker.id};}
+  }
+  // A ball of ice (cold.js) makes slow, at 100 it freezes, and the Cyroclasm's shells reach whoever stands round the one they strike.
+  function iceIn(victim,attacker,amount,id){
+    const I=projectileWeaponSpec(id==='freeze_ray'?'frost_blaster':id)?.iceBall;if(!I)return;
+    if(I.splash&&id!==I.splash)for(const other of gameBots)if(other!==victim&&!other.dead&&other.team===victim.team&&Math.hypot(other.x-victim.x,other.z-victim.z)<I.radius&&Math.abs((other.y||0)-(victim.y||0))<3)
+      damage(other,attacker,amount*getClientWeaponDamage(I.splash)/getClientWeaponDamage(id),I.splash);
+    victim._chillUntil=now()+I.slow;if(now()<(victim._simIceFree||0))return;
+    victim._simCold=Math.max(0,(victim._simCold||0)-(now()-(victim._simColdAt||0))*ICE.thaws/1000)+I.cold;victim._simColdAt=now();
+    if(victim._simCold>=100){victim._simCold=0;victim._stunUntil=now()+I.freeze;victim._simIceFree=victim._stunUntil+ICE.immune;}
   }
   function shotDamage(bot,item,base){
     let amount=base;
@@ -368,6 +378,7 @@
     mesh.position.copy(point);mesh.position.y+=smoke?1.3:.08;if(!smoke)mesh.rotation.x=-Math.PI/2;scene.add(mesh);
     effects.push({bot,u,mesh,point:point.clone(),radius,start:clock,end:clock+(u.burnDur||u.turretDur||u.swarmDur||(u.mineRadius||u.claymoreRadius?60000:6000)),next:clock+500});
   }
+  const iceThrown=(id,amount)=>{const w=projectileWeaponSpec(id);return{id,damage:amount,radius:w.iceBall.radius,bulletSpeed:w.bulletSpeed,bulletColor:w.bulletColor};};
   function throwProjectile(bot,u,enemy){
     const mesh=new THREE.Mesh(new THREE.SphereGeometry(u.lightning?.38:.17,10,8),new THREE.MeshPhongMaterial({color:u.bulletColor||0x6b8750,emissive:u.lightning?0x77bbff:0,emissiveIntensity:u.lightning?1:0}));
     const from=new THREE.Vector3(bot.x,(bot.y||0)+1.2,bot.z),to=new THREE.Vector3(enemy.x,enemy.y||0,enemy.z),d=from.distanceTo(to);
@@ -394,7 +405,7 @@
       if(u.airBlast){area(bot,new THREE.Vector3(bot.x,bot.y||0,bot.z),u.range||13,0,u.id,u.pushVel||24,u.launchVel||8);}
       else if(u.grapple){stepToward(bot,(enemy.x-bot.x)/Math.max(.1,d),(enemy.z-bot.z)/Math.max(.1,d),Math.max(0,d-2));}
       else if(u.blink){stepToward(bot,(enemy.x-bot.x)/Math.max(.1,d),(enemy.z-bot.z)/Math.max(.1,d),Math.min(u.blink,Math.max(0,d-2)));}
-      else throwProjectile(bot,u,enemy);
+      else throwProjectile(bot,u.id==='freeze_ray'?iceThrown('frost_blaster',u.damage):u,enemy);
     }
     bot._simUtilityUses--;bot._simUtilityAt=clock+Math.max(900,u.cooldown||5000);
   }
@@ -488,7 +499,7 @@
           else if(ab.type==='ball_lightning')throwProjectile(bot,{id:'storm_bloom_ball',damage:100,radius:.9,stunDur:3000,lightning:true,bulletSpeed:6,bulletColor:0x88bbff},enemy);
           else if(ab.type==='javelin_volley')throwProjectile(bot,{id:item.id,damage:item.damage,radius:5,skystrike:true,bulletColor:0xffbb66},enemy);
           else if(ab.type==='cyro_laser'){
-            gunShot(bot,enemy,item,'cyroclasm_laser',bot.botAmmo*10);bot.botAmmo=0;bot.reloadFrom=now();bot.reloadUntil=now()+(item.reloadTime||3000);bot.botAmmo=bot.botMag;enemy.frostSlow=now()+3000;
+            throwProjectile(bot,iceThrown('cyroclasm_laser',Math.min(200,bot.botAmmo*20)),enemy);bot.reloadFrom=now();bot.reloadUntil=now()+(item.reloadTime||3000);bot.botAmmo=bot.botMag;
           }else if(ab.type==='hellfire_core'){
             if((bot._simCores||0)<3){bot._simCores=(bot._simCores||0)+1;zone(bot,{id:'molotov',burnDps:12,burnDur:5000,burnRadius:3.2,bulletColor:0xff6633},new THREE.Vector3(enemy.x,enemy.y||0,enemy.z));}
           }else if(ab.damage!=null||ab.radius){

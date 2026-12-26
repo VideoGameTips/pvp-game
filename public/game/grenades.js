@@ -578,43 +578,6 @@ socket.on('blackHole', data => {
   spawnBlackHole(new THREE.Vector3(data.x, data.y, data.z), false, data.ownerId, data.sputnik === true);
 });
 
-// ── 🧊 FROZEN (the Freeze Ray) ──────────────────────────────────────────────────────────────────────────────────────────
-// The server counts the cold and says when someone freezes. Frozen: rooted for the duration (they can still turn and
-// shoot), sealed in a block of ice everyone can see, and -- the point of it -- the server deals +50% to them from
-// every other weapon until it thaws. The block cracks and shatters when it ends.
-function showIceBlock(pid, ms) {
-  const mesh = remoteMeshes[pid];
-  if (!mesh) return;
-  if (mesh._iceBlock) { mesh.remove(mesh._iceBlock); mesh._iceBlock.geometry.dispose(); mesh._iceBlock.material.dispose(); }
-  const ice = new THREE.Mesh(new THREE.BoxGeometry(1.0, 2.0, 1.0),
-    new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.42, depthWrite: false, blending: THREE.AdditiveBlending }));
-  ice.position.y = 1.0; mesh.add(ice); mesh._iceBlock = ice;
-  spawnAbilityAOEFX(mesh.position.clone().setY(mesh.position.y + 0.9), 1.1, 0xbdf3ff);
-  setTimeout(() => {
-    if (mesh._iceBlock !== ice) return;
-    mesh.remove(ice); ice.geometry.dispose(); ice.material.dispose(); mesh._iceBlock = null;
-    spawnAbilityAOEFX(mesh.position.clone().setY(mesh.position.y + 0.9), 1.6, 0xffffff);
-    playSoundEvent('freeze_shatter', { position: mesh.position.clone(), volume: 0.8, minGap: 100 });
-  }, ms);
-}
-socket.on('frozen', data => {
-  if (!data || inLobby || !(data.ms > 0)) return;
-  const ms = Math.min(5000, data.ms), now = Date.now();
-  if (data.targetId === myId) {
-    if (isDead) return;
-    playerRootedUntil = Math.max(playerRootedUntil, now + ms);
-    chillPlayer(ms + 800);                                          // and a slow after the thaw: it does not release you at full speed
-    flashScreen('rgba(170,225,255,0.5)', 600);
-    showAnnouncement('FROZEN', 'You are an ice block: heavy hits shatter you', '#bdf3ff', Math.max(600, ms - 200));
-    playSoundEvent('freeze_shatter', { volume: 0.6, minGap: 100 });
-    return;
-  }
-  const bot = resolveBot(data.targetId);
-  if (bot && !bot.dead) bot._rootUntil = Math.max(bot._rootUntil || 0, now + ms);
-  showIceBlock(data.targetId, ms);
-  if (data.shooterId === myId) showAnnouncement('FROZEN', 'Hit it hard: +50% damage', '#bdf3ff', 900);
-});
-
 function getSupportRadius(item) {
   const radii = { smoke: 9, confetti_cannon: 3, moon_mine: 5.5, rubber_duck: 3.5, black_hole_seed: 7, glitch_cube: 4 };
   return radii[item.id] || 4;

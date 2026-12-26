@@ -845,7 +845,7 @@ const INSTAKILL_HS_WEAPONS = new Set(['srx', 'railgun', 'lever', 'railgun_ab']);
 const ELECTRIC_WEAPONS = new Set(['arc_rifle','arc_torrent','taser','pistol','shock_baton','storm_core','revolver','freeze_gun','coilgun','plasma_carbine','storm_bloom','storm_bloom_ball','storm_bloom_aura','gatecrasher_beam']);
 const FIRE_WEAPONS     = new Set(['flamethrower','hellfire','hellfire_burn','hellfire_pool','firework_launcher','sg8','fire_axe','fire_poker','thermite','molotov']);
 const GRAVITY_WEAPONS  = new Set(['gravity_launcher','gravity_hammer','gravity_paint','event_horizon','magnetar','void_harvester','black_hole_seed']);
-const FROST_WEAPONS    = new Set(['freeze_gun','frost_blaster','abs_zero','cyroclasm','cyroclasm_laser']);
+const FROST_WEAPONS    = new Set(['freeze_gun','frost_blaster','abs_zero','cyroclasm','cyroclasm_splash','cyroclasm_laser']);
 const BOT_STUN_ON_HIT_WEAPONS = new Set(['arc_torrent']);
 // Taser hits PLANT the target (no walking) but leave it free to turn and shoot:
 // a full stun skipped the bot's whole AI, so a wired player could never answer.
@@ -1023,23 +1023,11 @@ function emitHit(pid, bulletId, weaponId, hitWorldPos, headshot = false, opts = 
     showAnnouncement('CHARGED', 'Next shot: 100 dmg', '#cc66ff', 800);
     updateSwitchbladeHUD();
   }
-  // ❄️ Ice weapons chill on hit — the Frost Blaster was the only one that did,
-  // which made the cryo weapons cosmetic. Every ice-kind projectile now bleeds
-  // the target's speed; frostSlow is 100 = full speed, 0 = frozen solid.
-  const _hitKind = projectileKind(weaponId, WEAPONS.find(w => w.id === weaponId));
-  if (_hitKind === 'ice' && weaponId !== 'frost_blaster') {
-    const bot = resolveBot(pid);
-    if (bot && !bot.dead) {
-      if (weaponId === 'cyroclasm' || weaponId === 'cyroclasm_laser') {
-        // Cyroclasm chills; it does not stack. Sixteen shots a second at -8 each used to freeze a target
-        // solid inside a second. Now a hit just keeps the chill alive for a moment more.
-        bot._chillUntil = Date.now() + (weaponId === 'cyroclasm_laser' ? 2500 : CHILL_MS);
-      } else {
-        const chill = 8;
-        bot.frostSlow = Math.max(0, (bot.frostSlow || 100) - chill);
-      }
-      spawnAbilityAOEFX(hitWorldPos ? hitWorldPos.clone() : mesh.position.clone(), 0.5, 0x9fe8ff);
-    }
+  // ❄️ A ball of ice makes slow and freezes (cold.js). The Freeze Gun's shots each take 8 off a bot's speed (100 is all of it, 0 frozen through); a real player is slow for a moment (their own screen sees to it).
+  iceHits(pid, weaponId);
+  if (projectileKind(weaponId, WEAPONS.find(w => w.id === weaponId)) === 'ice') {
+    const bot = resolveBot(pid); if (bot && !bot.dead) bot.frostSlow = Math.max(0, (bot.frostSlow || 100) - 8);
+    if (mesh) window.PVP_ICE?.strike(hitWorldPos ? hitWorldPos.clone() : mesh.position.clone().setY(mesh.position.y + 1), null, .7);
   }
   if (weaponId === 'storm_bloom_ball') _applyRootToTarget(pid, 3000, 0x9fe8ff);
   else if (weaponId === 'storm_bloom_aura') _applyRootToTarget(pid, 1000, 0x9fe8ff);

@@ -434,11 +434,11 @@ socket.on('playerHit', data => {
   if (data.targetId === myId && !isDead) {
     if (data.weapon === 'storm_bloom_ball') playerRootedUntil = Math.max(playerRootedUntil, Date.now() + 3000);
     else if (data.weapon === 'storm_bloom_aura') playerRootedUntil = Math.max(playerRootedUntil, Date.now() + 1000);
-    else if (data.weapon === 'cyroclasm_laser') {
-      chillPlayer(2500);
-      rootPlayer(3000);
-    }
+    else if (projectileWeaponSpec(data.weapon)?.iceBall) chillPlayer(projectileWeaponSpec(data.weapon).iceBall.slow);
+    else if (projectileKind(data.weapon) === 'ice') chillPlayer();                 // (the Freeze Gun)
   }
+  if (data.shooterId !== myId) iceHits(data.targetId, data.weapon);                // somebody else's ice: it shows on whoever it hit
+  if (data.shattered) iceIsHit(data.targetId);
   if (data.shooterId === myId && data.shattered) {                   // you hit something frozen with something heavier than the ray
     showAnnouncement('SHATTER', '+50% damage', '#bdf3ff', 500);
     playSoundEvent('freeze_shatter', { volume: 0.7, minGap: 120 });
@@ -872,7 +872,7 @@ function updateRemoteInterp() {
       const airborne = Math.max(0, eyeAboveGround - poseEye);
       mesh.position.y = groundY + airborne;
     }
-    mesh.rotation.y = rot + Math.PI;
+    if (!mesh._ice?.block) mesh.rotation.y = rot + Math.PI;                              // (whoever stands in the ice may look round: the block does not turn)
   }
 }
 socket.on('posUpdate', positions => {

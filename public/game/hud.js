@@ -475,7 +475,7 @@ const CLIENT_WEAPON_DAMAGE = Object.fromEntries([
   ['singularity', 90], ['rotten_potato', 40], ['sticker_bomb', 35],
   ['chain_pull', 60], ['airburst', 95], ['toxin_dart', 30], ['blind_flash', 0],
   ['gatecrasher_slug', 40], ['gatecrasher_beam', 40],
-  ['cyroclasm_laser', 10], ['storm_bloom_ball', 100], ['storm_bloom_aura', 10],
+  ['cyroclasm_splash', 55], ['cyroclasm_laser', 10], ['storm_bloom_ball', 100], ['storm_bloom_aura', 10],
   ['hellfire_burn',7],['hellfire_pool',10],
   ['switchblade_charged', 100],
   ['lancer_blade', 50],   // ⚔️ Lancer bayonet-charge hit (main shot uses the WEAPONS 'lancer' damage)
@@ -618,14 +618,10 @@ function applyBotDamageToPlayer(weaponId, botId, damageOverride, reflectedDamage
   if (!reflectedDamage && adminCheats.godMode && currentUser?.isAdmin) { flashHitIndicator(); return; }
   // ❄️⚡ The same effects, pointed at us. Ice bleeds our speed on top of its
   // damage; energy whites out the screen for a moment. Both fall through to the
-  // normal damage path below — only the Frost Blaster above deals no HP.
+  // normal damage path below.
   {
     const k = projectileKind(weaponId, WEAPONS.find(w => w.id === weaponId));
-    if (k === 'ice' && !isDead) {
-      if (weaponId === 'frost_blaster') { /* the Freeze Ray chills through the server's 'frozen' event, not this */ }
-      else if (weaponId === 'cyroclasm' || weaponId === 'cyroclasm_laser') chillPlayer();   // a chill, not a stack
-      else playerFrostSlow = Math.max(0, playerFrostSlow - 8);
-    }
+    if (k === 'ice' && !isDead) playerFrostSlow = Math.max(0, playerFrostSlow - 8);      // (the balls of ice: iceBursts in cold.js)
   }
   // 🎨 Weapon-specific vision effect (paintball splatter, etc.) on top of the normal flash.
   {
@@ -634,10 +630,6 @@ function applyBotDamageToPlayer(weaponId, botId, damageOverride, reflectedDamage
   }
   if (weaponId === 'storm_bloom_ball') playerRootedUntil = Math.max(playerRootedUntil, Date.now() + 3000);
   else if (weaponId === 'storm_bloom_aura') playerRootedUntil = Math.max(playerRootedUntil, Date.now() + 1000);
-  else if (weaponId === 'cyroclasm_laser') {
-    chillPlayer(2500);
-    rootPlayer(3000);
-  }
   // Frost-freeze death routes via this function with a special weapon ID
   if (weaponId === 'frost_freeze') {
     if (isDead) return;

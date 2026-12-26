@@ -168,7 +168,7 @@ function updateMovement(dt, socialBlocked = false) {
   const fireBoost = (activeSlot==='primary'||activeSlot==='secondary')&&currentWeapon?.heldMoveBoost ? currentWeapon.heldMoveBoost : (shooting && currentWeapon && currentWeapon.moveBoost
                      && (activeSlot === 'primary' || activeSlot === 'secondary'))
                     ? currentWeapon.moveBoost : 1;
-  const rootMult = Date.now() < playerRootedUntil ? 0 : 1;
+  const rootMult = Date.now() < playerRootedUntil || iceHolds() ? 0 : 1;
   const minigunBraceMult = minigunBraced() ? MINIGUN_BRACE_MOVE : 1;                   // braced: half speed (it used to be rooted)
   const speedMult = baseSpeedMult * (adrenalineActive ? 1.6 : 1) * frostMult * rootMult * minigunBraceMult * adminSpeedMult * crouchMult * slideMult * fireBoost * _gimSlowNow() * (window.PVP_SWAP_PORTALS?.speedMult?.() ?? 1) * (modeRules().pace?.() ?? 1);
   // Drop the camera when crouching / sliding (eased)

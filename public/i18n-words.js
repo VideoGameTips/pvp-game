@@ -37,7 +37,7 @@ I18N.add({
   'You are out': '你出局了', '{n} still in it': '还剩 {n} 人', 'Watching {name}': '正在看 {name}',
   'RECHARGING': '充能中', 'REUSABLE': '能再用', 'Waiting for next round': '等下一回合', 'You\'re out of lives — spectating': '命用完了，先看别人打', 'The Warden wins...': '典狱长赢了……',
   'YOU FELL': '你掉下去了', 'Off the edge of the map': '掉出了地图', 'RING OUT': '出界', 'You left the arena': '你离开了场地', 'Your grenade exploded in your hand': '手雷在你手里炸了',
-  'INTERACT': '互动', 'You are an ice block: heavy hits shatter you': '你冻成了冰块，重重一下就会碎', 'Hit it hard: +50% damage': '用力打：伤害 +50%', 'BLAST SURF': '踩着爆炸滑行', 'no gun yet': '还没有枪',
+  'INTERACT': '互动', 'Keep tapping to break the ice': '连着按，把冰敲碎', 'Cryo Launcher': '冰球发射器', 'Hit it hard: +50% damage': '用力打：伤害 +50%', 'BLAST SURF': '踩着爆炸滑行', 'no gun yet': '还没有枪',
   'ROUND WON': '这回合赢了', 'ROUND LOST': '这回合输了', 'NEW ITEMS': '换新装备', 'You: {what}': '你拿到：{what}', '{what} (melee)': '{what}（近战）', '{what} (utility)': '{what}（道具）', 'CLEAR!': '清完了！', 'YOU ARE ZOMBIE': '你是丧尸',
   'YOU ARE HUMAN': '你是人类', 'THE RAID': '进攻', 'ROOF': '楼顶', 'CALLING IT IN': '正在呼叫', 'TAKE THE RADIO': '拿起电台',
   'ZOMBIE SURVIVAL': '丧尸求生', 'DEFLECT': '弹开子弹', 'Shots bounce back: wait it out': '子弹会弹回来，先等一等', 'OVERRUN': '守不住了', 'Hold the farmhouse · your team is with you': '守住农庄 · 队友和你在一起',

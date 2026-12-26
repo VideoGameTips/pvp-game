@@ -39,6 +39,7 @@ window.PVP_SPECKS = (() => {
       for (let i = 0; i < 60; i++) { const a = some() * 6.283, d = m * (.1 + .8 * some()); g.fillStyle = `rgba(12,9,7,${.2 + .4 * some()})`; g.beginPath(); g.arc(m + Math.cos(a) * d, m + Math.sin(a) * d, 1 + 2.4 * some(), 0, 7); g.fill(); }
     }, 256) },
   });
+  const more = kinds => Object.assign(SHAPES, kinds);                                                     // (what a file fetched later brings along: ice.js)
   const sorts = new Map(), M = new THREE.Matrix4(), T = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(), where = new THREE.Vector3(), way = new THREE.Vector3(), C = new THREE.Color();
   const Z = new THREE.Vector3(0, 0, 1), ROLL = new THREE.Quaternion(), YOU = new THREE.Quaternion();
   function sort(shape, glow) {
@@ -82,7 +83,7 @@ window.PVP_SPECKS = (() => {
   }
   const clear = () => { for (const { mesh, live } of sorts.values()) { live.length = 0; mesh.count = 0; } };
   const ready = () => { for (const shape in SHAPES) { sort(shape, false); sort(shape, true); } };       // (there before the first one flies: map-loader.js)
-  return { add, tick, clear, ready, pictureOf: shape => sort(shape, false).mesh.material.map, count: () => [...sorts.values()].reduce((n, k) => n + k.live.length, 0) };
+  return { add, more, tick, clear, ready, pictureOf: shape => sort(shape, false).mesh.material.map, count: () => [...sorts.values()].reduce((n, k) => n + k.live.length, 0) };
 })();
 
 // ── Wet rounds ───────────────────────────────────────────────────────────────────

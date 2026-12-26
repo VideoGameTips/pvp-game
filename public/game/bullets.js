@@ -82,7 +82,7 @@ const PROJECTILE_KIND_BY_ID = {
   throwing_knives:'knife', throwing_axes:'axe', boomerang:'boomerang',
   traffic_cone:'cone', cream_pie:'pie',
   flamethrower:'flame', hellfire:'flame', hellfire_burn:'flame', hellfire_pool:'flame',
-  freeze_gun:'ice', abs_zero:'ice', frost_blaster:'ice',
+  freeze_gun:'ice', abs_zero:'ice', frost_blaster:'iceball', cyroclasm:'iceball', cyroclasm_splash:'iceball', cyroclasm_laser:'iceball',
   paintball:'paintball', glassmaker:'blob', gravity_paint:'blob',
   foam_cannon:'blob', sticker_blaster:'blob',
   taser:'spark', arc_rifle:'spark', arc_torrent:'spark', storm_core:'spark',
@@ -98,12 +98,12 @@ const PROJECTILE_KIND_BY_ID = {
   event_horizon:'void',
   quantum_repeater:'phase',
   cycler:'energy', laser_pointer:'energy', gatecrasher_beam:'beam',
-  cyroclasm_laser:'icebeam', storm_bloom_ball:'ball_lightning', storm_bloom_aura:'spark',
+  storm_bloom_ball:'ball_lightning', storm_bloom_aura:'spark',
   airburst_projector:'grenade',
 };
 const SPECIAL_PROJECTILE_SPECS = {
   gatecrasher_beam: { id: 'gatecrasher_beam', type: 'Beam', bulletSpeed: 220, bulletColor: 0x88ccff, bulletSize: 0.07, bounce: { maxBounces: 1, speedMult: 1.0 } },
-  cyroclasm_laser: { id: 'cyroclasm_laser', type: 'Cryo Beam', bulletSpeed: 260, bulletColor: 0xbdf3ff, bulletSize: 0.08 },
+  cyroclasm_laser: { id: 'cyroclasm_laser', type: 'Cryo Launcher', bulletSpeed: 17, maxRange: 60, flightMs: 4600, bulletColor: 0xbdf3ff, bulletSize: 0.72, iceBall: { radius: 8, cold: 100, freeze: 2500, slow: 3400, ground: 6000, near: 4 } },      // (Cryo Dump, cold.js)
   storm_bloom_ball: { id: 'storm_bloom_ball', type: 'Ball Lightning', bulletSpeed: 18, bulletColor: 0x9fe8ff, bulletSize: 0.22, maxRange: 42 },
   storm_bloom_aura: { id: 'storm_bloom_aura', type: 'Static Field', bulletSpeed: 0, bulletColor: 0x9fe8ff, bulletSize: 0.12 },
 };
@@ -133,9 +133,10 @@ const PROJECTILE_SPEED_SCALE = {
   void:   0.58,
   shock:  0.55,   // a wave through the ground
   flare:  0.45,   // you are meant to watch it arc
+  iceball: 1 / BULLET_SPEED_MULTIPLIER,      // (its bulletSpeed is what it is, in metres a second)
 };
 // Kinds that detonate on impact rather than simply hitting.
-const EXPLOSIVE_KINDS = new Set(['rocket', 'grenade']);
+const EXPLOSIVE_KINDS = new Set(['rocket', 'grenade', 'iceball']);
 // Some kinds were specified relative to A BULLET rather than to their own
 // bulletSpeed — "arrows fly at 0.98x" means 0.98x of a rifle round, not 0.98x of
 // whatever the crossbow happened to be tuned to (68, which would have left the
@@ -876,39 +877,33 @@ function _iceTexture() {                                                        
   return _iceTex = new THREE.CanvasTexture(c);
 }
 let _frostEl = null, _frostTex = null, _frostTimer = 0;
-function _frostTexture() {                                                              // frost grown in from the edges of a screen: a white-blue vignette and ferns of ice along the rim
+function _frostTexture() {                                                              // a window in winter: white at the rim, grown inwards in needles and feathers, clear in the middle
   if (_frostTex) return _frostTex;
-  const W = 640, H = 360, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
-  const g = x.createRadialGradient(W / 2, H / 2, H * 0.28, W / 2, H / 2, W * 0.62);
-  g.addColorStop(0, 'rgba(200,238,255,0)'); g.addColorStop(0.55, 'rgba(190,232,255,0.22)'); g.addColorStop(0.82, 'rgba(225,246,255,0.62)'); g.addColorStop(1, 'rgba(248,253,255,0.92)');
-  x.fillStyle = g; x.fillRect(0, 0, W, H);
-  x.lineCap = 'round';
-  const fern = (px, py, ang, len, depth) => {                                           // a stem with side branches, each shorter
-    const ex = px + Math.cos(ang) * len, ey = py + Math.sin(ang) * len;
-    x.beginPath(); x.moveTo(px, py); x.lineTo(ex, ey); x.stroke();
-    if (depth <= 0 || len < 5) return;
-    for (let k = 1; k <= 3; k++) { const f = k / 3.4, bx = px + (ex - px) * f, by = py + (ey - py) * f; fern(bx, by, ang + 0.75, len * 0.38, depth - 1); fern(bx, by, ang - 0.75, len * 0.38, depth - 1); }
-  };
-  for (let i = 0; i < 90; i++) {
-    const side = Math.floor(Math.random() * 4), u = Math.random();
-    const [px, py, ang] = side === 0 ? [u * W, 0, Math.PI / 2] : side === 1 ? [u * W, H, -Math.PI / 2] : side === 2 ? [0, u * H, 0] : [W, u * H, Math.PI];
-    x.strokeStyle = `rgba(255,255,255,${0.35 + Math.random() * 0.4})`; x.lineWidth = 0.8 + Math.random() * 1.4;
-    fern(px, py, ang + (Math.random() - 0.5) * 0.9, 22 + Math.random() * 46, 2);
+  const W = 960, H = 540, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), some = (a, b) => a + Math.random() * (b - a);
+  const g = x.createRadialGradient(W / 2, H / 2, H * .34, W / 2, H / 2, W * .6);
+  g.addColorStop(0, 'rgba(214,240,255,0)'); g.addColorStop(.5, 'rgba(220,242,255,.2)'); g.addColorStop(.78, 'rgba(232,248,255,.6)'); g.addColorStop(1, 'rgba(250,254,255,.96)');
+  x.fillStyle = g; x.fillRect(0, 0, W, H); x.lineCap = 'round';
+  const needle = (px, py, a, long, wide, o) => { x.lineWidth = wide; x.strokeStyle = `rgba(255,255,255,${o})`; x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(a) * long, py + Math.sin(a) * long); x.stroke(); };
+  for (let i = 0; i < 900; i++) {
+    const t = some(0, 6.2832), k = Math.min(W / 2 / Math.max(1e-6, Math.abs(Math.cos(t))), H / 2 / Math.max(1e-6, Math.abs(Math.sin(t)))) * (1 - Math.random() ** 2.2 * .34), px = W / 2 + Math.cos(t) * k, py = H / 2 + Math.sin(t) * k;
+    const a = t + Math.PI + some(-.5, .5), long = some(10, 46), o = some(.12, .5); needle(px, py, a, long, some(.5, 1.5), o);
+    if (i % 2) for (let n = 0; n < 6; n++) { const u = some(.2, 1); needle(px + Math.cos(a) * long * u, py + Math.sin(a) * long * u, a + (n % 2 ? 1 : -1) * some(.7, 1.1), long * some(.12, .3), .6, o); }
   }
   _frostTex = c.toDataURL('image/png');
   return _frostTex;
 }
-function _frostEdge(ms = 1300) {                                                        // frost over the edge of YOUR screen for a moment (when somebody's Frost skin hits you): in fast, out slow; nothing more, it does not slow you
-  const k = Math.min(1, typeof gameplaySettingMult === 'function' ? gameplaySettingMult('screenFx') : 1);
-  if (!(k > 0)) return;
+function frostPane(much, ms) {                                                           // ...over the edge of YOUR screen: how much of it (0 to 1), and how long it takes to come or go
+  const k = much * Math.min(1, typeof gameplaySettingMult === 'function' ? gameplaySettingMult('screenFx') : 1); clearTimeout(_frostTimer);
   if (!_frostEl) {
+    if (!(k > 0)) return;
     _frostEl = document.createElement('div'); _frostEl.id = 'frost-edge';
-    _frostEl.style.cssText = `position:fixed;inset:0;pointer-events:none;z-index:998;opacity:0;background:url(${_frostTexture()}) center/100% 100% no-repeat;`;
+    _frostEl.style.cssText = `position:fixed;inset:0;pointer-events:none;z-index:7;opacity:0;background:url(${_frostTexture()}) center/100% 100% no-repeat;`;
     document.body.appendChild(_frostEl);
   }
-  clearTimeout(_frostTimer);
-  _frostEl.style.transition = 'opacity 120ms ease-out'; _frostEl.style.opacity = String(k);
-  _frostTimer = setTimeout(() => { if (_frostEl) { _frostEl.style.transition = `opacity ${Math.round(ms * 0.7)}ms ease-in`; _frostEl.style.opacity = '0'; } }, Math.round(ms * 0.3));
+  _frostEl.style.transition = `opacity ${Math.round(ms)}ms ease-${k > 0 ? 'out' : 'in'}`; _frostEl.style.opacity = String(k);
+}
+function _frostEdge(ms = 1300) {                                                        // for a moment (when somebody's Frost skin hits you): in fast, out slow; nothing more, it does not slow you
+  frostPane(1, 120); _frostTimer = setTimeout(() => frostPane(_frostMuch, ms * .7), Math.round(ms * .3));
 }
 function _hackDigits(pos, n, spread, up, life, size, style = 'hack') {
   const S = HIT_STYLES[style] || HIT_STYLES.hack;
@@ -1014,7 +1009,7 @@ function makeBulletMesh(color, size, weaponId, own, lookArg) {
   if (kind === 'apex_dark_matter') { const g = new THREE.Group(); g._apexTrail = true; return g; }
   if (kind === 'wave') return _buildWaveShot(color, r);
   if (kind === 'legend_arrow') return _buildLegendArrow(color, r);
-  if (kind === 'icebeam') return _shotLook('beam', color || 0xbdf3ff, Math.max(r, 0.075));
+  if (kind === 'iceball') return window.PVP_ICE?.ball(r, color) || _shotLook('ice', color, r * .5);
   if (kind === 'toy_brick') color = [0xd62b2b, 0x1f63c9, 0xf6c71d, 0x2e9e46][Math.floor(Math.random() * 4)];
   if (kind === 'bolt' && weaponId === 'harpoon_gun' && !look) color = 0xf5801a;                       // the harpoon's arrows have the orange vanes of the ones on the rack
   if (SHOT_LOOKS[kind]) return _shotLook(kind, color, r);

@@ -831,10 +831,7 @@ function fireHitscanShot(origin, dir, weaponId, wStats) {
   const range = wStats.hitscanRange || 70;
   const hit = _nearestAbilityRayHit(origin, dir, range, 0.6);
   const end = beamEnd(hit, origin, dir, range);
-  if (weaponId === 'frost_blaster') {                           // the Freeze Ray: a wide pale bolt, it only fires once
-    _spawnAbilityBeam(origin, end, 0x9fe8ff, 0.06, 260);
-    _spawnAbilityBeam(origin, end, 0xffffff, 0.020, 200);
-  } else _spawnAbilityBeam(origin, end, wStats.bulletColor || 0xff3333, 0.016, 90);
+  _spawnAbilityBeam(origin, end, wStats.bulletColor || 0xff3333, 0.016, 90);
   if (hit) {
     hurtFoe(hit.pid, hit.mesh, `hitscan_${myId}_${Date.now()}`, weaponId, hit.pos.clone(), undefined, undefined, hit);
     spawnHitParticle(hit.pos.clone());
@@ -893,7 +890,7 @@ function autoReloadSoon(pool, weapon) {
 }
 // A charged shot let go (railgun, crossbow): one round out of the gun, and the time it went; 0 if it cannot fire now.
 function spendChargedRound() {
-  if (!gameStarted || isDead || activeSlot !== 'primary' || equippedAbility(currentWeapon)?.type !== 'charge') return 0;
+  if (!gameStarted || isDead || helpless() || activeSlot !== 'primary' || equippedAbility(currentWeapon)?.type !== 'charge') return 0;
   const pool = weaponAmmo[currentWeaponIdx], now = Date.now();
   if (pool.ammo <= 0) { reloadOrClick(pool, currentWeapon); return 0; }
   if (reloading || now - lastShot < currentWeapon.fireRate) return 0;
@@ -942,32 +939,6 @@ function fireRailgunCharge() {
   }
   flashAbilityName(`${Math.round(t * 100)}% CHARGE · ${chargeDmg} DMG`);
   crossbowChargeStart = 0;
-}
-
-function doCyroclasmLaser(w, ab) {
-  const pool = weaponAmmo[currentWeaponIdx];
-  if (!pool || pool.ammo <= 0 || reloading) { abilityCDs[w.id] = 0; dryFire(); return; }
-  const spent = pool.ammo;
-  const dmg = Math.max(10, Math.min(300, spent * 10));
-  pool.ammo = 0; ammo = 0; updateAmmoHUD();
-  const origin = _abilityMuzzleOrigin(new THREE.Vector3(0, -0.08, -0.42));
-  const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
-  aimFromMuzzle(origin, dir);
-  const range = 72;
-  const hit = _nearestAbilityRayHit(origin, dir, range, 0.72);
-  const end = beamEnd(hit, origin, dir, range);
-  _spawnAbilityBeam(origin, end, 0xbdf3ff, 0.055, 220);
-  _spawnAbilityBeam(origin, end, 0xffffff, 0.018, 180);
-  spawnAbilityAOEFX(end.clone(), hit ? 1.2 : 0.55, 0xbdf3ff);
-  playWeaponSound('cyroclasm_laser', { baseWeapon: w, volume: 1.25 });
-  flashScreen('rgba(190,245,255,0.16)', 160);
-  kickWeaponVisual(w, 2);
-  socket.emit('shoot', { x: origin.x, y: origin.y, z: origin.z, dx: dir.x, dy: dir.y, dz: dir.z, weapon: 'cyroclasm_laser' });
-  if (hit) {
-    emitHit(hit.pid, `cyro_${myId}_${Date.now()}`, 'cyroclasm_laser', hit.pos, hit.headshot, { damageOverride: dmg, headMiss: hit.miss });
-    _applyRootToTarget(hit.pid, 3000, 0xbdf3ff);
-  }
-  setTimeout(() => { if (!reloading && pool.reserve > 0 && currentWeaponIdx >= 0 && currentWeapon?.id === 'cyroclasm') startReload(); }, 160);
 }
 
 function doBallLightning(w, ab) {

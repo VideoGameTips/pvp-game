@@ -1842,7 +1842,7 @@ if (ok && process.argv.includes('--combat-feedback')) {
       if (killfeedChain('a', 'killer', 1000) !== 1 || killfeedChain('b', 'killer', 11000) !== 2 || killfeedChain('c', 'killer', 21001) !== 1) issues.push('multi-kill window wrong');
       killfeedChain('killer', null, 21100);
       if (killfeedChain('d', 'killer', 21200) !== 1 || killfeedChain('killer', 'killer', 21300) !== 0) issues.push('death/self-kill did not reset streak');
-      if (!killfeedLaser('gatecrasher_beam') || !killfeedLaser('cyroclasm_laser') || !killfeedLaser('laser') || killfeedLaser('ak20') || killfeedLaser('taser')) issues.push('laser gag classification wrong');
+      if (!killfeedLaser('gatecrasher_beam') || killfeedLaser('cyroclasm_laser') || !killfeedLaser('laser') || killfeedLaser('ak20') || killfeedLaser('taser')) issues.push('laser gag classification wrong');
       for (const [weapon, info, self, want] of [
         ['rpg', {}, false, 'boom'], ['freeze_gun', {}, false, 'ice'], ['taser', {}, false, 'electric'],
         ['flamethrower', {}, false, 'fire'], [null, { cause: 'fall' }, false, 'fall'],
@@ -2413,13 +2413,13 @@ if (ok && process.argv.includes('--wraps')) {
 }
 
 if (ok && process.argv.includes('--status')) {
-  // Status effects: a chill is timed and does not stack, a root cannot be chained, a new round or a death leaves
-  // nothing of the last one behind (for you or for a bot), and the Freeze Ray (once the Frost Blaster) does its 5.
+  // Status effects: a chill is timed and does not stack, nobody is frozen again straight away, a new round or a death leaves
+  // nothing of the last one behind (for you or for a bot), and the Freeze Ray (once the Frost Blaster) does its 25.
   const issues = vm.runInThisContext(`(() => {
     const issues = [];
     const fb = WEAPONS.find(w => w.id === 'frost_blaster');
     const ray = SUPPORT_ITEMS.find(u => u.id === 'freeze_ray');
-    if (!fb || !fb.archived || fb.damage !== 5 || !ray || ray.damage !== 5) issues.push('the Freeze Ray should be a utility doing 5, with the Frost Blaster archived at the same: ' + (fb && fb.damage) + ' / ' + (ray && ray.damage));
+    if (!fb || !fb.archived || fb.damage !== 25 || !ray || ray.damage !== 25) issues.push('the Freeze Ray should be a utility doing 25, with the Frost Blaster archived at the same: ' + (fb && fb.damage) + ' / ' + (ray && ray.damage));
     const wasDead = isDead; isDead = false;
     try {
       clearPlayerStatusEffects();
@@ -2427,18 +2427,17 @@ if (ok && process.argv.includes('--status')) {
       for (let i = 0; i < 50; i++) chillPlayer();
       if (playerFrostSlow !== before) issues.push('a chill should not touch the frost slow');
       if (!(playerChillUntil > Date.now() && playerChillUntil - Date.now() <= CHILL_MS + 50)) issues.push('chill should be one short window, not a growing one');
-      rootPlayer(3000);
-      const first = playerRootedUntil;
-      if (!(first > Date.now())) issues.push('rootPlayer should root');
-      playerRootedUntil = 0;                       // pretend it just ended
-      rootPlayer(3000);
-      if (playerRootedUntil !== 0) issues.push('a root straight after a root should be ignored (no chaining)');
+      freezeMe(3000);
+      const end = frozenUntil;
+      if (!iceHolds() || !helpless() || !(end > Date.now())) issues.push('freezeMe should freeze');
+      freezeMe(9000);
+      if (frozenUntil !== end) issues.push('a freeze on top of a freeze should be ignored (no chaining)');
       // everything on at once, then cleared
       playerFrostSlow = 5; playerChillUntil = Date.now() + 9999; playerRootedUntil = Date.now() + 9999;
       playerFireUntil = Date.now() + 9999; _playerDot = { until: Date.now() + 9999, dps: 5, weaponId: 'flame_burn' };
       adrenalineUntil = Date.now() + 9999; nanoShieldUntil = Date.now() + 9999;
       clearPlayerStatusEffects();
-      if (playerFrostSlow !== 100 || playerChillUntil !== 0 || playerRootedUntil !== 0 || playerRootImmuneUntil !== 0
+      if (playerFrostSlow !== 100 || playerChillUntil !== 0 || playerRootedUntil !== 0 || iceHolds()
           || playerFireUntil !== 0 || _playerDot !== null || adrenalineUntil !== 0 || nanoShieldUntil !== 0) issues.push('clearPlayerStatusEffects left something behind');
       // dying clears it too
       playerFrostSlow = 5; playerFireUntil = Date.now() + 9999; _fxWasDead = false; isDead = true;
@@ -2477,8 +2476,8 @@ if (ok && process.argv.includes('--status')) {
   if (!/SPAWN_SHIELD_MS = 2500/.test(serverSrc2)) issues.push('server respawn shield should match the client (2500 ms)');
   const resetAt = serverSrc2.indexOf("socket.on('resetSelf'");
   if (!/shieldUntil: Date\.now\(\) \+ SPAWN_SHIELD_MS/.test(serverSrc2.slice(resetAt, serverSrc2.indexOf('socket.on(', resetAt + 20)))) issues.push('server resetSelf (a new round) gives no shield');
-  if (!/\bfrost_blaster: 5\b/.test(serverSrc2)) issues.push('the server should take 5 for a Freeze Ray hit, as the game and the wiki say');
-  console.log('status checks: freeze ray damage, chill, root chain guard, round/death/bot reset, respawn shield');
+  if (!/\bfrost_blaster: 25\b/.test(serverSrc2)) issues.push('the server should take 25 for a Freeze Ray hit, as the game and the wiki say');
+  console.log('status checks: freeze ray damage, chill, frozen once at a time, round/death/bot reset, respawn shield');
   if (issues.length) { ok = false; console.log(issues.join('\n')); }
 }
 

@@ -237,13 +237,15 @@ function bounceSlingshot(b, surfaceNormal, collider, point) {
 
 // 💢 A round that hits something leaves evidence it hit it: a dark spot for twelve seconds, flat on the surface and lifted just clear of it.
 function spawnImpactMark(pos, normal, b) {
+  if (isIcicle(b)) { PVP_ICE.mark(pos, normal); return; }
   if (PVP_SPLATS.leave(b, pos, normal)) return;                      // (paint and cream: specks.js)
   const size = Math.max(0.05, Math.min(0.26, (WEAPONS.find(x => x.id === b.weaponId)?.bulletSize || 0.041) * 2.2));
   PVP_SPECKS.add('hole', { at: pos.clone().addScaledVector(normal, 0.012), turn: new THREE.Quaternion().setFromUnitVectors(_UNIT_Z, normal), size, life: 12, hold: 0.82 });
   spawnImpactDebris(pos, normal, b.weaponId);
 }
 // What flies off where a round lands: sparks, or drops of what it is made of.
-function roundBursts(b, at) { if (!PVP_SPLATS.burst(b, at)) spawnHitParticle(at); }
+const isIcicle = b => !!window.PVP_ICE && !b.skinLook?.hit && projectileKind(b.weaponId) === 'ice';      // (the Freeze Gun's)
+function roundBursts(b, at) { if (isIcicle(b)) PVP_ICE.strike(at, null, .55); else if (!PVP_SPLATS.burst(b, at)) spawnHitParticle(at); }
 
 // Which face of a box a point landed on, so a mark lies flat against it
 // instead of standing at whatever angle the bullet happened to arrive.
@@ -685,11 +687,12 @@ function updateBullets(dt) {
     // What kind of round this is: looked up once, on its first frame.
     const spec = b._spec || (b._spec = projectileWeaponSpec(b.weaponId) || {});
     if (b._booms === undefined) b._booms = EXPLOSIVE_KINDS.has(projectileKind(b.weaponId, WEAPONS.find(w => w.id === b.weaponId)));
-    if (b._wave === undefined) { b._wave = spec.wave || null; b._grav = spec.gravSphere || null; b._cork = spec.corkscrew || null; b._beamR = spec.beamRadius || 0; }
+    if (b._wave === undefined) { b._wave = spec.wave || null; b._grav = spec.gravSphere || null; b._ice = spec.iceBall || null; b._cork = spec.corkscrew || null; b._beamR = spec.beamRadius || 0; }
     const maxAge = spec.linger?.ms || b._flightMs || spec.flightMs || (b.weaponId === 'frag' ? 3500 : b.ballLightning ? 4200 : 1800);
     if (b._cull) { removeBullet(); continue; }
     if (now - b.createdAt > maxAge) {
       if (b.isPaintBomb) triggerPaintExplosion(b.mesh.position.clone(), b);
+      if (b._ice) iceBursts(b, b.mesh.position.clone());
       removeBullet(); continue;
     }
     if (b.rest) continue;        // a pellet lying where it landed: nothing left to simulate
@@ -723,6 +726,7 @@ function updateBullets(dt) {
     if (b._wave) _waveStep(b, b._wave, now);
     _bpos.copy(b.mesh.position);
     if (b._grav) _gravPull(b, dt);                                                      // (the Gravity Cannon: it drags what is near it)
+    if (b._ice) iceFlies(b, _bulletPrevTrail.set(px0, py0, pz0));                       // (a ball of ice: cold comes off it, cold.js)
     if (b.visualOnly) {
       if(b.mesh._apexTrail)_emitApexTrail(_bulletPrevTrail.set(px0,py0,pz0),_bpos);
       continue;
@@ -844,6 +848,7 @@ function updateBullets(dt) {
           }
           if (bestT < Infinity && bestT <= wallHitT) {
             const at = new THREE.Vector3(px0 + tDx * bestT, py0 + tDy * bestT, pz0 + tDz * bestT);
+            if (b._ice) { iceBursts(b, at, null, myId); removeBullet(); continue; }
             if(b.mesh._apexTrail)_emitApexTrail(_bulletPrevTrail.set(px0,py0,pz0),at);
             roundBursts(b, at);
             // Shields and parry are judged HERE, when the round actually
@@ -878,7 +883,9 @@ function updateBullets(dt) {
           }
         }
         suppressionPass(b,px0,py0,pz0,tDx,tDy,tDz,wallHitT);
+        if (!b.isOwn && b._ice && iceTouches(b)) { iceBursts(b, _bpos.clone()); removeBullet(); continue; }
         if (wallHit && !b.isOwn) {
+          if (b._ice) { iceBursts(b, wallHitPt.clone().addScaledVector(wallHitNormal, .3), wallHitNormal.clone()); removeBullet(); continue; }
           if (b._grav && !b.botId) { _gravBoom(b, wallHitPt.clone().addScaledVector(wallHitNormal, 0.3)); removeBullet(); continue; }   // somebody else's sphere: you see it go off
           if (b._beamR && !b.botId) {                                              // somebody else's Energy Rifle: it rebounds on your screen too
             if (spec.bounce && (b.bouncesLeft == null ? spec.bounce.maxBounces : b.bouncesLeft) > 0) {
@@ -934,6 +941,7 @@ function updateBullets(dt) {
       for (const [pid, mesh] of Object.entries(remoteMeshes)) {
         if (b._beamR) break;
         if (b._pierced && b._pierced.has(pid)) continue;                     // a round that has already gone through this one does not hit it twice
+        if (b._ice && friendlyFireBlocked(pid, myId)) continue;               // (a ball of ice goes past your own side: it would go off in their faces)
         if (mesh._ragdoll && !players[pid]?.dead) {
           const hit = window.PVP_RAGDOLL?.hit(mesh, new THREE.Vector3(px0,py0,pz0), _bpos, bulletR);
           if (hit && (!bestHit || hit.t < bestHit.t)) bestHit = { pid, mesh, ...hit };
@@ -972,6 +980,7 @@ function updateBullets(dt) {
 
       if(window.PVP_FIELD_UTILITIES?.hitBullet(b,px0,py0,pz0,sx,sy,sz,Math.min(wallHitT,bestHit?.t??1))){removeBullet();continue;}
       if (wallHitPt && (!bestHit || wallHitT <= bestHit.t)) {
+        if (b._ice) { iceBursts(b, wallHitPt.clone().addScaledVector(wallHitNormal, .3), wallHitNormal.clone()); removeBullet(); continue; }
         if (b.isOwn && wallHitCollider?._vehicle) window.PVP_VEHICLES?.struck(wallHitCollider, b, wallHitPt);
         if(b.mesh._apexTrail)_emitApexTrail(_bulletPrevTrail.set(px0,py0,pz0),wallHitPt);
         if (b.weaponId==='harpoon_gun') window.PVP_TETHER_WEAPONS?.latch(b,wallHitPt);
@@ -1058,12 +1067,14 @@ function updateBullets(dt) {
       if (bestHit && !gatecrasherPiercesWalls(b.weaponId) && !hasLineOfSight(px0, pz0, bestHit.pos.x, bestHit.pos.z, py0, bestHit.pos.y)) {
         // There's a wall between the bullet origin and the target in 2D — reject the hit
         if (b._wave) continue;                                                // (a wide wave rolls on past somebody tucked round a corner)
+        if (b._ice) { iceBursts(b, new THREE.Vector3(px0, py0, pz0)); removeBullet(); continue; }
         roundBursts(b, _bpos);
         removeBullet();
         continue;
       }
 
       if (bestHit) {
+        if (b._ice) { iceBursts(b, bestHit.pos, null, bestHit.pid); removeBullet(); continue; }
         if (b._wave) bestHit.headshot = false;
         if(b.mesh._apexTrail)_emitApexTrail(_bulletPrevTrail.set(px0,py0,pz0),bestHit.pos);
         _bpos.copy(bestHit.pos); // use actual contact point
@@ -1126,6 +1137,7 @@ function updateBullets(dt) {
       const dx = _bpos.x - b.spawnX, dy = _bpos.y - b.spawnY, dz = _bpos.z - b.spawnZ;
       if (dx*dx + dy*dy + dz*dz > b.maxRange * b.maxRange) {
         if (b._grav) _gravBoom(b, b.mesh.position.clone());                           // a sphere at the end of its range goes off
+        if (b._ice) iceBursts(b, b.mesh.position.clone());
         removeBullet(); continue;
       }
     }

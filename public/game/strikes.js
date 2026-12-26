@@ -64,7 +64,7 @@ let _shotStampAt = 0;
 function tryShoot() {
   if (inLobby) return;   // 🛋️ the lobby's fists cannot hit, shoot or throw anything
   if (window.PVP_LOBBY_CASE?.active) return;
-  if (window.PVP_RAGDOLL?.controlling) return;
+  if (helpless()) return;
   if (window.PVP_UNDERWORLD?.paused) return;
   if (match && match.dice && match.dice.me && match.dice.me.rolling) return;   // 🎲 the dice are in your hand
   if (!equipReady()) { if (shooting) equipNudge(); return; }                   // ⏱️ it is still coming up
@@ -485,7 +485,7 @@ function beginSwingAnim(model, prof, cd, share, longest) {
 }
 function tryMelee() {
   if (inLobby) return;   // 🛋️ the lobby's fists cannot hit, shoot or throw anything
-  if (window.PVP_RAGDOLL?.controlling) return;
+  if (helpless()) return;
   if (window.PVP_BACKROOMS?.active && window.PVP_BACKROOMS.paused) return;
   if (batCrowdCharge || meleeSlam || meleeDash) return;
   if (!equipReady()) { equipNudge(); return; }   // ⏱️ it is still coming up
@@ -739,15 +739,6 @@ function firstGrappleSurface(origin, dir, range) {
   return best ? { point: best, kind } : null;
 }
 
-function fireFreezeRay(item) {
-  supportModels[selectedSupportIdx]?._cryoShot?.();
-  const w = WEAPONS.find(x => x.id === 'frost_blaster');
-  const origin = camera.position.clone();
-  const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
-  socket.emit('shoot', { x: origin.x, y: origin.y, z: origin.z, dx: dir.x, dy: dir.y, dz: dir.z, weapon: 'frost_blaster', projectileId: `local_${myId}_${Date.now()}_0` });
-  playWeaponSound('frost_blaster', { baseWeapon: w });
-  fireHitscanShot(origin, dir, 'frost_blaster', w);
-}
 function doGrappleHook(item) {
   const origin = camera.position.clone();
   const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
@@ -842,7 +833,7 @@ function doAirBlaster(item) {
 
 function trySupport() {
   if (inLobby) return;   // 🛋️ the lobby's fists cannot hit, shoot or throw anything
-  if (window.PVP_RAGDOLL?.controlling) return;
+  if (helpless()) return;
   if (!gameStarted || isDead) return;
   if (!equipReady()) { equipNudge(); return; }   // ⏱️ it is still coming up
   if (countdownActive) return;

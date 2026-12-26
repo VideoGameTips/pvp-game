@@ -485,9 +485,9 @@ const WEAPON_SAMPLES = {
   twin_burst:       { file: 'twinBurst', from: 0.00, len: 0.55, fade: 0.25, rate: [1.0, 1.0] },
   // the blast ("A single blast from ..." #4) is Storm Bloom's sound, and nobody's else but the hyper-elemental guns (Andy): the Storm Cannon, a slow lightning gun that is out of the shop, plays it lower. The fast elemental
   // guns (Freeze Gun, Frost Blaster, Flamethrower, Hellfire) fire every 35-110 ms: a 2 s blast on each shot would pile up, so they keep their own sound until a short cut of it is wanted.
-  cyroclasm:        { file: 'cryo', from: 0.00, len: 0.30, fade: 0.15, rate: [1.0, 1.0] },   // (a shot every 60 ms, so a short cut: as loud as the SMGs)
+  cyroclasm:        { file: 'cryo', from: 0.00, len: 0.48, fade: 0.20, rate: [0.94, 1.0] },
   cyroclasm_laser:  { file: 'cryoFreeze', from: 0.02, len: 1.40, fade: 0.80, rate: [1.0, 1.0] },   // Cryo Dump, the freeze blast: Andy gave it a recording of its own
-  frost_blaster:    { file: 'cryo', from: 0.00, len: 0.45, fade: 0.18, rate: [0.87, 0.87] },  // the Freeze Ray (it hits as 'frost_blaster'): the Cyroclasm's shot, lower
+  frost_blaster:    { file: 'cryo', from: 0.00, len: 0.50, fade: 0.22, rate: [0.72, 0.72] },  // the Freeze Ray (it hits as 'frost_blaster'): the Cyroclasm's shot, lower and heavier
   storm_bloom:      { file: 'blast', from: 0.00, len: 1.80, fade: 0.80, rate: [1.0, 1.0] },
   storm_cannon:     { file: 'blast', from: 0.00, len: 2.00, fade: 0.90, rate: [0.88, 0.88] },
   // the three retro-futuristic shots, one each (the laser skins have the three lasers, see SKIN_SAMPLES)
@@ -916,10 +916,24 @@ const EVENT_SOUNDS = {
     s.tone(.035, .09, 4700, 3800, .07, 'triangle');
     s.tone(.08, .12, 2500, 2100, .06, 'triangle');
   } },
-  freeze_shatter: { db: -22, room: .25, make: s => {
-    s.wash(0, .35, .32, 1);
-    s.tone(0, .22, 240, 72, .24, 'sawtooth');
-    s.tone(.04, .16, 1260, 420, .14, 'triangle');
+  // Ice. What makes it ice and not glass: a dry crack with a weight under it, and then many small hard pieces, each with a short high ring of its own
+  freeze_shatter: { db: -21, room: .25, make: s => {
+    s.noise(0, .012, .9, 'highpass', 1800, .6, .0002, 0); s.noise(0, .13, .6, 'bandpass', 950, .8, .0004, 1.6); s.tone(0, .16, 190, 66, .32, 'triangle');
+    for (const [at, hz, level] of [[.012, 3900, .2], [.03, 2700, .24], [.055, 5200, .16], [.08, 3300, .18], [.115, 4400, .14], [.15, 2400, .15], [.2, 5700, .1], [.25, 3600, .1], [.33, 4700, .07], [.43, 2900, .06]]) { s.noise(at, .02, level * 1.5, 'bandpass', hz, 5, .0003, 1.8); s.tone(at, .07, hz * 1.02, hz * .97, level * .34, 'sine'); }
+  } },
+  ice_crack: { db: -27, make: s => {                                   // one crack that runs through a block
+    s.noise(0, .008, 1, 'highpass', 2300, .7, .0002, 0); s.noise(.003, .06, .7, 'bandpass', 1500, 1.1, .0003, 1.8); s.tone(0, .09, 260, 110, .3, 'triangle'); s.noise(.045, .02, .4, 'bandpass', 3700, 4, .0003, 1.6); s.noise(.085, .016, .24, 'bandpass', 5100, 5, .0003, 1.6);
+  } },
+  ice_freeze: { db: -20, room: .2, make: s => {                        // it grows over somebody: a crackle that runs together, a breath of cold, and the block shuts with a knock
+    s.sweep(0, .34, .34, 'bandpass', 1900, 6800, 1.1, .3); s.noise(.02, .9, .2, 'highpass', 4200, .5, .06, 1.6);
+    for (let i = 0; i < 13; i++) { const at = .012 + .27 * (1 - (1 - i / 13) ** 1.7), hz = 2100 + i * i * 23 + (i % 3) * 700; s.noise(at, .014, .3 + i * .025, 'bandpass', hz, 4, .0003, 1.4); }
+    s.noise(.285, .012, .8, 'lowpass', 2600, .7, .0003, 0); s.tone(.285, .2, 150, 74, .5, 'triangle'); s.noise(.29, .16, .4, 'lowpass', 520, .8, .001, 1.7);
+  } },
+  ice_burst: { db: -15, on: 'boom', room: .35, make: s => {            // a ball of ice goes off: a hard thump, the crystals shoot out of the ground, the cold air rushes over it and settles
+    s.noise(0, .014, 1, 'highpass', 1500, .5, .0002, 0); s.sweep(0, .3, .95, 'lowpass', 5200, 190, .8, 1.1); s.tone(0, .42, 112, 36, .55, 'sine'); s.noise(.01, .5, .45, 'lowpass', 340, .7, .003, 1.5);
+    for (let i = 0; i < 17; i++) { const at = .018 + i * .0135 + (i % 4) * .004, hz = 1500 + ((i * 7) % 17) * 260; s.noise(at, .017, .42 - i * .014, 'bandpass', hz, 3.4, .0003, 1.5); if (i % 2) s.tone(at, .1, hz * 1.4, hz * 1.36, .07, 'sine'); }
+    s.sweep(.05, 1.5, .42, 'bandpass', 5600, 1100, .7, 1.1); s.noise(.12, 1.9, .16, 'highpass', 5200, .5, .1, 1.4);
+    for (const [at, hz] of [[.24, 4100], [.36, 5300], [.5, 3500], [.69, 6100], [.9, 4600]]) s.tone(at, .2, hz, hz * .99, .035, 'sine');
   } },
   chainsaw_idle: { db: -29, make: s => {   // 2-stroke engine: 3 quick pulses simulating piston firing + steady saw raspChainsaw
     for (let i = 0; i < 3; i++) {

@@ -540,7 +540,7 @@ const GUN_ABILITIES = {
 };
 function activateAbility() {
   if (inLobby) return;   // 🛋️ the lobby's fists cannot hit, shoot or throw anything
-  if (window.PVP_RAGDOLL?.controlling) return;
+  if (helpless()) return;
   if (SOCIAL_VIEW.mode) return;
   if (!equipReady()) return;   // ⏱️ it is still coming up
   if (activeSlot==='primary' && currentWeapon?.id==='harpoon_gun') { window.PVP_TETHER_WEAPONS?.reel();return; }

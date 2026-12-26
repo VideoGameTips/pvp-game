@@ -69,25 +69,18 @@ let gunslingerLocked = false;
 const javelins = [];
 const beeSwarms      = [];        // (deployables.js)
 const orbitalMarkers = [];        // {mesh, x, z, fireAt, radius}
-let playerFrostSlow = 100;        // 100 = full speed, 0 = frozen + dead. Frost Blaster reduces this on hit.
+let playerFrostSlow = 100;        // 100 = full speed, 0 = frozen + dead. A bot's Freeze Gun reduces this on hit.
 let playerRootedUntil = 0;        // timestamp: movement locked, shooting/look still allowed
 let thornRootedUntil = 0;
 function thornRooted() { return Date.now()<thornRootedUntil; }
-let playerChillUntil = 0;         // Cyroclasm's slow: a timed 40% off that does NOT stack, only stays alive
-let playerRootImmuneUntil = 0;    // after a Cyroclasm root, a short grace: it cannot be chained
+let playerChillUntil = 0;         // the cold's slow: a timed 40% off that does NOT stack, only stays alive
 const CHILL_MULT = 0.6, CHILL_MS = 1500;
 function chillPlayer(ms = CHILL_MS) { if (!isDead) playerChillUntil = Date.now() + ms; }
-function rootPlayer(ms) {
-  const now = Date.now();
-  if (now < playerRootImmuneUntil) return;                 // just came out of one: no second helping
-  playerRootedUntil = Math.max(playerRootedUntil, now + ms);
-  playerRootImmuneUntil = now + ms + 2000;
-}
 // Everything that was done to you, undone. A round, a respawn and a death all call this: you do not carry the
 // last round's fire, slow, root or buffs into the next one.
 function clearPlayerStatusEffects() {
   playerFrostSlow = 100; playerChillUntil = 0;
-  playerRootedUntil = 0; playerRootImmuneUntil = 0; thornRootedUntil=0;
+  playerRootedUntil = 0; thornRootedUntil=0; freeMe(true);
   adrenalineUntil = 0; nanoShieldUntil = 0;
   try { playerFireUntil = 0; _playerDot = null; playerWetUntil = 0; _flameFuel = FLAME_JET.fuelMs; } catch (e) {}   // declared further down the file
   try { cancelMedkitHeal(); } catch (e) {}

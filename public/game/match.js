@@ -271,7 +271,7 @@ function killfeedChain(targetId, killerId, now = performance.now()) {
   return count;
 }
 function killfeedLaser(weaponId) {
-  return weaponId === 'laser' || weaponId === 'laser_pointer' || ['beam', 'icebeam'].includes(PROJECTILE_KIND_BY_ID[weaponId]);
+  return weaponId === 'laser' || weaponId === 'laser_pointer' || PROJECTILE_KIND_BY_ID[weaponId] === 'beam';
 }
 const KILLFEED_LOGOS = { laser: 'Laser sliced face', boom: 'Exploded face', ice: 'Frozen face', electric: 'Electrocuted skeleton', fire: 'Toasted face', fall: 'Upside-down face', ringout: 'Flying face', self: 'Self-own face', fart: 'Gas cloud face', bubble: 'Bubble face', donut: 'Donut face', water: 'Soaked face', void: 'Black-hole face', bonk: 'Flattened face', thrown: 'Knife stuck in face' };
 const _killfeedLogoCache = new Map();

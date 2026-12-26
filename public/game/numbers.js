@@ -51,7 +51,7 @@ Object.assign(WEAPON_FALLOFF, {
   machine_pistol: FALLOFF_MACHINEPISTOL, asmg9: FALLOFF_MACHINEPISTOL, glock18: FALLOFF_MACHINEPISTOL, machine_revolver: FALLOFF_MACHINEPISTOL,
   rpd: FALLOFF_LMG, mg42: FALLOFF_LMG, chain_gun: FALLOFF_LMG, gau19: FALLOFF_LMG, mk44: FALLOFF_LMG,
   minigun: FALLOFF_MINIGUN, m134: FALLOFF_MINIGUN,
-  ak20: FALLOFF_AR, burst: { near: 31, far: 76, min: 0.68 }, cyroclasm: FALLOFF_AR,
+  ak20: FALLOFF_AR, burst: { near: 31, far: 76, min: 0.68 }, cyroclasm: FALLOFF_NONE, cyroclasm_splash: FALLOFF_NONE,
   freeze_gun: FALLOFF_AR, plasma_carbine: FALLOFF_AR, arc_rifle: FALLOFF_AR, flechette: FALLOFF_AR,
   burst_cannon: FALLOFF_AR, twin_ar: FALLOFF_AR, m4_commando: FALLOFF_AR, m12: { near: 5, far: 15, min: 0.02 }, energy_rifle: FALLOFF_NONE, mosquito: FALLOFF_NONE, riftmaker: FALLOFF_NONE, resonator: { near: 8, far: 24, min: 0.25 }, afterimage: FALLOFF_NONE, volt_arc: FALLOFF_NONE, corkscrew: FALLOFF_NONE, thorncaster: FALLOFF_NONE, gravity_cannon: FALLOFF_NONE, glassmaker: FALLOFF_AR, auto_revolver: FALLOFF_AR,
   xm7: { near: 38, far: 96, min: 0.72 }, hkmp7: FALLOFF_SMG, m4a1_arena: FALLOFF_ARENA_AR,
@@ -72,7 +72,7 @@ Object.assign(WEAPON_FALLOFF, {
   gravity_launcher: FALLOFF_NONE, potato_cannon: FALLOFF_NONE, mortar_rifle: FALLOFF_NONE,
   firework_launcher: FALLOFF_NONE, seismic_hammer: FALLOFF_NONE, signal_pistol: FALLOFF_NONE,
   throwing_axes: FALLOFF_NONE, nebula_mortar: FALLOFF_NONE, rpg: FALLOFF_NONE, bazooka: FALLOFF_NONE,
-  javelin_launcher: FALLOFF_NONE, cyroclasm_laser: FALLOFF_NONE, storm_bloom_ball: FALLOFF_NONE,
+  javelin_launcher: FALLOFF_NONE, cyroclasm_laser: FALLOFF_NONE, frost_blaster: FALLOFF_NONE, storm_bloom_ball: FALLOFF_NONE,
   storm_bloom_aura: FALLOFF_NONE, rad_pulse:FALLOFF_NONE, fission_disc:FALLOFF_NONE,
 });
 function falloffMultiplier(weaponId, dist) {
@@ -500,9 +500,9 @@ const SUPPORT_ITEMS = [
   { id: 'tac_nuke', name: 'Tactical Nuke', type: 'Admin · Nuclear Strike', uses: 1, damage: 500, cooldown: 3000, nukeRadius: 25, nukeDelay: 5000, adminItem: true },   // (nukeRadius: dead inside it; farther out is the shock wave, radiation and half a flashbang. server.js mirrors it)
   { id: 'satchel', name: 'Satchel Charge', type: 'Remote Explosive', uses: 3, damage: 140, radius: 6, cooldown: 900, playerOnly: true,   // three charges, three out at a time (it was five, then two; server.js holds the same cap)
     ability: { name: 'Detonate', type: 'satchel_detonate', cd: 0 } },
-  // The Freeze Ray used to be a secondary. It is a utility now: one shot (32 m), a hit freezes them for 3 s (server: freezeRayHit),
-  // and it comes back 5 s later. It fires through the old weapon's hitscan, so the hit still goes out as 'frost_blaster'.
-  { id: 'freeze_ray', name: 'Freeze Ray', type: 'Cryo Ray', uses: 1, recharge: true, damage: 5, cooldown: 5000, range: 32, playerOnly: true },
+  // The Freeze Ray used to be a secondary. It is a utility now: one ball of ice that freezes everybody within 5 m of where it goes off, for 3 s, and the next one 6 s later.
+  // It is thrown as the old weapon's, so its hits still go out as 'frost_blaster' (cold.js).
+  { id: 'freeze_ray', name: 'Freeze Ray', type: 'Cryo Launcher', uses: 1, recharge: true, damage: 25, cooldown: 6000, range: 48, radius: 5, playerOnly: true },
   { id:'bear_trap',name:'Bear Trap',type:'Trap',uses:2,damage:35,cooldown:1000,
     triggerRadius:2,rootMs:800,durability:30 },
   // Put it down, walk away, enter the code: antimatter.js. (nukeRadius: nothing is left inside it, you neither; farther out is the shock wave: BIG_BOMBS)

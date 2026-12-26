@@ -119,7 +119,7 @@ function updateRange(dt) {
     }
 
     // Moving target animation
-    if (rt.moving && pData && !pData.dead) {
+    if (rt.moving && pData && !pData.dead && !(now < bot?._stunUntil)) {      // (in a block of ice it stops)
       const newX = (bot ? bot.x : rt.baseX) + rt.dir * rt.speed * dt;
       if (newX > rt.baseX + 10 || newX < rt.baseX - 10) rt.dir *= -1;
       const cx = Math.max(rt.baseX - 10, Math.min(rt.baseX + 10, newX));

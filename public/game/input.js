@@ -401,6 +401,7 @@ window.addEventListener('keydown', e => {
 // that the retired jump code in updateMovement read, and that code can no longer launch anyone — so on a
 // phone JUMP did nothing at all.
 function doJump(repeat) {
+  if (iceHolds()) { if (!repeat) tapIce(); return; }                         // 🧊 it breaks the ice you stand in
   if(thornRooted())return;
   if (match && !match.roundActive && countdownActive) return;   // (a jump pressed during the countdown used to wait and go off at GO)
   if (window.PVP_RAGDOLL?.controlling) return;

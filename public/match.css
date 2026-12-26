@@ -79,4 +79,14 @@ body:is(.replaying, .theater) :is(#killfeed, #msg-feed, #kills, #spectator-hud) 
 #nuke-count span { font-size: clamp(14px, 2.5vh, 20px); font-weight: 800; }
 #nuke-count.run span { padding: 3px 12px; border-radius: 6px; background: #d32012; }
 #nuke-count.beat b { animation: nuke-beat .28s ease-out; }
+/* in a block of ice: what you are, how you get out, and how much longer it holds */
+#ice-free { position: fixed; top: 58%; left: 50%; z-index: 84; transform: translateX(-50%); width: min(300px, 74vw); padding: 10px 16px 14px; border-radius: 12px; text-align: center; color: #06263c; background: #e9f8ffe0; box-shadow: 0 0 0 2px #fff, 0 6px 30px #0b5c8c66; pointer-events: none; }
+#ice-free b { display: block; font-size: clamp(24px, 5vh, 34px); font-weight: 900; line-height: 1.15; letter-spacing: .04em; }
+#ice-free span { font-size: clamp(13px, 2.3vh, 16px); font-weight: 700; }
+#ice-free kbd { display: inline-block; margin-left: 8px; padding: 2px 12px; border-radius: 6px; font: inherit; font-size: clamp(13px, 2.3vh, 16px); font-weight: 900; color: #fff; background: #0b6ea8; box-shadow: 0 3px 0 #064a74; animation: ice-tap .34s infinite alternate; }
+#ice-free.tap kbd { background: #1fa4ea; }
+#ice-free i { position: absolute; left: 0; bottom: 0; height: 5px; border-radius: 0 3px 3px 12px; background: #0b8fd8; }
+body.iced.touch-ui #btn-jump { animation: ice-jump .3s infinite alternate; }
+@keyframes ice-jump { to { transform: scale(1.18); background: #1fa4ea; } }
+@keyframes ice-tap { to { transform: translateY(3px); box-shadow: 0 0 0 #064a74; } }
 @keyframes nuke-beat { from { transform: scale(1.55); opacity: .25; } }

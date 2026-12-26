@@ -7,6 +7,7 @@
 //   PVP_BLAST.burst(at, size, floor, skin)   size 1: a grenade, some seven metres across. floor: the height of the ground under it. False: the pictures are not here (yet)
 //   PVP_BLAST.nuke(x, z, ground, look)       the Tactical Nuke: its light, its shock wave and its cloud, forty metres high. ground(x, z): how high the land is there. look: another colour and size (antimatter.js)
 //   PVP_BLAST.front(t)                       how far out its shock wave is after t seconds. seenFrom(far): how strong its light is there. bows(material, how much): grass and trees that bow to it
+//   PVP_BLAST.cold(at, size, floor, low, dyes, few)   cold air bursts out of something: the gas alone (ice.js). size 1: five metres round. low: near the ground
 //   PVP_BLAST.tick(dt)   PVP_BLAST.clear()
 window.PVP_BLAST = (() => {
   'use strict';
@@ -45,7 +46,7 @@ window.PVP_BLAST = (() => {
   }
   // wait: when it begins. drag: how fast it comes to rest. fall: what it weighs. turn: how far it may be turned (a column of them would look knitted). path(ball, age): it goes its own way.
   // Ordinary explosions have PLENTY of balls between them, the others are for the nuke: neither takes them from the other
-  const ball = (at, v, size, life, floor, dyes, { wait = 0, drag = 1.6, fall = 0, turn = .45, path = null } = {}) => { const same = live.filter(b => !b.path === !path); if (same.length >= (path ? MOST - PLENTY : PLENTY)) live.splice(live.indexOf(same[0]), 1); live.push({ x: at.x, y: at.y, z: at.z, vx: v.x, vy: v.y, vz: v.z, size, life, floor, dyes, drag, fall, path, age: -wait, turn: rnd(-turn, turn), mirror: Math.random() < .5 ? -1 : 1 }); return live[live.length - 1]; };
+  const ball = (at, v, size, life, floor, dyes, { wait = 0, drag = 1.6, fall = 0, turn = .45, path = null, rise = .55 } = {}) => { const same = live.filter(b => !b.path === !path); if (same.length >= (path ? MOST - PLENTY : PLENTY)) live.splice(live.indexOf(same[0]), 1); live.push({ x: at.x, y: at.y, z: at.z, vx: v.x, vy: v.y, vz: v.z, size, life, floor, dyes, drag, fall, rise, path, age: -wait, turn: rnd(-turn, turn), mirror: Math.random() < .5 ? -1 : 1 }); return live[live.length - 1]; };
   const round = (a, out, up) => P(Math.cos(a) * out, up, Math.sin(a) * out);
   const PLAIN = { dyes: [0, 0, 0, 0], flash: 0xfff6dc, glow: 0xff7a24, lit: 0xff9a4a, sparks: [0xffe2a0, 0xffb04a, 0xff7a28], ember: 0xffa040, smoke: 0x2f2a26 };
   const isFire = c => { const { h, s } = new THREE.Color(c).getHSL({}, THREE.SRGBColorSpace); return h > .04 && h < .095 && s > .75; };      // (an orange one: no paint is as good as the pictures themselves)
@@ -87,6 +88,16 @@ window.PVP_BLAST = (() => {
     for (let i = 0; i < 5; i++) ball(P(from.x + rnd(-.2, .2), from.y, from.z + rnd(-.2, .2)), P(rnd(-.4, .4), (4 + i * 2.6) * size, rnd(-.4, .4)), (3.5 - i * .35) * size * rnd(.85, 1.15), rnd(.9, 1.15), floor, dyes, { wait: i * .03, drag: .5, fall: 14, turn: 3.14 });
     for (let i = 0, n = at.distanceTo(camera.position) < 90 ? 54 : 0; i < n; i++) add('puff', { at: from, v: round(rnd(0, 6.28), rnd(2, 10) * size, rnd(5, 13) * size), size: rnd(.05, .13) * size, color: one([0xffffff, 0xd8f1ff, 0xa9dcf8]), life: rnd(.7, 1.25), hold: .75, fall: 22 });
     if (low) { add('ring', { at: ground, turn: FLAT, size: 1.2 * size, grow: 5, life: .7, color: 0xd8f1ff, alpha: .6 }); add('lit', { at: ground, turn: FLAT, size: 3.6 * size, life: 7, color: 0x173244, alpha: .5, hold: .6 }); }
+    return true;
+  }
+  // White and heavy: a ball that is gone at once (whoever is caught in it has to be seen), and mist that runs out over the ground, slows down and lies there a while.
+  function cold(at, size, floor, low, dyes, few = 1) {
+    if (!here || window.PVP_BATTLE_SIM?.lowEffects) return false; make(); const ground = low ? floor : -1000, wide = Math.sqrt(size), stays = size < .9 ? .7 : 1;
+    ball(at, P(0, .8, 0), 5.4 * size, .5 * stays, ground, dyes, { rise: 0 });
+    for (let i = 0; i < 3; i++) { const a = i * 2.1 + Math.random(); ball(P(at.x + Math.cos(a) * 1.2 * size, at.y + rnd(-.3, .5) * size, at.z + Math.sin(a) * 1.2 * size), round(a, 5 * size, rnd(.4, 1.4)), rnd(3, 3.8) * size, rnd(.5, .75) * stays, ground, dyes, { wait: rnd(0, .04), rise: -.3 }); }
+    for (let i = 0, n = Math.round((low ? 6 + 5 * size : 4) * few); i < n; i++) { const a = (i + rnd(-.3, .3)) / n * 6.28, big = rnd(1.6, 2.5) * wide;
+      if (low) ball(P(at.x + Math.cos(a) * 1.3 * size, floor + .22 * big, at.z + Math.sin(a) * 1.3 * size), round(a, rnd(8, 12.5) * size, .1), big, rnd(1.3, 2.2) * stays, floor, dyes, { wait: rnd(0, .05), drag: 2.4, rise: -.08 });
+      else ball(at, round(a, rnd(1, 3) * size, -.5), big * .8, rnd(.7, 1.2), ground, dyes, { rise: -1.4 }); }
     return true;
   }
   // ── The light and the shock wave of the big one ──
@@ -218,12 +229,12 @@ window.PVP_BLAST = (() => {
     }
     for (let i = later.length - 1; i >= 0; i--) if ((later[i][0] -= dt) <= 0) later.splice(i, 1)[0][1]();
     if (!mesh) return;
-    for (let i = live.length - 1; i >= 0; i--) { const b = live[i]; b.age += dt; if (b.age >= b.life) { live.splice(i, 1); continue; } if (b.path) b.path(b, Math.max(0, b.age)); else if (b.age > 0) { const slow = Math.exp(-b.drag * b.age); b.vy -= b.fall * dt; b.x += b.vx * slow * dt; b.y += (b.vy * slow + .55) * dt; b.z += b.vz * slow * dt; } }
+    for (let i = live.length - 1; i >= 0; i--) { const b = live[i]; b.age += dt; if (b.age >= b.life) { live.splice(i, 1); continue; } if (b.path) b.path(b, Math.max(0, b.age)); else if (b.age > 0) { const slow = Math.exp(-b.drag * b.age); b.vy -= b.fall * dt; b.x += b.vx * slow * dt; b.y += (b.vy * slow + b.rise) * dt; b.z += b.vz * slow * dt; } }
     camera.getWorldPosition(sky); for (const b of live) b.far = (b.x - sky.x) ** 2 + (b.y - sky.y) ** 2 + (b.z - sky.z) ** 2; live.sort((p, q) => q.far - p.far);      // what is behind first
     let n = 0; for (const b of live) { if (b.age < 0) continue; const t = b.age / b.life; leaf.setXYZW(n, b.x, b.y, b.z, b.path ? b.size : b.size * (1 + .16 * t)); dye.setXYZW(n, ...b.dyes); look.setXYZW(n++, Math.min(35, b.path ? b.shown : 36 * (1 - (1 - t) ** 1.35)), b.turn, b.mirror, b.floor); }
     mesh.geometry.instanceCount = n; mesh.visible = n > 0 || first-- > 0; if (n) leaf.needsUpdate = look.needsUpdate = dye.needsUpdate = true;
   }
   function clear() { live.length = trails.length = later.length = 0; }
   if (typeof Image === 'function') setTimeout(() => (window.requestIdleCallback || (go => go()))(fetchPicture), 1800);      // (after the first screen, and long before the first grenade)
-  return { burst, nuke, brace, front, seenFrom, glare, gust: gust.value, carpet, bows, gale, tick, clear, NOISE, get ready() { return here; }, get count() { return live.length; } };
+  return { burst, nuke, cold, brace, front, seenFrom, glare, gust: gust.value, carpet, bows, gale, tick, clear, NOISE, get ready() { return here; }, get count() { return live.length; } };
 })();

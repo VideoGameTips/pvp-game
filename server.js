@@ -2666,7 +2666,7 @@ function tryPairPvpQueue(mode) {
 // Weapon damage table (must match client WEAPONS array)
 // Headshot multipliers, mirroring headshotMult in WEAPONS[] (CLAUDE.md gotcha
 // #4). Anything not listed is the x2 every weapon has always had.
-const WEAPON_HS_MULT = { m4a1_arena: 1, flamethrower: 1, fission_disc: 1, riftmaker: 1.5, resonator: 1, afterimage: 1.5, mmg: 1.5, paintball: 1, mosquito: 1.25, volt_arc: 1, corkscrew: 1, thorncaster: 1, m12: 1, energy_rifle: 1, gravity_cannon: 1, rad_pulse:1, ak20: 2.333, flechette: 4, storm_bloom: 1, javelin_launcher: 1 };
+const WEAPON_HS_MULT = { m4a1_arena: 1, flamethrower: 1, fission_disc: 1, riftmaker: 1.5, resonator: 1, afterimage: 1.5, mmg: 1.5, paintball: 1, mosquito: 1.25, volt_arc: 1, corkscrew: 1, thorncaster: 1, m12: 1, energy_rifle: 1, gravity_cannon: 1, cyroclasm: 1, frost_blaster: 1, rad_pulse:1, ak20: 2.333, flechette: 4, storm_bloom: 1, javelin_launcher: 1 };
 const WEAPON_DAMAGE = {
   flashbang_basic:0,
   bear_trap:35,
@@ -2720,7 +2720,7 @@ event_horizon: 75,
   revolver: 83, flare: 85, pistol: 20, shorty: 30, cycler: 8,
   hand_cannon: 105, throwing_knives: 45, taser: 10,
   gatecrasher: 5, gatecrasher_slug: 40, gatecrasher_beam: 40,
-  cyroclasm: 20, cyroclasm_laser: 10, continuum: 30,
+  cyroclasm: 75, cyroclasm_splash: 55, cyroclasm_laser: 10, continuum: 30,
   hellfire:8, hellfire_burn:7, hellfire_pool:10, omega_pistol:9999,
   storm_bloom: 10, storm_bloom_ball: 100, storm_bloom_aura: 10,
   // Ability shots
@@ -2782,7 +2782,7 @@ event_horizon: 75,
   orbital_strike: 250, guardian_drone: 14, nano_shield: 0,
   thunderstorm: 60,
   // Lazy weapons
-  frost_blaster: 5, air_grenade: 15, land_mine: 298, frost_freeze: 9999,
+  frost_blaster: 25, freeze_ray: 25, air_grenade: 15, land_mine: 298, frost_freeze: 9999,
   // 🪖 ADMIN — Military OP weapons (unlock codes required)
   gau19: 50, mk44: 25, xm7: 60, barrett: 250, m134: 15, hkmp7: 30, p90_spec: 22,
   desert_eagle: 65, m1911: 50,  glock18: 30, five_seven: 40,
@@ -2809,26 +2809,40 @@ event_horizon: 75,
 };
 
 const DAMAGE_OVERRIDE_CAPS = { afterimage: 130, riftmaker: 90,
-  cyroclasm_laser: 300,
+  cyroclasm_laser: 200,
   sg8: 84, paintball: 108,        // Slug Shell and Sticky Shot: what their words promise
 };
 WEAPON_DAMAGE.explosive_barrel = 100;
 
 function canUseHellfire(p) { return !!(p && !p.isBot && users[p.account]?.isAdmin); }
 function hellfireWeapon(id) { return typeof id==='string' && id.startsWith('hellfire'); }
-// ── 🧊 Freeze Ray ─────────────────────────────────────────────────────────────────────────────────────────────────────
-// One shot, and a hit freezes: the target is FROZEN for FREEZE.ms -- rooted on their own client (the 'frozen' event)
-// and, here, hit for FREEZE.shatter times the damage by everything but the ray itself. After it thaws they cannot be
-// frozen again for FREEZE.immuneMs. (The client's ray is the old Frost Blaster, id 'frost_blaster'.)
-const FREEZE = { ms: 3000, immuneMs: 5000, range: 36, shatter: 1.5 };
+// ── 🧊 Cold: the Freeze Ray (id 'frost_blaster'), the Cyroclasm and its Cryo Dump ─────────────────────────────────────
+// Each throws a ball of ice that goes off somewhere ('iceBurst') and hits everybody round it. A hit puts `cold` into them; it leaves them again, FREEZE.thaws a second. At 100 they are FROZEN for `ms`:
+// their own client holds them still (the 'frozen' event), and here everything but the Freeze Ray hits them FREEZE.shatter times as hard. They can break out sooner ('iceBreak'), though not before
+// FREEZE.leastMs; after that nobody can freeze them for FREEZE.immuneMs. speed, radius: how far a ball can have come, and whom it can reach from there (the page's numbers: `iceBall` in weapons.js).
+const COLD = {
+  frost_blaster:   { cold: 100, ms: 3000, speed: 15, radius: 5 },
+  cyroclasm:       { cold: 40,  ms: 1500, speed: 28, radius: 4 },
+  cyroclasm_laser: { cold: 100, ms: 2500, speed: 17, radius: 8 },
+};
+COLD.cyroclasm_splash = COLD.cyroclasm;
+const FREEZE = { thaws: 20, immuneMs: 5000, leastMs: 1000, shatter: 1.5 };
+const coldOf = weapon => Object.hasOwn(COLD, weapon) ? COLD[weapon] : null;
 function isFrozen(t) { return (t._frozenUntil || 0) > Date.now() && t._frozenDeaths === t.deaths; }
-function freezeRayHit(shooter, target) {
-  const now = Date.now();
-  if (isFrozen(target) || now < (target._freezeImmuneUntil || 0)) return;
-  if (dist3(shooter, target) > FREEZE.range) return;
-  target._frozenUntil = now + FREEZE.ms; target._frozenDeaths = target.deaths;
-  target._freezeImmuneUntil = now + FREEZE.ms + FREEZE.immuneMs;
-  emitToMatch(target.matchId, 'frozen', { targetId: target.id, shooterId: shooter.id, ms: FREEZE.ms });
+function coldHit(shooter, target, weapon) {
+  const C = coldOf(weapon), now = Date.now(); if (!C || target.dead || isFrozen(target)) return;
+  const left = target._coldDeaths === target.deaths ? Math.max(0, target._cold - (now - target._coldAt) * FREEZE.thaws / 1000) : 0;
+  Object.assign(target, { _cold: Math.min(100, left + C.cold), _coldAt: now, _coldDeaths: target.deaths });
+  if (target._cold < 100 || now < (target._freezeImmuneUntil || 0)) return;
+  Object.assign(target, { _cold: 0, _frozenAt: now, _frozenUntil: now + C.ms, _frozenDeaths: target.deaths, _freezeImmuneUntil: now + C.ms + FREEZE.immuneMs });
+  emitToMatch(target.matchId, 'frozen', { targetId: target.id, shooterId: shooter.id, ms: C.ms });
+}
+// A real player's hit with ice is one of a ball that they threw and that went off near there, and each ball hits everybody once. (A bot's owner speaks for the bot.)
+function validIceHit(data, shooter, target) {
+  const C = coldOf(data.weapon); if (!C || shooter.isBot) return true;
+  const shot = shooter._counterShots?.get(String(data.bulletId || '').split('#')[0]), at = shot?.burst;
+  if (!at || coldOf(shot.weapon) !== C || Date.now() - at.at > 1500 || dist3(at, target) > C.radius + 4 || at.hits.has(target.id)) return false;
+  at.hits.add(target.id); return true;
 }
 const BOSS_PHASE_MULT = { 1: 0.8, 2: 1, 3: 0.5 }, BOSS_SHIELD_MULT = 0.05;
 const BOSS_HIT_CAP = 450;   // the Warden has 12,000 health: nothing takes a quarter of it at once
@@ -2919,7 +2933,7 @@ const WEAPON_FALLOFF = {
   machine_pistol: FALLOFF_MACHINEPISTOL, asmg9: FALLOFF_MACHINEPISTOL, glock18: FALLOFF_MACHINEPISTOL, machine_revolver: FALLOFF_MACHINEPISTOL,
   rpd: FALLOFF_LMG, mg42: FALLOFF_LMG, chain_gun: FALLOFF_LMG, gau19: FALLOFF_LMG, mk44: FALLOFF_LMG, cycler: FALLOFF_LMG,
   minigun: FALLOFF_MINIGUN, m134: FALLOFF_MINIGUN,
-  ak20: FALLOFF_AR, m4_commando: FALLOFF_AR, m12: { near: 5, far: 15, min: 0.02 }, energy_rifle: FALLOFF_NONE, mosquito: FALLOFF_NONE, riftmaker: FALLOFF_NONE, resonator: { near: 8, far: 24, min: 0.25 }, afterimage: FALLOFF_NONE, volt_arc: FALLOFF_NONE, corkscrew: FALLOFF_NONE, thorncaster: FALLOFF_NONE, gravity_cannon: FALLOFF_NONE, burst: { near: 31, far: 76, min: 0.68 }, cyroclasm: FALLOFF_AR, freeze_gun: FALLOFF_AR, plasma_carbine: FALLOFF_AR, arc_rifle: FALLOFF_AR, flechette: FALLOFF_AR, burst_cannon: FALLOFF_AR, twin_ar: FALLOFF_AR, glassmaker: FALLOFF_AR, auto_revolver: FALLOFF_AR, xm7: { near: 38, far: 96, min: 0.72 }, hkmp7: FALLOFF_SMG, m4a1_arena: FALLOFF_ARENA_AR,
+  ak20: FALLOFF_AR, m4_commando: FALLOFF_AR, m12: { near: 5, far: 15, min: 0.02 }, energy_rifle: FALLOFF_NONE, mosquito: FALLOFF_NONE, riftmaker: FALLOFF_NONE, resonator: { near: 8, far: 24, min: 0.25 }, afterimage: FALLOFF_NONE, volt_arc: FALLOFF_NONE, corkscrew: FALLOFF_NONE, thorncaster: FALLOFF_NONE, gravity_cannon: FALLOFF_NONE, burst: { near: 31, far: 76, min: 0.68 }, cyroclasm: FALLOFF_NONE, cyroclasm_splash: FALLOFF_NONE, freeze_gun: FALLOFF_AR, plasma_carbine: FALLOFF_AR, arc_rifle: FALLOFF_AR, flechette: FALLOFF_AR, burst_cannon: FALLOFF_AR, twin_ar: FALLOFF_AR, glassmaker: FALLOFF_AR, auto_revolver: FALLOFF_AR, xm7: { near: 38, far: 96, min: 0.72 }, hkmp7: FALLOFF_SMG, m4a1_arena: FALLOFF_ARENA_AR,
   paintball: FALLOFF_PAINT, nail_gun: FALLOFF_PAINT, sticker_blaster: FALLOFF_PAINT,
   srx: FALLOFF_SNIPER, railgun: FALLOFF_SNIPER, coilgun: FALLOFF_SNIPER, amr: FALLOFF_SNIPER, barrett: FALLOFF_SNIPER,
   lever: FALLOFF_MARKSMAN, m1_garand: FALLOFF_MARKSMAN, air_rifle: FALLOFF_MARKSMAN, harpoon_gun: FALLOFF_SNIPER,
@@ -3563,12 +3577,12 @@ io.on('connection', (socket) => {
     if (gcVolley) { if (gcContinue) p._gcVolley.n++; else p._gcVolley = { id: data.volley, at: now, n: 1 }; }
     p.lastShot = now;
     let projectileId = w === 'javelin_launcher' || w === 'fission_disc' ? data.projectileId : `${socket.id}_${now}_${Math.random()}`;
-    if ((w === 'rpg' || w === 'traffic_cone' || trackedShot) && typeof data.projectileId === 'string'
+    if ((w === 'rpg' || w === 'traffic_cone' || trackedShot || coldOf(w)) && typeof data.projectileId === 'string'
         && data.projectileId.startsWith(`local_${p.id}_`) && data.projectileId.length < 150
         && [data.x, data.y, data.z, data.dx, data.dy, data.dz].every(Number.isFinite)) {
       projectileId = data.projectileId;
       if (!p._counterShots) p._counterShots = new Map();
-      for (const [id, shot] of p._counterShots) if (now - shot.at > 2500) p._counterShots.delete(id);
+      for (const [id, shot] of p._counterShots) if (now - shot.at > (coldOf(shot.weapon) ? 7000 : 2500)) p._counterShots.delete(id);
       if (p._counterShots.size < 150) p._counterShots.set(projectileId, { weapon: w, at: now, matchId: p.matchId,
         x: data.x, y: data.y, z: data.z, dx: data.dx, dy: data.dy, dz: data.dz });
       if(w==='harpoon_gun')(p._harpoons ||= new Map()).set(projectileId,null);
@@ -3634,6 +3648,19 @@ io.on('connection', (socket) => {
     if (direct) flight.directHit = true;
     return true;
   }
+
+  // 🧊 A ball of ice went off: where, as far as it can have come, and only once. The others let theirs go off there too.
+  socket.on('iceBurst', data => {
+    const p = players[socket.id], shot = p?._counterShots?.get(data?.id), C = shot && coldOf(shot.weapon), now = Date.now();
+    if (!C || shot.burst || shot.matchId !== p.matchId || ![data.x, data.y, data.z].every(near) || dist3(shot, data) > 5 + C.speed * (now - shot.at + 500) / 1000) return;
+    shot.burst = { x: data.x, y: data.y, z: data.z, at: now, hits: new Set() };
+    const n = Array.isArray(data.n) && data.n.length === 3 && data.n.every(v => Number.isFinite(v) && Math.abs(v) <= 1.01) ? data.n : undefined;
+    emitToMatchExcept(p.matchId, socket.id, 'iceBurst', { id: data.id, x: data.x, y: data.y, z: data.z, n });
+  });
+  socket.on('iceBreak', () => {                          // they tapped themselves out of the ice
+    const p = players[socket.id], now = Date.now(); if (!p || p.dead || !isFrozen(p) || now - p._frozenAt < FREEZE.leastMs) return;
+    p._frozenUntil = now; p._freezeImmuneUntil = now + FREEZE.immuneMs; emitToMatchExcept(p.matchId, socket.id, 'thawed', { targetId: p.id });
+  });
 
   socket.on('projectileIntercept', data => {
     const p = players[socket.id], owner = players[data?.rocketOwnerId];
@@ -4003,6 +4030,7 @@ io.on('connection', (socket) => {
     if (blocksFriendlyFire(shooter, target)) return;
     if (!validJavelinHit(data, shooter, target)) return;
     if (!validFissionHit(data, shooter, target)) return;
+    if (!validIceHit(data, shooter, target)) return;
     if(data.weapon==='flamethrower'){data.headshot=false;data.instakill=false;}
     const dmg = serverHitDamage(data, shooter, target);
     if (tryDeflectPlayerHit(data, shooter, target, dmg)) return;
@@ -4016,7 +4044,7 @@ io.on('connection', (socket) => {
       io.to(target.id).emit('vehicleHit', { dmg, shooterId: socket.id });
       return;
     }
-    if (data.weapon === 'frost_blaster' && !target.dead) freezeRayHit(shooter, target);
+    coldHit(shooter, target, data.weapon);
     if(data.weapon==='flamethrower'&&!flames.contact(target,shooter))return;
     const hpBefore = target.hp;
     target.hp = Math.max(0, target.hp - dmg);
@@ -4061,9 +4089,10 @@ io.on('connection', (socket) => {
     if (blocksFriendlyFire(shooter, bot)) return;
     if (!validJavelinHit(data, shooter, bot)) return;
     if (!validFissionHit(data, shooter, bot)) return;
+    if (!validIceHit(data, shooter, bot)) return;
     if(data.weapon==='flamethrower'){data.headshot=false;data.instakill=false;data.fatal=false;}
     let dmg = serverHitDamage(data, shooter, bot);
-    if (data.weapon === 'frost_blaster' && !bot.dead) freezeRayHit(shooter, bot);
+    coldHit(shooter, bot, data.weapon);
     // The shooter's client already saw this bot die (#48). Client and server work damage out
     // differently (their own tables, zone bonuses, positions), and with other real players in
     // the match a kill that stays on one screen leaves a frozen, unkillable bot on everyone else's.
@@ -4484,6 +4513,7 @@ io.on('connection', (socket) => {
     if (data.wallPenetrated && ['gatecrasher', 'gatecrasher_slug', 'gatecrasher_beam', 'phase_rifle_ph'].includes(data.weapon)) dmg = Math.round(dmg * .5);
     player.hp = Math.max(0, player.hp - dmg);
     if(data.weapon==='rad_pulse'&&dmg>0&&!reflected&&bot.matchId===player.matchId)radiation.apply(player,bot);
+    if (!reflected && player.hp > 0 && bot.matchId === player.matchId) coldHit(bot, player, data.weapon);
     emitToMatch(player.matchId, 'playerHit', { targetId: player.id, hp: player.hp, environmentSeq: player.environmentSeq || 0, bulletId: null, shooterId: bot.id, weapon: data.weapon, headshot: !!data.headshot, reflected, damage: dmg });
     if (player.hp <= 0) {
       player.dead = true; player.deaths++;
