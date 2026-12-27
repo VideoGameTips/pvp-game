@@ -556,7 +556,7 @@ const WEAPONS = [
     // One ball of ice, not much quicker than somebody running. Where it goes off everybody within 5 m is frozen for 3 s, and every other weapon hits them for +50% (cold.js; server: COLD).
     mag: 1, reserve: 0, damage: 25, headshotMult: 1, fireRate: 700, reloadTime: 99999,
     auto: false, pellets: 1, spread: 0, adsZoom: 50, bulletSpeed: 15, maxRange: 48, flightMs: 4200, noReload: true,
-    bulletColor: 0x9fe4ff, bulletSize: 0.4, iceBall: { radius: 5, cold: 100, freeze: 3000, slow: 3900, ground: 5000, near: 3 },
+    bulletColor: 0x9fe4ff, bulletSize: 0.4, iceBall: { radius: 5, freeze: 3000, slow: 3900, ground: 5000, near: 3 },
     ammoRegen: 1 / 6, // the one shot comes back in 6 s
     ability: { name: 'Cryo Burst', cd: 12000, desc: 'Frost AOE · -25 speed all targets in 5 m', type: 'aoe', radius: 5, damage: 0, color: 0x99eeff, frostBurst: 25 },
   },
@@ -788,12 +788,12 @@ const WEAPONS = [
     ability: { name: 'Pie Platter', cd: 8000, desc: 'Fling 5 pies at once', type: 'multishot', count: 5, spread: 0.14 },
   },
   {
-    id: 'cyroclasm', name: 'Cyroclasm', type: 'Cryo Launcher', slot: 'primary',
-    // 🧊 Shells of ice that burst: 75 to whom they strike, 55 to everybody within 4 m, all of them slow for 2 s and the ground icy. Three in a row freeze (cold.js).
-    mag: 10, reserve: 50, damage: 75, headshotMult: 1, fireRate: 420, reloadTime: 2400,
-    auto: true, pellets: 1, spread: 0.006, adsZoom: 45, bulletSpeed: 28, maxRange: 84, flightMs: 4000, noReload: false,
-    bulletColor: 0xbdf3ff, bulletSize: 0.16, iceBall: { radius: 4, splash: 'cyroclasm_splash', cold: 40, freeze: 1500, slow: 2000, ground: 2500, near: 0 },
-    ability: { name: 'Cryo Dump', cd: 9000, desc: 'Whole magazine in one huge ice ball · ammo ×20 damage · freezes 2.5 s', type: 'cyro_laser', noADS: true },
+    id: 'cyroclasm', name: 'Cyroclasm', type: 'Cryo Burst', slot: 'primary',
+    mag: 40, reserve: 200, damage: 20, fireRate: 60, reloadTime: 2400,
+    auto: true, pellets: 1, spread: 0.012, adsZoom: 45, bulletSpeed: 130, noReload: false,
+    bulletColor: 0xbdf3ff, bulletSize: 0.05,
+    heatShots: 5, heatCooldown: 200,
+    ability: { name: 'Cryo Dump', cd: 9000, desc: 'Whole magazine in one huge ice ball · ammo ×5 damage · freezes 2.5 s', type: 'cyro_laser', noADS: true },   // (cold.js)
   },
   {
     id: 'continuum', name: 'Continuum', type: 'Secondary', slot: 'secondary',

@@ -475,7 +475,7 @@ const CLIENT_WEAPON_DAMAGE = Object.fromEntries([
   ['singularity', 90], ['rotten_potato', 40], ['sticker_bomb', 35],
   ['chain_pull', 60], ['airburst', 95], ['toxin_dart', 30], ['blind_flash', 0],
   ['gatecrasher_slug', 40], ['gatecrasher_beam', 40],
-  ['cyroclasm_splash', 55], ['cyroclasm_laser', 10], ['storm_bloom_ball', 100], ['storm_bloom_aura', 10],
+  ['cyroclasm_laser', 10], ['storm_bloom_ball', 100], ['storm_bloom_aura', 10],
   ['hellfire_burn',7],['hellfire_pool',10],
   ['switchblade_charged', 100],
   ['lancer_blade', 50],   // ⚔️ Lancer bayonet-charge hit (main shot uses the WEAPONS 'lancer' damage)
@@ -621,7 +621,7 @@ function applyBotDamageToPlayer(weaponId, botId, damageOverride, reflectedDamage
   // normal damage path below.
   {
     const k = projectileKind(weaponId, WEAPONS.find(w => w.id === weaponId));
-    if (k === 'ice' && !isDead) playerFrostSlow = Math.max(0, playerFrostSlow - 8);      // (the balls of ice: iceBursts in cold.js)
+    if (k === 'ice' && !isDead) { if (weaponId === 'cyroclasm') chillPlayer(); else playerFrostSlow = Math.max(0, playerFrostSlow - 8); }      // (the Cyroclasm's is a chill, not a stack)
   }
   // 🎨 Weapon-specific vision effect (paintball splatter, etc.) on top of the normal flash.
   {

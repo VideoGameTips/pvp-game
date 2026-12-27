@@ -848,7 +848,6 @@ function updateBullets(dt) {
           }
           if (bestT < Infinity && bestT <= wallHitT) {
             const at = new THREE.Vector3(px0 + tDx * bestT, py0 + tDy * bestT, pz0 + tDz * bestT);
-            if (b._ice) { iceBursts(b, at, null, myId); removeBullet(); continue; }
             if(b.mesh._apexTrail)_emitApexTrail(_bulletPrevTrail.set(px0,py0,pz0),at);
             roundBursts(b, at);
             // Shields and parry are judged HERE, when the round actually

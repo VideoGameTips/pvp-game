@@ -82,7 +82,7 @@ const PROJECTILE_KIND_BY_ID = {
   throwing_knives:'knife', throwing_axes:'axe', boomerang:'boomerang',
   traffic_cone:'cone', cream_pie:'pie',
   flamethrower:'flame', hellfire:'flame', hellfire_burn:'flame', hellfire_pool:'flame',
-  freeze_gun:'ice', abs_zero:'ice', frost_blaster:'iceball', cyroclasm:'iceball', cyroclasm_splash:'iceball', cyroclasm_laser:'iceball',
+  freeze_gun:'ice', abs_zero:'ice', frost_blaster:'iceball', cyroclasm_laser:'iceball',
   paintball:'paintball', glassmaker:'blob', gravity_paint:'blob',
   foam_cannon:'blob', sticker_blaster:'blob',
   taser:'spark', arc_rifle:'spark', arc_torrent:'spark', storm_core:'spark',
@@ -103,7 +103,7 @@ const PROJECTILE_KIND_BY_ID = {
 };
 const SPECIAL_PROJECTILE_SPECS = {
   gatecrasher_beam: { id: 'gatecrasher_beam', type: 'Beam', bulletSpeed: 220, bulletColor: 0x88ccff, bulletSize: 0.07, bounce: { maxBounces: 1, speedMult: 1.0 } },
-  cyroclasm_laser: { id: 'cyroclasm_laser', type: 'Cryo Launcher', bulletSpeed: 17, maxRange: 60, flightMs: 4600, bulletColor: 0xbdf3ff, bulletSize: 0.72, iceBall: { radius: 8, cold: 100, freeze: 2500, slow: 3400, ground: 6000, near: 4 } },      // (Cryo Dump, cold.js)
+  cyroclasm_laser: { id: 'cyroclasm_laser', type: 'Cryo Launcher', bulletSpeed: 17, maxRange: 60, flightMs: 4600, bulletColor: 0xbdf3ff, bulletSize: 0.72, iceBall: { radius: 8, freeze: 2500, slow: 3400, ground: 6000, near: 4 } },      // (Cryo Dump, cold.js)
   storm_bloom_ball: { id: 'storm_bloom_ball', type: 'Ball Lightning', bulletSpeed: 18, bulletColor: 0x9fe8ff, bulletSize: 0.22, maxRange: 42 },
   storm_bloom_aura: { id: 'storm_bloom_aura', type: 'Static Field', bulletSpeed: 0, bulletColor: 0x9fe8ff, bulletSize: 0.12 },
 };

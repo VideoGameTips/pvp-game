@@ -9,7 +9,7 @@ function verifyRelay() {
   let handler, now = 10000;
   vm.runInNewContext(source.match(/^const (?:near|text|shown) = .*$/gm).join('\n') + '\n' + source.slice(start, source.indexOf('\n  });', start)+7), {
     players: { tester: player }, socket: { id: player.id, on: (_, fn) => handler = fn },
-    Date: { now: () => now }, hellfireWeapon: () => false,
+    Date: { now: () => now }, hellfireWeapon: () => false, coldOf: () => null,
     emitToMatch: (room, event, data) => { assert.equal(room, 'duel'); assert.equal(event, 'bulletFired'); shots.push(data); },
   });
   for (const [weapon, fuse, expected] of [

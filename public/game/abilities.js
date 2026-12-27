@@ -88,7 +88,7 @@ function clearPlayerStatusEffects() {
 function clearBotStatusEffects(bot) {
   if (!bot) return;
   bot.frostSlow = 100; bot._chillUntil = 0; bot._fireUntil = 0; bot._stunUntil = 0; bot._rootUntil = 0; bot._flashBlindUntil=0;
-  bot.kbVX = 0; bot.kbVZ = 0;
+  bot.kbVX = 0; bot.kbVZ = 0; iceLeaves(bot.id);
   try { delete _dotTargets[bot.id]; } catch (e) {}
 }
 let _fxWasDead = false;

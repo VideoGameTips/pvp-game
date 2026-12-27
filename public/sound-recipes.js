@@ -485,9 +485,9 @@ const WEAPON_SAMPLES = {
   twin_burst:       { file: 'twinBurst', from: 0.00, len: 0.55, fade: 0.25, rate: [1.0, 1.0] },
   // the blast ("A single blast from ..." #4) is Storm Bloom's sound, and nobody's else but the hyper-elemental guns (Andy): the Storm Cannon, a slow lightning gun that is out of the shop, plays it lower. The fast elemental
   // guns (Freeze Gun, Frost Blaster, Flamethrower, Hellfire) fire every 35-110 ms: a 2 s blast on each shot would pile up, so they keep their own sound until a short cut of it is wanted.
-  cyroclasm:        { file: 'cryo', from: 0.00, len: 0.48, fade: 0.20, rate: [0.94, 1.0] },
+  cyroclasm:        { file: 'cryo', from: 0.00, len: 0.30, fade: 0.15, rate: [1.0, 1.0] },   // (a shot every 60 ms, so a short cut: as loud as the SMGs)
   cyroclasm_laser:  { file: 'cryoFreeze', from: 0.02, len: 1.40, fade: 0.80, rate: [1.0, 1.0] },   // Cryo Dump, the freeze blast: Andy gave it a recording of its own
-  frost_blaster:    { file: 'cryo', from: 0.00, len: 0.50, fade: 0.22, rate: [0.72, 0.72] },  // the Freeze Ray (it hits as 'frost_blaster'): the Cyroclasm's shot, lower and heavier
+  frost_blaster:    { file: 'cryo', from: 0.00, len: 0.50, fade: 0.22, rate: [0.80, 0.80] },  // the Freeze Ray (it hits as 'frost_blaster'): the Cyroclasm's shot, lower and heavier
   storm_bloom:      { file: 'blast', from: 0.00, len: 1.80, fade: 0.80, rate: [1.0, 1.0] },
   storm_cannon:     { file: 'blast', from: 0.00, len: 2.00, fade: 0.90, rate: [0.88, 0.88] },
   // the three retro-futuristic shots, one each (the laser skins have the three lasers, see SKIN_SAMPLES)

@@ -8,7 +8,7 @@ const ctx = {fs,path,__dirname:root,players,Math,Number,String,Set,Map,Object,In
   emitToMatch:(room,event,data)=>events.push({room,event,data}),emitToMatchExcept:(room,except,event,data)=>events.push({room,event,data,except}),shielded:p=>!!p.shield,
   blocksFriendlyFire:(a,b)=>a.team===b.team,creditFfaDamage:()=>{},cleanKillTags:()=>[],cleanSkinId:()=>undefined,
   radiation:{clear(){},apply(){}},flames:{clear(){},contact:()=>true},fieldUtilities:{reset(){},resetPlayer(){}},validJavelinHit:()=>true,validFissionHit:()=>true,SEASON_SKIN_IDS:[],
-  hellfireWeapon:()=>false,canUseHellfire:()=>false,isFrozen:()=>false,freezeRayHit:()=>{},
+  hellfireWeapon:()=>false,canUseHellfire:()=>false,isFrozen:()=>false,coldOf:()=>null,coldHit:()=>{},validIceHit:()=>true,
   WEAPON_DAMAGE:Object.fromEntries([...stats.guns,...stats.melees].map(w=>[w.id,w.damage])),WEAPON_HS_MULT:{},DAMAGE_OVERRIDE_CAPS:{},
   falloffMultiplier:()=>1,dist3:()=>10};
 vm.createContext(ctx);

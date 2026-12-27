@@ -435,7 +435,6 @@ socket.on('playerHit', data => {
     if (data.weapon === 'storm_bloom_ball') playerRootedUntil = Math.max(playerRootedUntil, Date.now() + 3000);
     else if (data.weapon === 'storm_bloom_aura') playerRootedUntil = Math.max(playerRootedUntil, Date.now() + 1000);
     else if (projectileWeaponSpec(data.weapon)?.iceBall) chillPlayer(projectileWeaponSpec(data.weapon).iceBall.slow);
-    else if (projectileKind(data.weapon) === 'ice') chillPlayer();                 // (the Freeze Gun)
   }
   if (data.shooterId !== myId) iceHits(data.targetId, data.weapon);                // somebody else's ice: it shows on whoever it hit
   if (data.shattered) iceIsHit(data.targetId);

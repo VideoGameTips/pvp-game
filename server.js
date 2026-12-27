@@ -2666,7 +2666,7 @@ function tryPairPvpQueue(mode) {
 // Weapon damage table (must match client WEAPONS array)
 // Headshot multipliers, mirroring headshotMult in WEAPONS[] (CLAUDE.md gotcha
 // #4). Anything not listed is the x2 every weapon has always had.
-const WEAPON_HS_MULT = { m4a1_arena: 1, flamethrower: 1, fission_disc: 1, riftmaker: 1.5, resonator: 1, afterimage: 1.5, mmg: 1.5, paintball: 1, mosquito: 1.25, volt_arc: 1, corkscrew: 1, thorncaster: 1, m12: 1, energy_rifle: 1, gravity_cannon: 1, cyroclasm: 1, frost_blaster: 1, rad_pulse:1, ak20: 2.333, flechette: 4, storm_bloom: 1, javelin_launcher: 1 };
+const WEAPON_HS_MULT = { m4a1_arena: 1, flamethrower: 1, fission_disc: 1, riftmaker: 1.5, resonator: 1, afterimage: 1.5, mmg: 1.5, paintball: 1, mosquito: 1.25, volt_arc: 1, corkscrew: 1, thorncaster: 1, m12: 1, energy_rifle: 1, gravity_cannon: 1, frost_blaster: 1, rad_pulse:1, ak20: 2.333, flechette: 4, storm_bloom: 1, javelin_launcher: 1 };
 const WEAPON_DAMAGE = {
   flashbang_basic:0,
   bear_trap:35,
@@ -2720,7 +2720,7 @@ event_horizon: 75,
   revolver: 83, flare: 85, pistol: 20, shorty: 30, cycler: 8,
   hand_cannon: 105, throwing_knives: 45, taser: 10,
   gatecrasher: 5, gatecrasher_slug: 40, gatecrasher_beam: 40,
-  cyroclasm: 75, cyroclasm_splash: 55, cyroclasm_laser: 10, continuum: 30,
+  cyroclasm: 20, cyroclasm_laser: 10, continuum: 30,
   hellfire:8, hellfire_burn:7, hellfire_pool:10, omega_pistol:9999,
   storm_bloom: 10, storm_bloom_ball: 100, storm_bloom_aura: 10,
   // Ability shots
@@ -2816,25 +2816,20 @@ WEAPON_DAMAGE.explosive_barrel = 100;
 
 function canUseHellfire(p) { return !!(p && !p.isBot && users[p.account]?.isAdmin); }
 function hellfireWeapon(id) { return typeof id==='string' && id.startsWith('hellfire'); }
-// ── 🧊 Cold: the Freeze Ray (id 'frost_blaster'), the Cyroclasm and its Cryo Dump ─────────────────────────────────────
-// Each throws a ball of ice that goes off somewhere ('iceBurst') and hits everybody round it. A hit puts `cold` into them; it leaves them again, FREEZE.thaws a second. At 100 they are FROZEN for `ms`:
-// their own client holds them still (the 'frozen' event), and here everything but the Freeze Ray hits them FREEZE.shatter times as hard. They can break out sooner ('iceBreak'), though not before
-// FREEZE.leastMs; after that nobody can freeze them for FREEZE.immuneMs. speed, radius: how far a ball can have come, and whom it can reach from there (the page's numbers: `iceBall` in weapons.js).
+// ── 🧊 Cold: the Freeze Ray (id 'frost_blaster') and the Cyroclasm's Cryo Dump ────────────────────────────────────────
+// Each throws a ball of ice that goes off somewhere ('iceBurst') and hits everybody round it. Whom it hits is FROZEN for `ms`: their own client holds them still (the 'frozen' event), and here everything
+// but the Freeze Ray hits them FREEZE.shatter times as hard. They can break out sooner ('iceBreak'), though not before FREEZE.leastMs; after that nobody can freeze them for FREEZE.immuneMs.
+// speed, radius: how far a ball can have come, and whom it can reach from there (the page's numbers: `iceBall` in weapons.js and bullets.js).
 const COLD = {
-  frost_blaster:   { cold: 100, ms: 3000, speed: 15, radius: 5 },
-  cyroclasm:       { cold: 40,  ms: 1500, speed: 28, radius: 4 },
-  cyroclasm_laser: { cold: 100, ms: 2500, speed: 17, radius: 8 },
+  frost_blaster:   { ms: 3000, speed: 15, radius: 5 },
+  cyroclasm_laser: { ms: 2500, speed: 17, radius: 8 },
 };
-COLD.cyroclasm_splash = COLD.cyroclasm;
-const FREEZE = { thaws: 20, immuneMs: 5000, leastMs: 1000, shatter: 1.5 };
+const FREEZE = { immuneMs: 5000, leastMs: 1000, shatter: 1.5 };
 const coldOf = weapon => Object.hasOwn(COLD, weapon) ? COLD[weapon] : null;
 function isFrozen(t) { return (t._frozenUntil || 0) > Date.now() && t._frozenDeaths === t.deaths; }
 function coldHit(shooter, target, weapon) {
-  const C = coldOf(weapon), now = Date.now(); if (!C || target.dead || isFrozen(target)) return;
-  const left = target._coldDeaths === target.deaths ? Math.max(0, target._cold - (now - target._coldAt) * FREEZE.thaws / 1000) : 0;
-  Object.assign(target, { _cold: Math.min(100, left + C.cold), _coldAt: now, _coldDeaths: target.deaths });
-  if (target._cold < 100 || now < (target._freezeImmuneUntil || 0)) return;
-  Object.assign(target, { _cold: 0, _frozenAt: now, _frozenUntil: now + C.ms, _frozenDeaths: target.deaths, _freezeImmuneUntil: now + C.ms + FREEZE.immuneMs });
+  const C = coldOf(weapon), now = Date.now(); if (!C || target.dead || now < (target._freezeImmuneUntil || 0)) return;
+  Object.assign(target, { _frozenAt: now, _frozenUntil: now + C.ms, _frozenDeaths: target.deaths, _freezeImmuneUntil: now + C.ms + FREEZE.immuneMs });
   emitToMatch(target.matchId, 'frozen', { targetId: target.id, shooterId: shooter.id, ms: C.ms });
 }
 // A real player's hit with ice is one of a ball that they threw and that went off near there, and each ball hits everybody once. (A bot's owner speaks for the bot.)
@@ -2933,7 +2928,7 @@ const WEAPON_FALLOFF = {
   machine_pistol: FALLOFF_MACHINEPISTOL, asmg9: FALLOFF_MACHINEPISTOL, glock18: FALLOFF_MACHINEPISTOL, machine_revolver: FALLOFF_MACHINEPISTOL,
   rpd: FALLOFF_LMG, mg42: FALLOFF_LMG, chain_gun: FALLOFF_LMG, gau19: FALLOFF_LMG, mk44: FALLOFF_LMG, cycler: FALLOFF_LMG,
   minigun: FALLOFF_MINIGUN, m134: FALLOFF_MINIGUN,
-  ak20: FALLOFF_AR, m4_commando: FALLOFF_AR, m12: { near: 5, far: 15, min: 0.02 }, energy_rifle: FALLOFF_NONE, mosquito: FALLOFF_NONE, riftmaker: FALLOFF_NONE, resonator: { near: 8, far: 24, min: 0.25 }, afterimage: FALLOFF_NONE, volt_arc: FALLOFF_NONE, corkscrew: FALLOFF_NONE, thorncaster: FALLOFF_NONE, gravity_cannon: FALLOFF_NONE, burst: { near: 31, far: 76, min: 0.68 }, cyroclasm: FALLOFF_NONE, cyroclasm_splash: FALLOFF_NONE, freeze_gun: FALLOFF_AR, plasma_carbine: FALLOFF_AR, arc_rifle: FALLOFF_AR, flechette: FALLOFF_AR, burst_cannon: FALLOFF_AR, twin_ar: FALLOFF_AR, glassmaker: FALLOFF_AR, auto_revolver: FALLOFF_AR, xm7: { near: 38, far: 96, min: 0.72 }, hkmp7: FALLOFF_SMG, m4a1_arena: FALLOFF_ARENA_AR,
+  ak20: FALLOFF_AR, m4_commando: FALLOFF_AR, m12: { near: 5, far: 15, min: 0.02 }, energy_rifle: FALLOFF_NONE, mosquito: FALLOFF_NONE, riftmaker: FALLOFF_NONE, resonator: { near: 8, far: 24, min: 0.25 }, afterimage: FALLOFF_NONE, volt_arc: FALLOFF_NONE, corkscrew: FALLOFF_NONE, thorncaster: FALLOFF_NONE, gravity_cannon: FALLOFF_NONE, burst: { near: 31, far: 76, min: 0.68 }, cyroclasm: FALLOFF_AR, freeze_gun: FALLOFF_AR, plasma_carbine: FALLOFF_AR, arc_rifle: FALLOFF_AR, flechette: FALLOFF_AR, burst_cannon: FALLOFF_AR, twin_ar: FALLOFF_AR, glassmaker: FALLOFF_AR, auto_revolver: FALLOFF_AR, xm7: { near: 38, far: 96, min: 0.72 }, hkmp7: FALLOFF_SMG, m4a1_arena: FALLOFF_ARENA_AR,
   paintball: FALLOFF_PAINT, nail_gun: FALLOFF_PAINT, sticker_blaster: FALLOFF_PAINT,
   srx: FALLOFF_SNIPER, railgun: FALLOFF_SNIPER, coilgun: FALLOFF_SNIPER, amr: FALLOFF_SNIPER, barrett: FALLOFF_SNIPER,
   lever: FALLOFF_MARKSMAN, m1_garand: FALLOFF_MARKSMAN, air_rifle: FALLOFF_MARKSMAN, harpoon_gun: FALLOFF_SNIPER,

@@ -845,7 +845,7 @@ const INSTAKILL_HS_WEAPONS = new Set(['srx', 'railgun', 'lever', 'railgun_ab']);
 const ELECTRIC_WEAPONS = new Set(['arc_rifle','arc_torrent','taser','pistol','shock_baton','storm_core','revolver','freeze_gun','coilgun','plasma_carbine','storm_bloom','storm_bloom_ball','storm_bloom_aura','gatecrasher_beam']);
 const FIRE_WEAPONS     = new Set(['flamethrower','hellfire','hellfire_burn','hellfire_pool','firework_launcher','sg8','fire_axe','fire_poker','thermite','molotov']);
 const GRAVITY_WEAPONS  = new Set(['gravity_launcher','gravity_hammer','gravity_paint','event_horizon','magnetar','void_harvester','black_hole_seed']);
-const FROST_WEAPONS    = new Set(['freeze_gun','frost_blaster','abs_zero','cyroclasm','cyroclasm_splash','cyroclasm_laser']);
+const FROST_WEAPONS    = new Set(['freeze_gun','frost_blaster','abs_zero','cyroclasm','cyroclasm_laser']);
 const BOT_STUN_ON_HIT_WEAPONS = new Set(['arc_torrent']);
 // Taser hits PLANT the target (no walking) but leave it free to turn and shoot:
 // a full stun skipped the bot's whole AI, so a wired player could never answer.
@@ -1023,10 +1023,11 @@ function emitHit(pid, bulletId, weaponId, hitWorldPos, headshot = false, opts = 
     showAnnouncement('CHARGED', 'Next shot: 100 dmg', '#cc66ff', 800);
     updateSwitchbladeHUD();
   }
-  // ❄️ A ball of ice makes slow and freezes (cold.js). The Freeze Gun's shots each take 8 off a bot's speed (100 is all of it, 0 frozen through); a real player is slow for a moment (their own screen sees to it).
+  // ❄️ A ball of ice freezes (cold.js). Icy bullets slow bots down: the Freeze Gun's each take 8 off their speed (100 is all of it, 0 frozen through); the Cyroclasm's do not stack, a hit only keeps the chill alive
+  // for a moment more (at sixteen shots a second they would be frozen solid at once).
   iceHits(pid, weaponId);
   if (projectileKind(weaponId, WEAPONS.find(w => w.id === weaponId)) === 'ice') {
-    const bot = resolveBot(pid); if (bot && !bot.dead) bot.frostSlow = Math.max(0, (bot.frostSlow || 100) - 8);
+    const bot = resolveBot(pid); if (bot && !bot.dead) { if (weaponId === 'cyroclasm') bot._chillUntil = Date.now() + CHILL_MS; else bot.frostSlow = Math.max(0, (bot.frostSlow || 100) - 8); }
     if (mesh) window.PVP_ICE?.strike(hitWorldPos ? hitWorldPos.clone() : mesh.position.clone().setY(mesh.position.y + 1), null, .7);
   }
   if (weaponId === 'storm_bloom_ball') _applyRootToTarget(pid, 3000, 0x9fe8ff);

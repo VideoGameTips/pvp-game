@@ -13,7 +13,7 @@ const context = {
   hellfireWeapon: () => false, canUseHellfire: () => false, blocksFriendlyFire: () => false,
   radiation: { clear() {}, apply() {} }, flames: { clear() {}, contact: () => true }, fieldUtilities: { reset() {}, resetPlayer() {} }, validJavelinHit: () => true, validFissionHit: () => true, tryDeflectPlayerHit: () => false,      // (other checks look at these)
   nextSpawn: () => ({ x: 0, y: 1, z: 0 }), maxHpFor: () => 300, SPAWN_SHIELD_MS: 1500,
-  serverHitDamage: (d) => d._dmg || 30, shielded: () => false, creditFfaDamage: () => {}, freezeRayHit: () => {}, setTimeout: () => 0, RESPAWN_DELAY: 1e9, respawnBot: () => {},
+  serverHitDamage: (d) => d._dmg || 30, shielded: () => false, creditFfaDamage: () => {}, coldOf: () => null, coldHit: () => {}, validIceHit: () => true, setTimeout: () => 0, RESPAWN_DELAY: 1e9, respawnBot: () => {},
 };
 vm.createContext(context);
 vm.runInContext(source.match(/^const (?:near|text|shown) = .*$/gm).join('\n'), context);

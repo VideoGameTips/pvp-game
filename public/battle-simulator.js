@@ -313,18 +313,14 @@
       victim._simRadSource=attacker;
       showRadiation(victim.id,victim._simRadiation.stacks);
     }
-    iceIn(victim,attacker,amount,id);
+    iceIn(victim,id);
     if(players[victim.id])players[victim.id].hp=victim.hp;
     if(victim.hp<=0){victim.dead=true;victim._simKillingWeapon=id;_killInfo[victim.id]={weapon:id,killer:attacker.id};}
   }
-  // A ball of ice (cold.js) makes slow, at 100 it freezes, and the Cyroclasm's shells reach whoever stands round the one they strike.
-  function iceIn(victim,attacker,amount,id){
+  // A ball of ice (cold.js) makes slow, and freezes whom none has frozen just now.
+  function iceIn(victim,id){
     const I=projectileWeaponSpec(id==='freeze_ray'?'frost_blaster':id)?.iceBall;if(!I)return;
-    if(I.splash&&id!==I.splash)for(const other of gameBots)if(other!==victim&&!other.dead&&other.team===victim.team&&Math.hypot(other.x-victim.x,other.z-victim.z)<I.radius&&Math.abs((other.y||0)-(victim.y||0))<3)
-      damage(other,attacker,amount*getClientWeaponDamage(I.splash)/getClientWeaponDamage(id),I.splash);
-    victim._chillUntil=now()+I.slow;if(now()<(victim._simIceFree||0))return;
-    victim._simCold=Math.max(0,(victim._simCold||0)-(now()-(victim._simColdAt||0))*ICE.thaws/1000)+I.cold;victim._simColdAt=now();
-    if(victim._simCold>=100){victim._simCold=0;victim._stunUntil=now()+I.freeze;victim._simIceFree=victim._stunUntil+ICE.immune;}
+    victim._chillUntil=now()+I.slow;if(now()>=(victim._simIceFree||0)){victim._stunUntil=now()+I.freeze;victim._simIceFree=victim._stunUntil+ICE.immune;}
   }
   function shotDamage(bot,item,base){
     let amount=base;
@@ -499,7 +495,7 @@
           else if(ab.type==='ball_lightning')throwProjectile(bot,{id:'storm_bloom_ball',damage:100,radius:.9,stunDur:3000,lightning:true,bulletSpeed:6,bulletColor:0x88bbff},enemy);
           else if(ab.type==='javelin_volley')throwProjectile(bot,{id:item.id,damage:item.damage,radius:5,skystrike:true,bulletColor:0xffbb66},enemy);
           else if(ab.type==='cyro_laser'){
-            throwProjectile(bot,iceThrown('cyroclasm_laser',Math.min(200,bot.botAmmo*20)),enemy);bot.reloadFrom=now();bot.reloadUntil=now()+(item.reloadTime||3000);bot.botAmmo=bot.botMag;
+            throwProjectile(bot,iceThrown('cyroclasm_laser',Math.min(200,bot.botAmmo*5)),enemy);bot.reloadFrom=now();bot.reloadUntil=now()+(item.reloadTime||3000);bot.botAmmo=bot.botMag;
           }else if(ab.type==='hellfire_core'){
             if((bot._simCores||0)<3){bot._simCores=(bot._simCores||0)+1;zone(bot,{id:'molotov',burnDps:12,burnDur:5000,burnRadius:3.2,bulletColor:0xff6633},new THREE.Vector3(enemy.x,enemy.y||0,enemy.z));}
           }else if(ab.damage!=null||ab.radius){
