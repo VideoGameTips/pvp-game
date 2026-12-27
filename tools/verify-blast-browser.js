@@ -17,8 +17,8 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       const { width, height } = drawn().material.uniforms.blast.value.image; is(width === 1728 && height === 864, `the sheet is ${width} x ${height}: blast.js reads 2 x 6 x 6 pictures of 144`);
       spawnExplosion(at()); is(shoves === 1, 'it does not shove anybody'); is(balls() === before, 'the old fireball is drawn as well'); is(PVP_BLAST.count >= 2, 'no ball of fire');
       go(.25); is(drawn().visible && drawn().geometry.instanceCount >= 2, 'it is not drawn: ' + drawn().geometry.instanceCount);
-      for (let i = 0; i < 60; i++) spawnExplosion(at(i % 9 - 4)); is(PVP_BLAST.count === 64, `sixty at once are ${PVP_BLAST.count} balls, 64 are the most`);
-      go(.12); is(drawn().geometry.instanceCount === 64, 'not all of them are drawn'); is(scene.children.filter(o => o.name === 'blasts').length === 1, 'more than one stroke');
+      for (let i = 0; i < 120; i++) spawnExplosion(at(i % 9 - 4)); is(PVP_BLAST.count === 280, `a hundred and twenty at once are ${PVP_BLAST.count} balls, 280 are the most`);
+      go(.12); is(drawn().geometry.instanceCount === 280, 'not all of them are drawn'); is(scene.children.filter(o => o.name === 'blasts').length === 1, 'more than one stroke');
       const last = PVP_SPECKS.count?.('burnt'); is(last === undefined || last > 0, 'no mark on the ground');
       go(4); is(PVP_BLAST.count === 0 && !drawn().visible, `${PVP_BLAST.count} balls are still there after four seconds`);
       // the skins: the same fire, in their colours
@@ -44,5 +44,5 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       applyBlastImpulse = pushed; return issues;
     }));
   } finally { await browser.close(); }
-  console.log(issues.length ? 'BLAST FAILED\n  ' + issues.join('\n  ') : 'blast OK — drawn in one stroke, never more than 64 balls, gone after four seconds, every skin in its own colours, bits lie on the ground'); process.exit(issues.length ? 1 : 0);
+  console.log(issues.length ? 'BLAST FAILED\n  ' + issues.join('\n  ') : 'blast OK — drawn in one stroke, never more than 280 balls, gone after four seconds, every skin in its own colours, bits lie on the ground'); process.exit(issues.length ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

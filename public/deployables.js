@@ -10,17 +10,17 @@ const cube = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 const fit = (g, mesh, x, y, z) => { mesh.position.set(x, y, z); g.add(mesh); return mesh; };
 const secs = ms => Math.round(ms / 1000);
 
-// single: only one of yours at a time · r: how near a foe has to come · front: only on that side of it · blast: how far it then reaches · range + every: it shoots by itself
+// single: only one of yours at a time · r: how near a foe has to come · front: only on that side of it · blast: how far it then reaches (or as it stands in BLAST_SHAPES) · range + every: it shoots by itself
 const DEPLOY = {
   tripwire: { ahead: 1.6, color: '#ff3344', r: 1.8, blast: 2.7, say: () => ['TRIPWIRE SET', ''],
     build(g) { fit(g, matte(cube(.16, .08, .16), 0x222222), 0, .04, 0); fit(g, bright(new THREE.CylinderGeometry(.01, .01, 3, 4), 0xff3344, .5), 0, .3, 0).rotation.z = Math.PI / 2; } },
   magnet_mine: { ahead: 1.6, color: '#ff8844', ms: 12000, r: 1, blast: 3, say: i => ['MAGNET MINE', `${i.magnetRadius}m pull radius`], step: bendBullets,
     build(g) { fit(g, matte(new THREE.TorusGeometry(.18, .05, 6, 14, Math.PI), 0xff4444), 0, .18, 0); } },
-  land_mine: { ahead: 0, color: '#ff2200', ms: 60000, r: 1.8, blast: 1.8 * 1.6, one: true, say: i => ['LAND MINE ARMED', `${i.damage} dmg + launch`],
+  land_mine: { ahead: 0, color: '#ff2200', ms: 60000, r: 1.8, one: true, say: i => ['LAND MINE ARMED', `${i.damage} dmg + launch`],
     build(g) { fit(g, matte(new THREE.CylinderGeometry(.20, .22, .05, 12), 0x553322), 0, .03, 0); fit(g, matte(new THREE.SphereGeometry(.04, 6, 5), 0xff2222), 0, .075, 0); } },
-  claymore: { ahead: 1.2, color: '#ff4444', ms: 120000, r: 4, front: .2, blast: 5.5, say: () => ['CLAYMORE ARMED', 'Front-facing trap'],
+  claymore: { ahead: 1.2, color: '#ff4444', ms: 120000, r: 4, front: .2, say: () => ['CLAYMORE ARMED', 'Front-facing trap'],
     build(g) { fit(g, matte(cube(.30, .18, .07), 0x2a3a26), 0, .10, 0); } },
-  c4: { ahead: 1.6, color: '#ff4444', blast: 5, say: () => ['C4 PLACED', 'Press E to detonate'],
+  c4: { ahead: 1.6, color: '#ff4444', say: () => ['C4 PLACED', 'Press E to detonate'],
     build(g) { fit(g, matte(cube(.3, .12, .2), 0xbbaa66), 0, .06, 0); fit(g, bright(new THREE.SphereGeometry(.04, 6, 5), 0xff2222), .1, .14, 0); } },
   antimatter_bomb: { ahead: 1.5, color: '#b48cff', size: 5.2, single: true, say: () => ['ANTIMATTER BOMB IS DOWN', isTouchUI() ? 'Walk away, tap the key button, enter X283K' : 'Walk away, press E, enter X283K'],
     build: () => buildAntimatterPlaced(), step: (d, dt, now) => d.mesh._tick(dt, now / 1000) },
@@ -130,14 +130,13 @@ function updateDeployed(dt) {
 }
 const inFront = (d, f, least) => least === undefined || f.d < .1 || ((f.x - d.x) * d.fx + (f.z - d.z) * d.fz) / f.d >= least;
 function setOff(d) {
-  const s = d.spec, at = new THREE.Vector3(d.x, d.y + .2, d.z), near = foesNear(d, s.blast, d.ownerId).filter(f => inFront(d, f, s.front && 0));
+  const s = d.spec, id = d.item.id, shape = BLAST_SHAPES[id], at = new THREE.Vector3(d.x, d.y + .2, d.z), dir = { x: d.fx, z: d.fz }, share = f => shape ? blastShare(id, at, f.x, f.y, f.z, dir) : 1;
+  const near = foesNear(d, shape?.r || s.blast, d.ownerId, { anyHeight: !!shape }).filter(share);
   takeAway(d);
-  spawnAbilityAOEFX(at, s.blast, 0xff3300);
-  playSoundEvent('explosion', { position: at, volume: .9, minGap: 60 });
-  if (camera.position.distanceTo(at) < 14) flashScreen('rgba(255,80,0,0.3)', 340);
+  spawnExplosion(at, null, .55, Math.min(1, (shape?.r || s.blast) / 5.5), { kind: id, dir });
   if (d.ownerId !== myId) return;
   near.forEach((f, i) => {
-    if (!i || !s.one) strikeById(f.id, d.item.id);          // (a land mine hurts the one who stepped on it and throws everybody up)
+    if (!i || !s.one) { strikeById(f.id, id, { damageOverride: Math.round(d.item.damage * share(f)) }); blastThrows(id, f.id, at, share(f)); }          // (a land mine hurts the one who stepped on it and throws everybody up)
     const bot = d.item.launchVel && resolveBot(f.id);
     if (bot) { bot.yVel = d.item.launchVel; bot.y = bot.y || 0; }
   });

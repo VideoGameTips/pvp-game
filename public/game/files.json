@@ -20,6 +20,7 @@
  {"file":"reload-kit.js","what":"how a reload, a hand on a gun and a gun's moving parts work (the reloads themselves: reloads.js)"},
  {"file":"model-skins.js","what":"skins with a model of their own, for guns, melee weapons and utilities"},
  {"file":"hits.js","what":"what a hit looks, sounds and reads like; finishers, flying numbers, training dummies"},
+ {"file":"blast-shapes.js","what":"how far each explosion reaches, in what shape, and whom it hurts"},
  {"file":"flight.js","what":"who sees whom; how bullets fly, bounce and strike"},
  {"file":"fire-and-water.js","what":"the admin gunship, footsteps, baits, fire against water"},
  {"file":"hud.js","what":"ammo, health, the small signs of a hit; watching others when you are out"},

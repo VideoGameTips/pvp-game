@@ -12,7 +12,7 @@
 // after the pack is here. tools/page-files.js reads PACKS: the itch bundle and the checks know every file from it.
 // What a hand needs in any match: the utilities, the guns and how they are loaded, and what shooting them does to people and to the ground.
 const IN_HAND = ['wrap-drawings.js', 'equipment-models.js', 'reloads.js', 'sheet-anims.js', 'looks-guns.js', 'radiation.js', 'flame-rules.js', 'flame-effects.js',
-  'field-utility-rules.js', 'field-utilities.js', 'ragdoll.js', 'ice.js', 'sparks.js', 'firecracker.js'];
+  'field-utility-rules.js', 'field-utilities.js', 'ragdoll.js', 'ice.js', 'sparks.js', 'firecracker.js', 'blast-kinds.js'];
 const PACKS = {
   guns: IN_HAND,                                                                                                               // looks.js: right after the first screen
   skins: [...IN_HAND, 'looks-skins.js', 'looks-melee-skins.js', 'finishers.js', 'arsenal-remodels.js', 'impossible-round4.js', 'impossible-round5.js', 'hungry-garden.js', 'impossible-skins.js',

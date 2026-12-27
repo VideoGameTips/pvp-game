@@ -482,7 +482,7 @@ const CLIENT_WEAPON_DAMAGE = Object.fromEntries([
   ['flare_burn', 5],
   ['molotov_burn', 10], ['molotov_fire', 5],  // 🔥 inside-the-flames tick / lingering on-fire DOT
   ['rpg_splash', 70], ['bazooka_splash', 85], ['gravity_cannon_splash', 20], ['gravity_cannon_c1', 7], ['javelin_launcher_splash', 70], // rocket area splash
-  ['grenade_launcher_splash', 75], ['gravity_launcher_splash', 45], ['potato_cannon_splash', 36], ['mortar_rifle_splash', 51], ['firework_launcher_splash', 30], ['shockwave_launcher_splash', 29], ['storm_cannon_splash', 42], ['pinball_launcher_splash', 36], ['nebula_mortar_splash', 66],  // 💣 launcher area splash (60% of the direct hit)
+  ['grenade_launcher_splash', 75], ['gravity_launcher_splash', 45], ['potato_cannon_splash', 36], ['mortar_rifle_splash', 72], ['firework_launcher_splash', 30], ['shockwave_launcher_splash', 29], ['storm_cannon_splash', 42], ['pinball_launcher_splash', 36], ['nebula_mortar_splash', 66],  // 💣 launcher area splash (60% of the direct hit)
   // 3rd-batch primaries + abilities
   ['coilgun_ab', 220], ['needle_storm', 16], ['vent_burst', 30], ['dragon_breath', 4],
   // 3rd-batch secondaries
@@ -517,14 +517,15 @@ const CLIENT_WEAPON_DAMAGE = Object.fromEntries([
 // A bot's hit on the local player. The server subtracts HP on botHitMe knowing nothing of the spawn
 // shield, a riot shield, a parry, Lobby 13 or the range, so it only hears of hits that land here —
 // it used to hear of every one, and killed shielded players showing full health (#22).
-function botHitsMe(botId, weaponId, head, wallPenetrated = false, reflectedDamage) {
+// share: of a blast, how much of it (1: I stand at its heart)
+function botHitsMe(botId, weaponId, head, wallPenetrated = false, reflectedDamage, share = 1) {
   if (modeRules().wards?.()) return;      // (it does nothing: neither side counts it)
   _botHitHead = !!head;
-  const damage = Math.round(getClientWeaponDamage(weaponId) * (head ? headshotMultFor(weaponId) : 1) * (wallPenetrated && gatecrasherPiercesWalls(weaponId) ? .5 : 1));
+  const damage = Math.round(getClientWeaponDamage(weaponId) * (head ? headshotMultFor(weaponId) : 1) * (wallPenetrated && gatecrasherPiercesWalls(weaponId) ? .5 : 1) * share);
   _botHitTold = true;
   const landed = applyBotDamageToPlayer(weaponId, botId, reflectedDamage??damage, Number.isFinite(reflectedDamage));
   _botHitHead = _botHitTold = false;
-  if (landed) socket.emit('botHitMe', { botId, weapon: weaponId, headshot: !!head, wallPenetrated, reflectedDamage, share: modeRules().softer?.() });
+  if (landed) socket.emit('botHitMe', { botId, weapon: weaponId, headshot: !!head, wallPenetrated, reflectedDamage, share: share < 1 ? share * (modeRules().softer?.() || 1) : modeRules().softer?.() });
 }
 // A death played out here — a bot's bullet, a hazard — told to the server when other real
 // players are in the match (#48): its own sums can still say we're alive, and then nobody

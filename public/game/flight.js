@@ -263,17 +263,14 @@ function boxFaceNormal(box, p) {
 // 🚀 Rocket detonation — direct hit aside, splash everyone else in radius.
 function rocketExplode(pos, weaponId, excludePid, opts = {}) {
   const w = projectileWeaponSpec(weaponId) || {};
-  const radius = w.splashRadius || 5;
+  const shape = BLAST_SHAPES[weaponId], radius = shape?.r || w.splashRadius || 5, splashId = weaponId + '_splash', damageRemotes = opts.damageRemotes !== false, damagePlayer = !!opts.damagePlayer, lumps = blastLumps(weaponId, pos);
   const boom = (opts.skinLook && opts.skinLook.boom) || null;               // the burst of the skin that fired it: what it LOOKS like, not what it does (same radius, same damage)
-  spawnExplosion(pos, boom, opts.bossOwner ? BOSS_SHOVE : 1, Math.min(1.7, Math.max(.6, radius / 5.5)));
+  spawnExplosion(pos, boom, opts.bossOwner ? BOSS_SHOVE : 1, Math.min(1.7, Math.max(.6, radius / 5.5)), { kind: weaponId, lumps });
   if (w.bigBoom) window.PVP_VEHICLES?.bigBoom(pos, radius);
   if (opts.damageRemotes !== false) window.PVP_VEHICLES?.blast(pos, radius, weaponId);
   if (opts.skinLook && opts.skinLook.hit === 'hack') { skinHitFX('hack', pos, false); _hackDigits(pos, 34, 7.5, 4, 820, 0.32); }   // a hacker round that bursts (the Hacker Launcher's, or somebody else's Hacker Grenade; your own grenade bursts in explodeGrenade) throws its code
   if(!boom?.gear&&!PVP_BLAST.ready)spawnAbilityAOEFX(pos.clone().setY(0.2), radius, boom ? boom.ring : 0xff7722);
   playSoundEvent('explosion', { position: pos, volume: (boom && boom.splash) ? 0.5 : 1.1, minGap: 60 });
-  const splashId = weaponId + '_splash';
-  const damageRemotes = opts.damageRemotes !== false;
-  const damagePlayer = !!opts.damagePlayer;
   // Not through a wall, as with grenades: the chest or the head has to be in the open.
   const reaches = (x, chest, z) => openLine(pos.x, pos.y, pos.z, x, chest, z) || openLine(pos.x, pos.y, pos.z, x, chest + .6, z);
   if (damageRemotes) for (const dest of mapDestructibles) {
@@ -284,7 +281,8 @@ function rocketExplode(pos, weaponId, excludePid, opts = {}) {
       damageDestructible(dest,dest.structureKind?getClientWeaponDamage(weaponId)*(.4+.6*(1-distance/radius)):60,{ownerId:myId,weaponId});
     }
   }
-  if (damageRemotes) {
+  if (damageRemotes && shape && !opts.javelinId) blastHits(weaponId, pos, splashId, { skip: excludePid, shot: `rocket_${myId}_${Date.now()}`, skinId: opts.skinId, clear: (at, mesh) => reaches(mesh.position.x, mesh.position.y + 1, mesh.position.z) });
+  else if (damageRemotes) {
     for (const [pid, mesh] of Object.entries(remoteMeshes)) {
       if (pid === excludePid) continue;
       const target = mesh.position.clone();
@@ -305,9 +303,16 @@ function rocketExplode(pos, weaponId, excludePid, opts = {}) {
       }
     }
   }
-  if (damagePlayer && camera.position.distanceTo(pos.clone().setY(camera.position.y)) <= radius && reaches(camera.position.x, camera.position.y - .6, camera.position.z)) {
-    botHitsMe(opts.by || null, splashId, false);
+  if (damagePlayer) {
+    const share = shape ? blastShare(weaponId, pos, camera.position.x, playerFeetY(), camera.position.z) : camera.position.distanceTo(pos.clone().setY(camera.position.y)) <= radius ? 1 : 0;
+    if (share && reaches(camera.position.x, camera.position.y - .6, camera.position.z)) botHitsMe(opts.by || null, splashId, false, false, undefined, share);
   }
+  // Its lumps come down a moment later and go off once more. (Whoever fired it reckons for them as well.)
+  for (const l of lumps) inMatch(l.secs * 1000, () => {
+    const { r, share } = shape.lumps, near = (x, y, z) => Math.hypot(x - l.x, z - l.z) < r && Math.abs(y - l.y) < 1.6;
+    if (damageRemotes) for (const [pid, mesh] of Object.entries(remoteMeshes)) { const { x, y, z } = mesh.position; if (pid === myId || !mesh.visible || players[pid]?.dead || friendlyFireBlocked(pid, myId) || !near(x, y, z)) continue; const damage = Math.round(getClientWeaponDamage(splashId) * share); hurtFoe(pid, mesh, `lump_${myId}_${Date.now()}_${pid}`, splashId, new THREE.Vector3(x, y + 1, z), damage, damage); }
+    if (damagePlayer && near(camera.position.x, playerFeetY(), camera.position.z)) botHitsMe(opts.by || null, splashId, false, false, undefined, share);
+  });
 }
 // Relative-motion CCD catches two fast projectiles crossing between frames.
 function coneRocketContact(cone, rocket, dt) {

@@ -1124,17 +1124,9 @@ function updateSatchels(dt) {
 function explodeSatchel(s, dealDamage) {
   updateSatchelAttachment(s);
   const pos = s.mesh.position.clone();
-  spawnExplosion(pos);
+  spawnExplosion(pos, null, 1, 1, { kind: 'satchel' });
   if (dealDamage && !inLobby) {
-    const item = SUPPORT_ITEMS.find(x => x.id === 'satchel');
-    for (const [pid, mesh] of Object.entries(remoteMeshes)) {
-      if (pid === myId || !mesh.visible || players[pid]?.dead || friendlyFireBlocked(pid, myId)) continue;
-      const target = mesh.position.clone(); target.y += .95;
-      const distance = target.distanceTo(pos);
-      if (distance >= item.radius || !hasLineOfSight(pos.x,pos.z,target.x,target.z,pos.y,target.y)) continue;
-      const damage = Math.max(1, Math.round(item.damage * (1 - distance / item.radius)));
-      hurtFoe(pid, mesh, `${s.id}_blast_${pid}`, 'satchel', target, damage, damage);
-    }
+    blastHits('satchel', pos, 'satchel', { shot: `${s.id}_blast` });
   }
   scene.remove(s.mesh); disposeBody(s.mesh);
 }

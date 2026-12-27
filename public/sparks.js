@@ -46,13 +46,14 @@ window.PVP_SPARKS = (() => {
   }
   function add({ at, v, life = 1, tail = .2, thick = .03, drag = 3, fall = 6, floor = -1000, hot = 0xfff0b0, cold = 0xff8a1a, pop = 0, wait = 0 }) {
     if (window.PVP_BATTLE_SIM?.lowEffects) return; make(); const i = next++ % MOST; numbers.set([at.x, at.y, at.z, seen.now.value + wait, v.x, v.y, v.z, life, drag, fall, floor + .02, tail, thick, pop, hot, cold], i * EACH);
-    buffer.addUpdateRange?.(i * EACH, EACH); buffer.needsUpdate = true; until = Math.max(until, seen.now.value + wait + life + Math.max(tail, .13)); tails.visible = flashes.visible = true;
+    buffer.needsUpdate = true;      // (all of it, every time: sent piece by piece, the card would keep those of the last bang, and show them once more with the next)
+    until = Math.max(until, seen.now.value + wait + life + Math.max(tail, .13)); tails.visible = flashes.visible = true;
   }
   function tick(dt) {
     if (!until) return; seen.now.value += dt; seen.pixel.value = 1.1 * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, renderer.domElement.height / renderer.getPixelRatio());
     if (seen.now.value > until) clear();                                      // (all are out: the clock begins again, or it would lose its small numbers)
   }
-  function clear() { until = next = seen.now.value = 0; numbers.fill(0); if (buffer) { buffer.clearUpdateRanges?.(); buffer.needsUpdate = true; tails.visible = flashes.visible = false; } }
+  function clear() { until = next = seen.now.value = 0; numbers.fill(0); if (buffer) { buffer.needsUpdate = true; tails.visible = flashes.visible = false; } }
   let warm = false;
   function ready() { if (warm) return; warm = true; make(); const g = new THREE.Group(); for (const m of [tails, flashes]) g.add(new THREE.Mesh(m.geometry, m.material)); renderer.compile(g, camera, scene); }
   eachFrame('sparks', tick, 'specks');

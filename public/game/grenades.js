@@ -228,29 +228,20 @@ function explodeGrenade(g) {
   }
   if(g.visualOnly){
     playSoundEvent('explosion',{position:pos,remote:true,volume:1.1,minGap:80});
-    if(g.stopwatch)spawnStopwatchBlast(pos);else spawnExplosion(pos,null);
+    if(g.stopwatch)spawnStopwatchBlast(pos);else spawnExplosion(pos,null,1,1,{kind:'frag'});
     return;
   }
-  spawnExplosion(pos, g.stopwatch ? BOOM_THEMES.clock : g.hack ? BOOM_THEMES.hacker : null);
+  spawnExplosion(pos, g.stopwatch ? BOOM_THEMES.clock : g.hack ? BOOM_THEMES.hacker : null, 1, 1, { kind: 'frag' });
   if (g.hack) { skinHitFX('hack', pos, false); _hackDigits(pos, 34, 7.5, 4, 820, 0.32); }   // the Hacker Grenade bursts in green and throws code
-  const RADIUS = 5.5;
   if (g.isOwn) {
-    damageStructuresInBlast(pos,'frag',RADIUS);
-    for (const [pid, mesh] of Object.entries(remoteMeshes)) {
-      const target = mesh.position.clone(); target.y += 1.0;
-      if (pos.distanceTo(target) < RADIUS && blastReaches(pos, mesh)) {
-        // Route through emitHit so damage applies locally + shows numbers + handles death
-        emitHit(pid, g.id + '_x', 'frag', target);
-        spawnHitParticle(target);
-      }
-    }
+    damageStructuresInBlast(pos,'frag',BLAST_SHAPES.frag.r);
+    blastHits('frag', pos, 'frag', { shot: g.id + '_x' });
     if (g.inHand) applyBotDamageToPlayer('frag',null,undefined,false,true);
     return;
   }
   // A locally simulated enemy grenade can hurt you.
-  if (camera.position.distanceTo(pos.clone().setY(camera.position.y)) < RADIUS && hasLineOfSight(pos.x, pos.z, camera.position.x, camera.position.z, pos.y + 0.3, camera.position.y)) {
-    applyBotDamageToPlayer('frag', g.ownerId || null);
-  }
+  const share = blastShare('frag', pos, camera.position.x, playerFeetY(), camera.position.z);
+  if (share && hasLineOfSight(pos.x, pos.z, camera.position.x, camera.position.z, pos.y + 0.3, camera.position.y)) applyBotDamageToPlayer('frag', g.ownerId || null, Math.round(getClientWeaponDamage('frag') * share));
 }
 
 function spawnBottleBreak(pos) {            // green glass flung outward, falling and gone in under a second
@@ -337,7 +328,7 @@ function explodeSupport(g) {
     spawnAbilityAOEFX(pos, getSupportRadius(item), color);
     if (item.id === 'black_hole_seed') playSoundEvent('blackhole_collapse', { position: pos, volume: 1.15 });
     else if (item.id === 'air_grenade') playSoundEvent('air_burst', { position: pos, volume: 1.15 });
-    spawnExplosion(pos, g.eclipse ? BOOM_THEMES.eclipse : null);
+    spawnExplosion(pos, g.eclipse ? BOOM_THEMES.eclipse : null, 1, 1, { kind: item.id });
     if (g.eclipse) _eclipseBurst(pos);
   }
 
@@ -376,6 +367,7 @@ function explodeSupport(g) {
     return;
   }
 
+  if (BLAST_SHAPES[item.id]) { blastHits(item.id, pos, item.id, { shot: g.id + '_x' }); return; }
   // Damage players in radius (route through emitHit for client-side damage + UI)
   for (const [pid, mesh] of Object.entries(remoteMeshes)) {
     const target = mesh.position.clone(); target.y += 1.0;
@@ -579,7 +571,7 @@ socket.on('blackHole', data => {
 });
 
 function getSupportRadius(item) {
-  const radii = { smoke: 9, confetti_cannon: 3, moon_mine: 5.5, rubber_duck: 3.5, black_hole_seed: 7, glitch_cube: 4 };
+  const radii = { smoke: 9, confetti_cannon: 3, moon_mine: BLAST_SHAPES.moon_mine.r, rubber_duck: 3.5, black_hole_seed: 7, glitch_cube: 4 };
   return radii[item.id] || 4;
 }
 
@@ -861,15 +853,17 @@ function spawnIndustrialGearBlast(pos,big=1) {
     mat.opacity=(1-t)**1.25;
   },gear);
 }
-function spawnExplosion(pos, boom = null, shove = 1, size = 1) {
+// how: { kind, dir, lumps }: a weapon with a look of its own (blast-kinds.js), where it points, what flies out of it. A skin with a burst of its own keeps that.
+function spawnExplosion(pos, boom = null, shove = 1, size = 1, how = null) {
+  const kind = !boom && how?.kind && window.PVP_BOOMS?.has(how.kind) ? how.kind : null;
   // 💥 Boom — positional volume based on distance from camera. `boom` (BOOM_THEMES, or a tint of a skin) changes only the colours and what the bits are:
   // the blast, the damage and the sound are the same for every skin.
-  playSoundEvent('explosion', { position: pos, remote: pos.distanceTo(camera.position) > 5, volume: (boom && boom.splash) ? 0.5 : 1.1, minGap: 80 });   // (a balloon: a thump, not a bang)
+  playSoundEvent('explosion', { position: pos, remote: pos.distanceTo(camera.position) > 5, volume: (boom && boom.splash) ? 0.5 : 1.1, pitch: kind ? PVP_BOOMS.pitch(kind) : 1, minGap: 80 });   // (a balloon: a thump, not a bang)
   applyBlastImpulse(pos, { power: BLAST_POWER * shove });
   window.PVP_RAGDOLL?.blast(pos);
   window.PVP_TROWEL?.blast(pos);   // 🧱 any explosion blows bricks away
   const under = getGroundEyeY(pos.x, pos.z, pos.y + PLAYER_EYE_HEIGHT) - PLAYER_EYE_HEIGHT, floor = under > -1000 ? under : -1000;
-  const real = PVP_BLAST.burst(pos, boom?.gear ? size * .8 : size, floor, boom);      // the ball of burning gas (blast.js), in the colours of the skin
+  const real = kind && PVP_BOOMS.show(kind, pos, floor, how) || PVP_BLAST.burst(pos, boom?.gear ? size * .8 : size, floor, boom);      // the ball of burning gas (blast.js), in the colours of the skin
   if(boom?.stopwatch){spawnStopwatchBlast(pos);return;}
   if(boom?.gear){spawnIndustrialGearBlast(pos,real?1.45*size:1);return;}
   blastFlash(pos, boom);
