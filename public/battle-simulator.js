@@ -447,6 +447,7 @@
       const delta=next.clone().sub(shot.mesh.position),length=delta.length();
       if(length>0){ray.set(shot.mesh.position,delta.normalize());ray.far=length;const hit=ray.intersectObject(MAP_GROUPS[state.map],true)[0];if(hit)next.copy(hit.point);if(hit||t>=1){
         const u=shot.u,r=u.nukeRadius||u.radius||u.stunRadius||u.slowRadius||u.mineRadius||4;
+        if(u.id==='firecracker'||u.id==='firecrackers')window.PVP_CRACKERS?.show(u.id,next);
         if(u.id==='flashbang_basic')detonateFlashbang(next);
         else if(u.burnDur||u.turretDur||u.swarmDur||u.mineRadius||u.claymoreRadius||u.blackHole||u.id==='smoke')zone(shot.bot,u,next);
         else{spawnAbilityAOEFX(next,r,u.bulletColor||0xffaa55);area(shot.bot,next,r,u.damage||0,u.id,u.launchVel?5:0,u.launchVel||0);}

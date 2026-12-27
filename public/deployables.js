@@ -72,7 +72,7 @@ function takeAway(d) {
 }
 function clearDeployed() {               // a match ends: nothing of it lies around in the next one
   while (DEPLOYED.length) takeAway(DEPLOYED[0]);
-  window.PVP_ANTIMATTER?.close();
+  window.PVP_ANTIMATTER?.close(); window.PVP_CRACKERS?.clear();
   for (const list of [beeSwarms, guardianDrones, orbitalMarkers]) while (list.length) { const { mesh } = list.pop(); scene.remove(mesh); disposeBody(mesh); }
 }
 
@@ -228,6 +228,7 @@ function lobItem(item, theirs) {
 }
 // Somebody else threw or put down one of these: it is seen here too (their game deals the damage). False: it was something else.
 function theirItem(b) {
+  if (b.weapon === 'firecracker' || b.weapon === 'firecrackers') { window.PVP_CRACKERS?.theirs(b); return true; }
   const item = SUPPORT_ITEMS.find(s => s.id === b.weapon);
   if (!item || !DEPLOY[item.id] && !LOB[item.id]) return false;
   const theirs = DEPLOYED.filter(d => d.item === item && d.ownerId === b.ownerId);

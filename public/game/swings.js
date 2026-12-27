@@ -219,7 +219,7 @@ const SUPPORT_INSPECT_KIND = {
   frag: 'toss', smoke: 'toss', emp_grenade: 'toss', air_grenade: 'toss', flashbang_basic: 'toss', stun_grenade: 'toss',
   taser_grenade: 'toss', ink_bomb: 'toss', acid_grenade: 'toss', molotov: 'toss', thermite: 'toss', dynamite: 'toss',
   sticky_charge: 'toss', black_hole_seed: 'toss', moon_mine: 'toss', glitch_cube: 'toss', rubber_duck: 'toss',
-  bee_jar: 'toss', blink_pearl: 'toss', confetti_cannon: 'toss',
+  bee_jar: 'toss', blink_pearl: 'toss', confetti_cannon: 'toss', firecracker: 'toss', firecrackers: 'toss',
   medkit: 'open', stim: 'open', adrenaline: 'open', vampire_syringe: 'open', berserker_serum: 'open', hamburger: 'open',
   nano_shield: 'open', healing_pulse: 'open', cloak: 'open', heal_gun: 'open',
 };
@@ -466,7 +466,7 @@ const USE_TRACKS = {
 const SUPPORT_USE_KIND = {
   medkit: 'open', stim: 'inject', vampire_syringe: 'inject', adrenaline: 'injectX', berserker_serum: 'injectX',
   smoke: 'pin', molotov: 'pin', acid_grenade: 'pin', emp_grenade: 'pin', flashbang_basic: 'pin', stun_grenade: 'pin', taser_grenade: 'pin', ink_bomb: 'pin', thermite: 'pin', dynamite: 'pin', sticky_charge: 'pin', air_grenade: 'pin',
-  blink_pearl: 'toss', moon_mine: 'toss', black_hole_seed: 'toss', rubber_duck: 'toss', glitch_cube: 'toss', bee_jar: 'toss', satchel: 'toss', teleport_beacon: 'toss', warp_beacon: 'toss', bounce_pad:'plant',
+  blink_pearl: 'toss', moon_mine: 'toss', black_hole_seed: 'toss', rubber_duck: 'toss', glitch_cube: 'toss', bee_jar: 'toss', firecracker: 'toss', firecrackers: 'toss', satchel: 'toss', teleport_beacon: 'toss', warp_beacon: 'toss', bounce_pad:'plant',
   confetti_cannon: 'pop', air_blaster: 'pop', grapple_hook: 'pop', freeze_ray: 'kick',
   ammo_fountain: 'plant', land_mine: 'plant', mini_turret: 'plant', tripwire: 'plant', magnet_mine: 'plant', bear_trap: 'plant', proximity_mine: 'plant', stasis_mine: 'plant', caltrops: 'plant', c4: 'plant', antimatter_bomb: 'plant', claymore: 'plant', tesla_coil: 'plant',
   hamburger: 'eat',

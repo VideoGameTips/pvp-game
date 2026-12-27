@@ -222,9 +222,9 @@ const SUPPORT_BUILDERS = [() => buildDonutFragGrenade(), () => buildMedkit(), ()
   // 🪖 ADMIN supports
   () => buildC4Default(), () => buildClaymoreDefault(), () => buildStunDefault(), () => buildThermiteDefault(),
   () => buildUAVDefault(), () => buildCarePackageDefault(), () => buildTacNukeDefault(), () => buildSatchel(),
-  () => buildFrostBlaster(),() => buildBearTrap(), () => buildAntimatterDefault(), () => buildMegaNukeDefault()];
+  () => buildFrostBlaster(),() => buildBearTrap(), () => buildAntimatterDefault(), () => buildMegaNukeDefault(), () => PVP_CRACKERS.held('firecracker'), () => PVP_CRACKERS.held('firecrackers')];
 const _baseSupportModels = modelsOnDemand(SUPPORT_BUILDERS.length, i => finishStockModel('support', SUPPORT_BUILDERS[i](), i));
-const supportModels = modelsOnDemand(SUPPORT_BUILDERS.length, i => modelInHand('support', i));   // freeze_ray, bear_trap, antimatter_bomb, mega_nuke
+const supportModels = modelsOnDemand(SUPPORT_BUILDERS.length, i => modelInHand('support', i));   // freeze_ray, bear_trap, antimatter_bomb, mega_nuke, firecracker, firecrackers
 
 // ── People ──────────────────────────────────────────────────────────────────
 // The hair somebody starts with is dealt from their name: the same on every screen, every day.

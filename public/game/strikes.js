@@ -877,7 +877,7 @@ const deployField = item => { if (window.PVP_FIELD_UTILITIES?.deploy(item.id) ==
 const SUPPORT_USES = {
   bounce_pad: deployField, bear_trap: deployField, flashbang_basic: throwFlashbang,
   medkit: startMedkitHeal, adrenaline: applyAdrenaline, nano_shield: activateNanoShield,
-  guardian_drone: deployGuardianDrone, bee_jar: releaseBeeSwarm, air_blaster: doAirBlaster, grapple_hook: doGrappleHook, freeze_ray: fireFreezeRay,
+  guardian_drone: deployGuardianDrone, bee_jar: releaseBeeSwarm, air_blaster: doAirBlaster, grapple_hook: doGrappleHook, freeze_ray: fireFreezeRay, firecracker: item => PVP_CRACKERS.toss(item.id), firecrackers: item => PVP_CRACKERS.toss(item.id),
   orbital_strike: callOrbitalStrike, predator_uav: activateUAV, tac_nuke: dropTacNuke, mega_nuke: dropTacNuke,
 };
 for (const id in DEPLOY) SUPPORT_USES[id] = deployItem;                                      // put down, or thrown: deployables.js

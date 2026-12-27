@@ -462,7 +462,7 @@ const WEAPON_COSTS = {
   specter_drone: 30000, quantum_barrier: 21000,
   hamburger: 300,
   molotov: 180,
-  heal_gun: 220, tesla_coil: 360, acid_grenade: 200, bee_jar: 240,
+  heal_gun: 220, tesla_coil: 360, acid_grenade: 200, bee_jar: 240, firecracker: 90, firecrackers: 120,
 };
 const CURRENCY_NAME = 'donuts';
 const CURRENCY_ICON = '🍩';
@@ -2757,7 +2757,7 @@ event_horizon: 75,
   cane: 30, shovel: 55, gravity_hammer: 110,
   // Support
   frag: 80, smoke: 0, confetti_cannon: 8, moon_mine: 65,
-  rubber_duck: 18, black_hole_seed: 52, glitch_cube: 42,
+  rubber_duck: 18, black_hole_seed: 52, glitch_cube: 42, firecracker: 75, firecrackers: 5,
   // ── NEW PRIMARIES ──────────────────────────────────────────────────────
     m1_garand: 117, plasma_carbine: 18, arc_rifle: 22,
   gravity_launcher: 75, potato_cannon: 60, sticker_blaster: 8,
@@ -2808,7 +2808,7 @@ event_horizon: 75,
   tripwire: 60, magnet_mine: 40,
 };
 
-const DAMAGE_OVERRIDE_CAPS = { afterimage: 130, riftmaker: 90,
+const DAMAGE_OVERRIDE_CAPS = { afterimage: 130, riftmaker: 90, firecrackers: 40,
   cyroclasm_laser: 200,
   sg8: 84, paintball: 108,        // Slug Shell and Sticky Shot: what their words promise
 };

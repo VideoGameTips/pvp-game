@@ -843,6 +843,8 @@ const RELOAD_STEPS = { mag: ['magOut', 'magIn', 0], shell: [null, 'shellIn', 4],
 // The ones with a recording (EVENT_SAMPLES) use the recipe only until it has come.
 const STEP_DB = { others: -24 };                             // somebody else's step right beside you; it falls off from there (enemyStepSound)
 const FIGHT_SOUNDS = ['hm_body', 'hm_head', 'hm_kill', 'headshot', 'explosion', 'grenade_throw', 'hurt', 'footstep', 'draw', 'dry_fire', 'slide', 'low_hp', 'bullet_whiz'];   // made or fetched ahead (warmSounds)
+// Stars that go out, each with a small crack of its own: n of them, from `from` on, over `over` seconds; most of them in the middle of it.
+const crackles = (s, n, from, over, level) => { for (let i = 0; i < n; i++) { const at = from + over * (Math.random() + Math.random()) / 2, loud = level * (.3 + .7 * Math.random() ** 2), hz = 2400 + Math.random() * 3200; s.noise(at, .003, loud * 1.5, 'highpass', hz, .5, .0002, 0); s.noise(at, .016, loud, 'bandpass', hz * .8, 1, .0003, 2.2); } };
 const EVENT_SOUNDS = {
   wood_break: { db: -24, make: s => {
     s.noise(0, .11, .5, 'bandpass', 1300, .8);
@@ -1235,6 +1237,29 @@ const EVENT_SOUNDS = {
       s.tone(i * .04, .05, 600 + Math.random() * 1200, 200, .1, 'square');
     }
     s.noise(0, .12, .2, 'highpass', 2400, .5);
+  } },
+  // Firecrackers. One of them is all edge: a crack, hardly any weight, a slap off the walls (kind: four of them, or it is a machine). The thick one is a bang, and then its stars go off one by one.
+  cracker: { db: -20, on: 'boom', room: .16, by: 'kind', make: s => {
+    s.noise(0, .004, 1.5, 'bandpass', 3600 + Math.random() * 1600, .5, .0002, 0);
+    s.sweep(0, .03, 1, 'lowpass', 9500, 1100, .8, 1.2);
+    s.noise(0, .02, .7, 'bandpass', 1700 + Math.random() * 600, .7, .0004, 1.8);
+    s.tone(0, .026, 430, 150, .3, 'triangle');
+    s.noise(.01, .15 + Math.random() * .08, .15, 'lowpass', 1300, .5, .004, 1.3);
+  } },
+  cracker_last: { db: -15, on: 'boom', room: .3, make: s => {
+    s.noise(0, .006, 1.5, 'bandpass', 3300, .5, .0002, 0); s.sweep(0, .07, 1.1, 'lowpass', 9000, 700, .8, 1.1);
+    s.noise(.002, .06, .8, 'bandpass', 1250, .7, .0006, 1.8); s.tone(0, .07, 230, 80, .3, 'triangle');
+    s.noise(.03, .5, .13, 'lowpass', 900, .5, .01, 1.2); crackles(s, 34, .55, .65, .26); s.noise(.04, .9, .05, 'highpass', 5200, .5, .1, 1.2);
+  } },
+  cracker_fat: { db: -12, on: 'boom', room: .45, make: s => {              // the fat one: a crack that goes through your head, hardly any weight under it (that is what bombs have), the street that throws it back, and then a hundred stars, one by one
+    s.noise(0, .007, 1.7, 'bandpass', 2900, .45, .0002, 0); s.noise(0, .04, 1, 'highpass', 2600, .5, .0002, 2);
+    s.sweep(0, .1, 1.2, 'lowpass', 11000, 600, .8, 1.05); s.noise(.002, .09, .9, 'bandpass', 950, .7, .0006, 1.7); s.tone(0, .1, 190, 58, .4, 'triangle');
+    for (const [at, level, hz] of [[.13, .34, 1900], [.24, .22, 1300], [.41, .13, 900]]) { s.noise(at, .01, level, 'bandpass', hz * 1.6, .6, .0004, .6); s.noise(at, .13, level * .6, 'lowpass', hz, .5, .003, 1.5); }
+    s.noise(.05, 1.9, .085, 'highpass', 5000, .5, .12, 1.1); crackles(s, 120, .8, 1.25, .3);
+  } },
+  cracker_fuse: { db: -31, make: s => {                                  // it hisses and spits
+    s.noise(0, 1.5, .34, 'highpass', 4200, .6, .05, .4);
+    for (let i = 0; i < 32; i++) s.noise(Math.random() * 1.4, .004 + Math.random() * .008, .2 + Math.random() * .4, 'bandpass', 3000 + Math.random() * 4000, 1.4, .0002, 1);
   } },
   grenade_throw: { db: -27, make: s => {
     s.noise(0, .18, .28, 'bandpass', 620, .9);

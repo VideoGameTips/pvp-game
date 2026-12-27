@@ -206,6 +206,8 @@ I18N.add({
   "Stealth Drone": "隐形无人机",
   "Fire · Burn Zone": "火 · 燃烧区",
   "Goo · Slow Pool": "黏液 · 减速坑",
+  "One Big Bang · Throws Them Up": "一声大响 · 把人炸飞",
+  "36 Bangs · Makes Them Jump": "连响 36 下 · 吓得人乱跳",
   // ABILITY_OPTIONS
   "Hold to draw · longer hold = faster arrow + more damage": "按住拉弓 · 拉得越久，箭越快，伤害越高",
   "4 s · fire twice as fast for 70% damage": "4 秒 · 射速翻倍，每发 70% 伤害",

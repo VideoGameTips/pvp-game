@@ -9635,6 +9635,30 @@
    "damage": 35,
    "heal": 0,
    "comesBackSec": null
+  },
+  {
+   "id": "firecracker",
+   "name": "Firecracker",
+   "type": "One Big Bang · Throws Them Up",
+   "archived": false,
+   "price": 250,
+   "tier": "normal",
+   "uses": 3,
+   "damage": 75,
+   "heal": 0,
+   "comesBackSec": null
+  },
+  {
+   "id": "firecrackers",
+   "name": "Firecrackers",
+   "type": "36 Bangs · Makes Them Jump",
+   "archived": false,
+   "price": 400,
+   "tier": "normal",
+   "uses": 3,
+   "damage": 5,
+   "heal": 0,
+   "comesBackSec": null
   }
  ],
  "bundles": [

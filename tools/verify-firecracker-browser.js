@@ -1,0 +1,68 @@
+#!/usr/bin/env node
+// The Firecracker (one fat one) and the Firecrackers (a string): when they go off, how often, whom they reach and how hard, who is thrown into the air and who is left alone; that they lie on floors and roofs and do not
+// go through walls; that everybody sees the same one, whatever the frame rate; that they look like no other explosion here (sparks and paper, no ball of fire); and that nothing of it stays behind. ~4 s.
+const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const server = fs.readFileSync(path.join(__dirname, '../server.js'), 'utf8'), count = (table, id) => { const at = server.indexOf(`const ${table} = {`), found = new RegExp(`\\b${id}: *([\\d.]+)`).exec(server.slice(at, server.indexOf('\n};', at))); assert(at > 0 && found, `the server has no ${id} in ${table}`); return Number(found[1]); };
+const SERVER = { fat: count('WEAPON_DAMAGE', 'firecracker'), small: count('WEAPON_DAMAGE', 'firecrackers'), last: count('DAMAGE_OVERRIDE_CAPS', 'firecrackers') };
+
+(async () => {
+  const browser = await chromium.launch({ headless: true }), issues = [];
+  try {
+    const page = await browser.newPage({ viewport: { width: 900, height: 600 } }); page.on('pageerror', e => issues.push('error on the page: ' + e.message)); page.on('console', m => { if (/shader error|webglprogram/i.test(m.text())) issues.push('the graphics card does not take it: ' + m.text().slice(0, 300)); });
+    await require('./open-game')(page);
+    await page.waitForFunction(() => PVP_BLAST.ready && window.PVP_CRACKERS, null, { timeout: 20_000 }).catch(() => issues.push('the pictures of the gas or the firecrackers did not come'));
+    issues.push(...await page.evaluate(async SERVER => {
+      const issues = [], is = (ok, what) => { if (!ok) issues.push(what); }, V = (x, y, z) => new THREE.Vector3(x, y, z), C = PVP_CRACKERS, fat = SUPPORT_ITEMS.find(s => s.id === 'firecracker'), string = SUPPORT_ITEMS.find(s => s.id === 'firecrackers'), hits = [], sent = [], heard = [];
+      is(fat.damage === SERVER.fat && string.damage === SERVER.small && string.last <= SERVER.last, 'the page and the server do not agree about the damage');
+      // the page's clock stands still and is put forward by hand
+      runFrame = () => {}; let ahead = 0; { const now = performance.now(), date = Date.now(); performance.now = () => now + ahead; Date.now = () => date + ahead; } const tick = dt => { ahead += dt * 1000; C.tick(dt); PVP_BLAST.tick(dt); PVP_SPARKS.tick(dt); PVP_SPECKS.tick(dt); }; let fires = 0; { const real = PVP_BLAST.burst; PVP_BLAST.burst = (...a) => { fires++; return real(...a); }; }
+      playSoundEvent = (name, how) => { heard.push(name); is(EVENT_SOUNDS[name], `there is no sound ${name}`); }; emitHit = (id, shot, weapon, at, head, more) => { hits.push([id, weapon, more?.damageOverride]); }; const emit = socket.emit; socket.emit = function (name, data) { sent.push([name, data]); return this; };
+      MAP_TERRAIN[activeMapName] = undefined; delete MAP_RAMPS[activeMapName]; wallColliders.length = 0; mapDestructibles.length = 0; let hole = false; floorExistsAt = () => !hole; isDead = false; gameStarted = true; inLobby = false; countdownActive = false; pilotedVehicle = null; match = null; slamState = null;
+      camera.position.set(0, 1.65, 0); euler.set(0, 0, 0); camera.quaternion.set(0, 0, 0, 1); gameBots.splice(0); const mates = new Set(['mate']); friendlyFireBlocked = (a, b) => a === b || mates.has(a) || mates.has(b); for (const id in remoteMeshes) { scene.remove(remoteMeshes[id]); delete remoteMeshes[id]; }
+      const put = (id, x, z) => { const mesh = remoteMeshes[id] ||= new THREE.Group(), b = gameBots.find(b => b.id === id) || gameBots[gameBots.push({ id, hp: 300 }) - 1]; mesh.position.set(x, 0, z); mesh.visible = true; players[id] = { id, isBot: true, hp: 300, dead: false }; return Object.assign(b, { x, z, y: 0, yVel: 0, kbVX: 0, kbVZ: 0, dead: false }); };
+      const nobody = () => { gameBots.splice(0); for (const id in remoteMeshes) delete remoteMeshes[id]; hits.length = heard.length = sent.length = 0; C.clear(); }, run = (secs, dt = 1 / 60) => { for (let t = 0; t < secs - 1e-6; t += dt) tick(dt); }, end = s => V(...s.at.slice(-3)), per = id => hits.filter(h => h[0] === id).map(h => h[2]);
+
+      // the fat one, thrown by me: it lands, lies there spitting, and goes off a second and a half after the throw, whatever it touched
+      C.toss('firecracker'); const f = C.live[0]; is(f && f.hurts && f.ownerId === myId && sent.some(([n, d]) => n === 'shoot' && d.weapon === 'firecracker'), 'I throw nothing, or nobody is told'); is(heard.includes('cracker_fuse'), 'its fuse is not heard'); run(1.3); is(C.live[0] === f && f.down > .3 && f.down < 1.2, 'it does not come down in time');
+      const lies = end(f); is(Math.abs(lies.y - .06) < .05 && lies.z < -9 && lies.z > -19, `it lies at ${lies.toArray().map(n => n.toFixed(2))}`); is(Math.abs(Math.hypot(...[0, 1, 2].map(k => f.at[k] - f.at[k + 3])) - .25) < .03, 'it is bent');
+      const near = put('near', lies.x + 1.5, lies.z), rim = put('rim', lies.x, lies.z - 4.6), out = put('out', lies.x - 6.5, lies.z), mate = put('mate', lies.x - 1, lies.z + 1), safe = put('safe', lies.x + .5, lies.z + 3); wallColliders.push(new THREE.Box3(V(lies.x - 3, 0, lies.z + 1.8), V(lies.x + 3, 3, lies.z + 2.1)));
+      run(.15); is(!hits.length, 'it goes off too soon'); run(.12); is(!C.live.length && f.bangs === 1 && heard.includes('cracker_fat'), 'it does not go off after a second and a half');
+      is(per('near').length === 1 && per('near')[0] > .6 * fat.damage && per('near')[0] <= fat.damage && per('rim').length === 1 && per('rim')[0] < per('near')[0] && per('rim')[0] >= .4 * fat.damage, `near it ${per('near')}, at the rim ${per('rim')}`); is(!per('out').length && !per('mate').length && !per('safe').length && !per(myId).length, 'somebody too far, a friend, somebody behind a wall or I myself am hurt');
+      is(near.yVel > 7 && near.kbVX > 6 && rim.yVel > 3 && rim.yVel < near.yVel && rim.kbVZ < -2, `they are not thrown away from it: ${near.yVel.toFixed(1)}, ${rim.yVel.toFixed(1)}`); is(!out.yVel && !mate.yVel && !safe.yVel, 'somebody flies who should not'); is(near._ringoutKiller === myId, 'over the edge it would not be mine'); is(C.paper > 400 && C.moving > 300, `it leaves only ${C.paper} scraps of paper`);
+      { const n = PVP_SPARKS.count; is(n > 300 && n < 900, `${n} sparks fly out of it`); renderer.render(scene, camera); const drawn = scene.children.filter(o => o.name === 'sparks'); is(drawn.length === 2 && drawn.every(m => m.visible && m.geometry.attributes.from.data.array.some(v => v)), 'the sparks are not drawn'); run(1); is(PVP_SPARKS.count > 40 && PVP_SPARKS.count < n, 'they do not go out one by one'); run(2.2, .05); is(!PVP_SPARKS.count && drawn.every(m => !m.visible), 'some of them never go out'); }
+      run(9, .05); is(C.moving < 20 && C.paper > 300, 'the paper does not come to rest'); run(14, .05); is(C.paper === 0, 'it never goes away'); wallColliders.length = 0; nobody();
+
+      // the string: three dozen small bangs, each hurts and makes jump whoever is near, and then the thick one
+      C.toss('firecrackers'); const s = C.live[0]; for (let i = 0; i < 200 && !s.down; i++) tick(1 / 60); run(.1); const at = end(s), by = put('by', at.x + 1.2, at.z + .3), away = put('away', at.x + 5, at.z); let hops = 0, late = 0; const from = s.age;
+      while (C.live.length && s.age < 9) { by.yVel = 0; tick(1 / 60); if (by.yVel) hops++; } const small = per('by').filter(d => d === string.damage).length, last = per('by').filter(d => d !== string.damage); is(s.over && s.bangs === string.bangs + 1 && s.age - from > 2 && s.age - from < 5, `${s.bangs} bangs in ${(s.age - from).toFixed(1)} s`);
+      is(small > string.bangs * .7 && last.length === 1 && last[0] > string.last * .4 && last[0] <= string.last, `beside it: ${small} small ones and ${last}`); is(hops >= 7 && hops <= 20, `it makes them jump ${hops} times`); is(!per('away').length, 'five metres away it still hurts'); is(heard.filter(n => n === 'cracker').length === string.bangs && heard.filter(n => n === 'cracker_last').length === 1, 'not every bang is heard'); nobody();
+
+      // the same throw is the same string everywhere, at 20 pictures a second and at 144
+      const way = (id, dt) => { const s = C.start(id, V(1, 1.6, 2), V(.1, .2, -.97).normalize(), 'x', false), since = ahead; while (!s.over && ahead - since < 9000) tick(dt); is(Math.abs((ahead - since) / 1000 - s.age) < .06, `${id}: at ${Math.round(1 / dt)} pictures a second its ${s.age.toFixed(1)} s take ${((ahead - since) / 1000).toFixed(1)}`); const end = [...s.at].map(v => v.toFixed(6)).join(); C.clear(); return end + s.bangs; };
+      for (const id of ['firecracker', 'firecrackers']) is(way(id, .05) === way(id, 1 / 144), `${id}: it lies somewhere else on a faster screen`);
+
+      // beside a wall, sparks and smoke end there; on the other side nobody sees any
+      { const wall = new THREE.Box3(V(2, 0, -30), V(2.5, 30, 30)), spark = PVP_SPARKS.add, gas = PVP_BLAST.gas, far = (at, v, drag, life) => at.x + v.x * (1 - Math.exp(-drag * life)) / drag; let most = -9, smoke = -9, n = 0, cut = 0; PVP_SPARKS.add = o => { n++; most = Math.max(most, far(o.at, o.v, o.drag, o.life)); if (o.at.x + o.v.x / o.drag > 2) cut++; spark(o); }; PVP_BLAST.gas = (at, v, size, life, floor, dyes, how) => { smoke = Math.max(smoke, far(at, v, how.drag, life)); return gas(at, v, size, life, floor, dyes, how); };
+        wallColliders.push(wall); for (const big of [0, 1, 2]) C.bang(V(0, .06, 0), 0, big, [wall]); is(n > 500 && cut > 100 && most > 1.8 && most < 2.05, `sparks fly ${most.toFixed(2)} m, and there is a wall at 2`); is(smoke < 2.05, `smoke goes ${smoke.toFixed(2)} m, through the wall`); PVP_SPARKS.add = spark; PVP_BLAST.gas = gas; wallColliders.length = 0; nobody(); }
+
+      // it stays on a roof, in front of a wall, and falls into a hole
+      wallColliders.push(new THREE.Box3(V(-6, 0, -20), V(6, 3, -2)), new THREE.Box3(V(-6, 3, -9.3), V(6, 7, -9))); for (const id of ['firecracker', 'firecrackers']) { const s = C.start(id, V(0, 4.6, 0), V(0, .1, -1).normalize(), 'x', false); for (let i = 0; i < 84; i++) tick(1 / 60); const p = end(s); is(p.y > 2.98 && p.z > -9 && p.z < -2, `${id} thrown onto a roof with a wall on it lies at ${p.toArray().map(n => n.toFixed(2))}`); C.clear(); }
+      wallColliders.length = 0; hole = true; C.start('firecracker', V(0, 1, 0), V(0, 0, -1), 'x', false); { const s = C.start('firecrackers', V(0, 1, 0), V(0, 0, -1), 'x', false); run(1.4); is(end(s).y < -8, 'it lies on a floor that is not there'); run(3); is(!C.live.length, 'what fell into a hole is still about'); } hole = false; nobody();
+
+      // somebody else's: I see it and jump, and hurt nobody with it. A friend's leaves me alone
+      const theirs = (weapon, ownerId) => socket.listeners('bulletFired').forEach(f => f({ id: 'q', ownerId, weapon, x: 0, y: 1.6, z: 9, dx: 0, dy: -.25, dz: -.97 })); isPlayerGrounded = () => true; put('foe', .5, -.5); mates.add('foe'); let jumped = 0; theirs('firecrackers', 'enemy'); const t = C.live[0]; is(t && !t.hurts && t.ownerId === 'enemy', 'somebody else throws it and I do not see it');
+      for (let i = 0; i < 80; i++) tick(1 / 60); const c = end(t); camera.position.set(c.x + .8, 1.65, c.z); while (C.live.length && t.age < 9) { slamState = null; tick(1 / 60); if (slamState) jumped++; } is(jumped >= 4 && jumped <= 14, `beside theirs I jump ${jumped} times`); is(!hits.length, "somebody else's is reckoned here");
+      mates.add('mate'); jumped = 0; theirs('firecrackers', 'mate'); const m = C.live[0]; while (C.live.length && m.age < 9) { slamState = null; tick(1 / 60); if (slamState) jumped++; } is(!jumped, "a friend's makes me jump"); theirs('firecracker', 'enemy'); is(C.live[0]?.id === 'firecracker', 'their fat one is not seen');
+
+      // nothing of it stays: not when a match ends, not in the next one
+      C.start('firecrackers', V(0, 2, 0), V(0, 0, -1), 'x', false); run(.1); is(scene.children.find(o => o.name === 'firecracker-tubes').count > 30, 'the string is not drawn'); matchEpoch++; tick(1 / 60); tick(1 / 60); is(!C.live.length && scene.children.find(o => o.name === 'firecracker-tubes').count === 0, 'it is still there in the next match'); C.bang(V(0, .1, 0), 0, 2, []); clearDeployed(); is(!C.live.length && !C.paper && !C.moving, 'the paper of the last match lies about');
+      for (let i = 0; i < 9; i++) C.bang(V(0, .1, 0), 0, 2, []); is(C.paper <= 2000 && PVP_SPARKS.count <= 2400, 'there is no end to the paper or the sparks'); C.clear(); is(!PVP_SPARKS.count, 'the sparks of the last match fly about in this one'); is(!fires, `${fires} times there was a ball of fire, as in every other explosion`);
+      // both are in the hand, and each looks like itself
+      for (const id of ['firecracker', 'firecrackers']) { const g = C.held(id), box = new THREE.Box3().setFromObject(g), size = box.getSize(V(0, 0, 0)); is(size.y > .12 && size.y < .32 && g.children.length < 9, `${id} in the hand: ${size.toArray().map(n => n.toFixed(2))} in ${g.children.length} pieces`); }
+      socket.emit = emit; return issues;
+    }, SERVER));
+  } finally { await browser.close(); }
+  if (issues.length) { console.error('FAIL\n' + issues.map(i => '  · ' + i).join('\n')); process.exit(1); }
+  console.log('Firecracker and Firecrackers: OK. When they go off, whom they reach and throw, roofs, walls and holes, the same on every screen, and nothing stays.');
+})().catch(e => { console.error('FAIL', e.message); process.exit(1); });

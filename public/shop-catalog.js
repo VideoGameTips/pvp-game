@@ -105,7 +105,7 @@
   // the tiers and prices above, so change a number HERE. Grey / Blue / Yellow / Red = normal / prime / exclusive / p2w.
   const ownerList={
     normal:{
-      bat:150,baguette:200,smoke:200,revolver:250,knife:350,molotov:350,
+      bat:150,baguette:200,smoke:200,revolver:250,firecracker:250,knife:350,molotov:350,firecrackers:400,
       snub_revolver:350,slingshot:400,mp40:450,flashbang_basic:500,mauser:500,m4_commando:600,
       nail_gun:600,sabre:600,stim:650,machine_pistol:750,paintball:800,bear_trap:900,
       sledge:900,twin_burst:900,bulldog:1000,sawed_off:1000,burst:1200,combat_axe:1200,

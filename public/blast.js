@@ -8,6 +8,7 @@
 //   PVP_BLAST.nuke(x, z, ground, look)       the Tactical Nuke: its light, its shock wave and its cloud, forty metres high. ground(x, z): how high the land is there. look: another colour and size (antimatter.js)
 //   PVP_BLAST.front(t)                       how far out its shock wave is after t seconds. seenFrom(far): how strong its light is there. bows(material, how much): grass and trees that bow to it
 //   PVP_BLAST.cold(at, size, floor, low, dyes, few)   cold air bursts out of something: the gas alone (ice.js). size 1: five metres round. low: near the ground
+//   PVP_BLAST.gas(at, v, size, life, floor, dyes, how)        one small ball of it by itself (a firecracker's)
 //   PVP_BLAST.tick(dt)   PVP_BLAST.clear()
 window.PVP_BLAST = (() => {
   'use strict';
@@ -100,6 +101,7 @@ window.PVP_BLAST = (() => {
       else ball(at, round(a, rnd(1, 3) * size, -.5), big * .8, rnd(.7, 1.2), ground, dyes, { rise: -1.4 }); }
     return true;
   }
+  function gas(at, v, size, life, floor, dyes, how) { if (!here || window.PVP_BATTLE_SIM?.lowEffects) return false; make(); ball(at, v, size, life, floor, dyes, { drag: 1.2, turn: 3.14, ...how }); return true; }
   // ── The light and the shock wave of the big one ──
   // Pressed air runs out from it at forty metres a second (speed: another one's is faster). Whom it reaches is thrown over (nukeWave, game/fire-and-water.js); grass and trees bow to it and swing back.
   const front = (t, speed = 40) => 6 + speed * t, SEEN = 3.2, gust = { value: new THREE.Vector4() };      // gust: x, z, how far out, how hard
@@ -236,5 +238,5 @@ window.PVP_BLAST = (() => {
   }
   function clear() { live.length = trails.length = later.length = 0; }
   if (typeof Image === 'function') setTimeout(() => (window.requestIdleCallback || (go => go()))(fetchPicture), 1800);      // (after the first screen, and long before the first grenade)
-  return { burst, nuke, cold, brace, front, seenFrom, glare, gust: gust.value, carpet, bows, gale, tick, clear, NOISE, get ready() { return here; }, get count() { return live.length; } };
+  return { burst, nuke, cold, gas, brace, front, seenFrom, glare, gust: gust.value, carpet, bows, gale, tick, clear, NOISE, get ready() { return here; }, get count() { return live.length; } };
 })();

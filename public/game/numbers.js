@@ -509,6 +509,10 @@ const SUPPORT_ITEMS = [
   { id: 'antimatter_bomb', name: 'Antimatter Bomb', type: 'Admin · Annihilation', uses: 1, damage: 999, cooldown: 1500, nukeRadius: 35, nukeDelay: 3000, adminItem: true,
     ability: { name: 'Keypad', type: 'antimatter_pad', cd: 0 } },
   { id: 'mega_nuke', name: 'Mega Nuke', type: 'Admin · Nuclear Strike', uses: 1, damage: 999, cooldown: 3000, nukeRadius: 250, nukeDelay: 5000, adminItem: true },   // (the Tactical Nuke, ten times as large in every direction)
+  // One fat one with a fuse: it throws whoever is near into the air. And a string of them: `bangs` small ones, each hurts whoever is within `radius` and makes them jump, and a thick one at the end
+  // (`last`, within `lastRadius`). firecracker.js. (launchVel, burn…: what the battle simulator makes of them)
+  { id: 'firecracker', name: 'Firecracker', type: 'One Big Bang · Throws Them Up', uses: 3, damage: 75, cooldown: 900, bulletSpeed: 20, bulletColor: 0xd8261a, bulletSize: 0.12, radius: 5.5, launchVel: 11 },
+  { id: 'firecrackers', name: 'Firecrackers', type: '36 Bangs · Makes Them Jump', uses: 3, damage: 5, cooldown: 900, bulletSpeed: 20, bulletColor: 0xd8261a, bulletSize: 0.1, radius: 3, bangs: 36, last: 40, lastRadius: 4, burnDps: 40, burnDur: 3000, burnRadius: 3 },
 ];
 const ARCHIVED_ITEM_IDS = new Set([...WEAPONS, ...MELEE_ITEMS, ...SUPPORT_ITEMS].filter(x => x.archived).map(x => x.id));
 
@@ -726,7 +730,7 @@ const WEAPON_COSTS = {
   // 🔥 Molotov
   molotov: 180,
   // 💚 Heal Gun · ⚡ Tesla Coil · 🧪 Acid · 🐝 Bees
-  heal_gun: 220, tesla_coil: 360, acid_grenade: 200, bee_jar: 240,
+  heal_gun: 220, tesla_coil: 360, acid_grenade: 200, bee_jar: 240, firecracker: 90, firecrackers: 120,
 };
 const CURRENCY_NAME = 'donuts';
 const CURRENCY_ICON = '🍩';
