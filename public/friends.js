@@ -43,8 +43,8 @@
   // ── The link ──
   // The address of this page with ?room=. (On itch.io and in a file: the page on the site.)
   function linkOf(code) {
-    const { protocol, origin, pathname, search } = location, home = SERVER.socketUrl === origin && protocol !== 'file:', game = new URLSearchParams(search).get('game');
-    return (home ? origin + pathname : `${PUBLIC_ORIGIN}/${window.PVP_GAMES[window.PVP_GAME || 'arena'].slug}/`) + '?' + (home && game ? `game=${game}&` : '') + 'room=' + code;
+    const { protocol, origin, pathname, search } = location, home = SERVER.socketUrl === origin && protocol !== 'file:', game = new URLSearchParams(search).get('game'), mine = window.PVP_GAMES[window.PVP_GAME || 'arena'];
+    return (home ? origin + pathname : `${PUBLIC_ORIGIN}/${mine.at || mine.slug}/`) + '?' + (home && game ? `game=${game}&` : '') + 'room=' + code;
   }
   // While you are in a room its link is the address of the page, so that a page loaded again finds its way back.
   function address(code) {

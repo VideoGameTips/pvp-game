@@ -8,7 +8,7 @@ I18N.add({
   'Street Rat': '街头小子', 'Making a Name': '闯出名堂', 'Blood and Betrayal': '血与背叛', 'King of Greyhaven': '灰港之王',
   // ── the campaign's screens ──
   'Continue': '继续', 'Resume': '继续', 'Back to Lobby': '回大厅',
-  'PVP ARENA / STORY CAMPAIGN': '竞技场 / 剧情战役', 'UNDERWORLD': '地下世界', 'Campaign missions': '战役关卡',
+  'OUTBLAST / STORY CAMPAIGN': '炸翻全场 / 剧情战役', 'UNDERWORLD': '地下世界', 'Campaign missions': '战役关卡',
   '1. Street Rat': '第一章 街头小子', '2. Making a Name': '第二章 闯出名堂', '3. Blood and Betrayal': '第三章 血与背叛', '4. King of Greyhaven': '第四章 灰港之王',
   'CHAPTER {n} / {chapter} / {map}': '第{n}章 / {chapter} / {map}', '{rank} / {rep} REP / {done}/16': '{rank} / 声望 {rep} / {done}/16',
   'LOCKED': '未解锁', 'Operation': '任务内容', 'Bring Jax home without a knockdown. +20 REP.': '杰克斯一次都不倒下。声望 +20。',

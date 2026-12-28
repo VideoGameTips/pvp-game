@@ -194,7 +194,7 @@
 
     // 6. big signs on the end walls, readable from across the map
     for (const s of [-1, 1]) {
-      hang(neon(s < 0 ? 'PVP ARENA' : 'NIGHT MARKET', s < 0 ? '#ff3a9a' : '#3ae8ff', 768, 160), 5.4, 1.12, 0, 4.55, s * 19.75, 0, -s, .04);
+      hang(neon(s < 0 ? 'OUTBLAST' : 'NIGHT MARKET', s < 0 ? '#ff3a9a' : '#3ae8ff', 768, 160), 5.4, 1.12, 0, 4.55, s * 19.75, 0, -s, .04);
       lamp(0, 3.9, s * 19.68, 5.4, .07, .05, s < 0 ? 0xff3a9a : 0x3ae8ff);
       hang(neon(s < 0 ? '茶 TEA' : 'HOTEL', s < 0 ? '#6affc8' : '#ff5a5a'), 2.6, .82, s * 13.75, 4.5, s * 8.2, -s, 0, .04);
       hang(neon(s < 0 ? '游戏厅' : 'RAMEN', s < 0 ? '#ff6ad8' : '#ffd23a'), 2.6, .82, s * 13.75, 4.5, -s * 8.2, -s, 0, .04);

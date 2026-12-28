@@ -393,7 +393,7 @@
     const g = K.group(K.at(0, 6)); const p = (w, h, d, c, x, y, z, o) => K.part(g, new THREE.BoxGeometry(w, h, d), c, x, y, z, o);
     p(2.1, .5, 1.3, 0x6a2ac8, 0, .25, 0); p(2.1, .55, 1.3, 0x6a2ac8, 0, 2.55, 0); for (const x of [-.85, .85]) p(.4, 1.8, 1.3, 0x7a3ad8, x, 1.4, 0); p(1.3, 1.8, .12, 0x1a0a3a, 0, 1.4, -.6); p(1.3, 1.78, .05, 0xaee4ff, 0, 1.4, .66, { glow: true, opacity: .22 });
     p(.22, .22, .04, 0xffd23a, .86, 1.9, .68, { glow: true }); for (let i = 0; i < 6; i++) p(.09, .09, .04, RAINBOW[i % 5], .78 + (i % 2) * .16, 1.55 - Math.floor(i / 2) * .16, .68, { glow: true }); p(1, .22, .06, 0x10061f, 0, .26, .66);
-    const title = K.word('PVP ARENA', '#ffffff', K.at(0, 2.58, .95), 1.7, { back: '#2a3ad0', edge: '#9ad0ff', size: 70 }); title.visible = false;
+    const title = K.word('OUTBLAST', '#ffffff', K.at(0, 2.58, .95), 1.7, { back: '#2a3ad0', edge: '#9ad0ff', size: 70 }); title.visible = false;
     const can = K.cyl(.14, .14, .4, 0xff3344, K.at(0, .3, .75)); can.visible = false; const coin = K.cyl(.2, .2, .05, 0xffd23a, K.at(.86, 3.8, .75), { glow: true }); coin.rotation.x = Math.PI / 2; coin.visible = false;
     K.cue(.55, () => { K.sound('slam_boom'); title.visible = true; K.ring(0x9a55ff, 2.8); }); K.cue(1.15, () => { coin.visible = true; K.sound('deflect_ping'); }); K.cue(1.7, () => { coin.visible = false; K.sound('iron_express_steam', .5); }); K.cue(2.15, () => { K.hide(); can.visible = true; K.sound('foundry_clang', .7); });
     return (T, dt) => { const t = span(T, .15, .55); g.position.y = K.base.y + 6 - 6 * t * t; coin.position.y = K.base.y + 3.8 - 1.9 * span(T, 1.15, 1.65); coin.rotation.z += 12 * dt;

@@ -1,4 +1,4 @@
-# PVP Arena: Underworld
+# Outblast: Underworld
 
 Underworld is a separate single-player campaign. PvP, its equipment ownership,
 and its matchmaking remain available. Open **Special > Underworld** on the mode

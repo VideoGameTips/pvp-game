@@ -1,8 +1,10 @@
-# CLAUDE.md — PVP Arena
+# CLAUDE.md — Outblast (called PVP Arena until 2026-12-28)
 
 Multiplayer browser FPS. Three.js + Socket.IO + Express. Repo `VideoGameTips/pvp-game`.
 
-**Live at https://sushigamelab.com/pvp/** (was Railway; the old
+**Live at https://sushigamelab.com/outblast/**; `/pvp/` opens the same page, and the files, the boards (`pvp/wins`), the
+service and this repo are still called pvp: leave them, accounts and scores hang on it. The logo is `public/outblast.webp`,
+the picture of a shared link `public/share-outblast.jpg`. (It was on Railway; the old
 `pvp-game-production.up.railway.app` is dead and 404s). To put a change live,
 see **上线 / Deploy** below — Andy just says "上线".
 **Also shipped on itch.io** as a static bundle — see [`docs/ITCH.md`](docs/ITCH.md),

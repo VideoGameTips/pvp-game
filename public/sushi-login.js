@@ -16,7 +16,8 @@
 
   // Which of the four games this is (which-game.js).
   const GAME = window.PVP_GAME || 'arena', { name: TITLE, line: LINE } = window.PVP_GAMES[GAME];
-  screen.querySelector('h1').textContent = TITLE; $('tagline').textContent = LINE;
+  if (GAME !== 'arena') screen.querySelector('h1').textContent = TITLE;      // (the arena has its logo there)
+  $('tagline').textContent = LINE;
 
   let who;                         // the name on sushigamelab.com the screen was drawn for; null: nobody, undefined: not known yet
   let connecting = false;          // "I played here before": the next password sign-in is connected

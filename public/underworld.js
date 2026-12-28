@@ -49,7 +49,7 @@
   function journal() {
     show('journal'); hud.hidden = true;
     const heading = el('header', null, 'uw-header');
-    const title = el('div'); title.append(el('small', 'PVP ARENA / STORY CAMPAIGN'), el('h1', 'UNDERWORLD'));
+    const title = el('div'); title.append(el('small', 'OUTBLAST / STORY CAMPAIGN'), el('h1', 'UNDERWORLD'));
     const stats = el('div', `${t(D.rank(progress).name)} / ${D.reputation(progress)} REP / ${Object.keys(progress.completed).length}/16`, 'uw-profile');
     heading.append(title, stats);
     if (Object.keys(progress.completed).length || progress.checkpoint) heading.append(button('New Campaign', async () => {

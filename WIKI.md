@@ -1,6 +1,6 @@
-# PVP Arena Wiki
+# Outblast Wiki
 
-**PVP Arena** is a fast-paced multiplayer browser FPS built on Three.js + Socket.IO. Battle bots and other players across 13 maps, 15+ game modes, and an arsenal of 200+ weapons.
+**Outblast** (once PVP Arena) is a fast-paced multiplayer browser FPS built on Three.js + Socket.IO. Battle bots and other players across 13 maps, 15+ game modes, and an arsenal of 200+ weapons.
 
 🌐 **Play it live:** https://pvp-game-production.up.railway.app
 📦 **Source code:** https://github.com/VideoGameTips/pvp-game

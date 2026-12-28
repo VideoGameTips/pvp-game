@@ -217,7 +217,7 @@
   }
   function buildSystemPrompt(char, group) {
     const traits = TRAITS[char.id] || `quirky and memorable — your vibe: ${char.lines.slice(0, 3).join(' / ')}`;
-    let p = `You are ${char.name}, a character in the chaotic multiplayer shooter "PVP Arena". `
+    let p = `You are ${char.name}, a character in the chaotic multiplayer shooter "Outblast". `
       + `Personality: you are ${traits}. `
       + `Improvise everything from this personality — do NOT fall back on a single repeated catchphrase, actually respond to what's said. `
       + `Your reply must be UNMISTAKABLY yours — two different characters should never answer the same line the same way. `

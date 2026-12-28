@@ -66,10 +66,10 @@ function keep(res, file) {
   const asked = res.req.query.v; let today = false; try { today = !!asked && asked === versionOf(file); } catch (e) { /* no such file */ }
   res.setHeader('Cache-Control', today ? 'public, max-age=31536000, immutable' : 'no-cache');
 }
-// One page, four games (public/which-game.js). On the site /hill/, /zombies/ and /party/ come here too (ops/Caddyfile over there): the same page with
-// another head (the tab, a link shared in a chat, the search engines), and its files from /pvp/ like the arena's, so that nothing is fetched twice.
+// One page, four games (public/which-game.js). On the site /outblast/ (the arena's own address), /hill/, /zombies/ and /party/ come here too (ops/Caddyfile over
+// there): the last three with another head (the tab, a link shared in a chat, the search engines), all with their files from /pvp/, so that nothing is fetched twice.
 // On your own computer there is no /pvp/: /?game=hill does the same there.
-const PAGES = {
+const ARENA = 'outblast', PAGES = {
   hill: ['King of the Hill — free 3D battle for 100 players in your browser', 'A free 3D battle in the browser: 100 players, three lives each, tanks and planes, and the last one alive wins. No download, no install.'],
   zombies: ['Zombie Tower — free 3D zombie shooter in your browser', 'A free 3D zombie game in the browser: climb 24 floors starting with your fists, or hold a farmhouse with your team. No download, no install.'],
   party: ['Party Brawl — free 3D party shooter in your browser', 'Silly 3D fights in the browser: cream pies, rockets, dice and one giant against ten hunters. No download, no install.'],
@@ -78,10 +78,10 @@ function pageOf(game, html) {
   if (!Object.hasOwn(PAGES, game)) return html;
   const [title, about] = PAGES[game], put = (text, what, now) => { const next = text.replace(what, now); if (next === text) console.warn('[page] nothing to replace for', game, what); return next; };
   html = put(html, /<title>[^<]*/, `<title>${title}`);
-  for (const [name, text] of [['name="description"', about], ['property="og:title"', title], ['property="og:description"', about], ['property="og:url"', `https://sushigamelab.com/${game}/`]]) html = put(html, new RegExp(`(<meta ${name} content=")[^"]*`), `$1${text}`);
+  for (const [name, text] of [['name="description"', about], ['property="og:title"', title], ['property="og:description"', about], ['property="og:url"', `https://sushigamelab.com/${game}/`], ['property="og:image"', 'https://sushigamelab.com/og-cover.png']]) html = put(html, new RegExp(`(<meta ${name} content=")[^"]*`), `$1${text}`);
   return put(html, /(<link rel="canonical" href=")[^"]*/, `$1https://sushigamelab.com/${game}/`);
 }
-app.get(['/', '/index.html', ...Object.keys(PAGES).map(game => `/${game}/`)], (req, res, next) => {
+app.get(['/', '/index.html', ...[ARENA, ...Object.keys(PAGES)].map(game => `/${game}/`)], (req, res, next) => {
   try {
     const tok = pageToken();
     if (tok !== _indexToken || _indexHtml === null) {
@@ -97,7 +97,7 @@ app.get(['/', '/index.html', ...Object.keys(PAGES).map(game => `/${game}/`)], (r
     res.setHeader('Cache-Control', 'no-cache');
     const own = req.path.length > 1 && req.path.slice(1, -1); let html = pageOf(own in PAGES ? own : req.query.game, _indexHtml);
     if (/^[A-Za-z]{4}$/.test(req.query.room)) html = html.replace(/(<meta property="og:title" content=")/, '$1来和我一起玩！Come and play with me! · ');      // (a friend's link, as a chat shows it)
-    res.type('html').send(own in PAGES ? html.replace('<head>', '<head>\n  <base href="/pvp/" />') : html);
+    res.type('html').send(own === ARENA || own in PAGES ? html.replace('<head>', '<head>\n  <base href="/pvp/" />') : html);
   } catch (e) { next(); }      // fall through to the static handler
 });
 

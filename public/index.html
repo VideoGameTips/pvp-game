@@ -4,19 +4,20 @@
   <meta charset="UTF-8" />
   <!-- minimum-scale: a phone must never zoom out to fit something too wide (after turning it, the old wide canvas shrank the whole game to half size). -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>PVP Arena — free 3D multiplayer shooter in your browser</title>
-  <meta name="description" content="A free 3D multiplayer shooter that runs in the browser: 5 against 5, 100 fighters on one hill, a tower full of zombies, silly party fights. No download, no install." />
+  <title>Outblast — free 3D multiplayer shooter in your browser</title>
+  <meta name="description" content="A free 3D multiplayer shooter that runs in the browser: 5 against 5, 100 fighters on one hill, a tower full of zombies, silly party fights. No download, no install. (It used to be called PVP Arena.)" />
   <!-- Absolute on purpose: this file gets served from more than one host, and
        this is the address that should be the indexed one. -->
-  <link rel="canonical" href="https://sushigamelab.com/pvp/" />
+  <link rel="canonical" href="https://sushigamelab.com/outblast/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Sushi Game Lab" />
-  <meta property="og:title" content="PVP Arena — free 3D multiplayer browser shooter" />
+  <meta property="og:title" content="Outblast — free 3D multiplayer browser shooter" />
   <meta property="og:description" content="5 against 5, 100 fighters on one hill, a tower full of zombies, silly party fights: free, in the browser, no download." />
-  <meta property="og:url" content="https://sushigamelab.com/pvp/" />
-  <meta property="og:image" content="https://sushigamelab.com/og-cover.png" />
+  <meta property="og:url" content="https://sushigamelab.com/outblast/" />
+  <meta property="og:image" content="https://sushigamelab.com/pvp/share-outblast.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
   <script src="older-safari.js"></script>   <!-- what older iPads lack -->
-  <script src="which-game.js"></script>   <!-- /pvp/, /hill/, /zombies/ or /party/: one page, four games -->
+  <script src="which-game.js"></script>   <!-- /outblast/ (or /pvp/), /hill/, /zombies/ or /party/: one page, four games -->
   <script src="sushi-site.js"></script>   <!-- the bar of sushigamelab.com, there only -->
   <script>   // Whoever reads Chinese waits for these three before anything can be shown (i18n.js): on their way at once, before the files of the game. (Do not put the game's
     // files behind them with fetchpriority: Chrome then takes ten at a time, and on the real line everything was there after 10 seconds instead of 4.)
@@ -657,7 +658,7 @@
     <div id="lang-switch" role="group" aria-label="Language / 语言" data-no-i18n>
       <button type="button" data-lang="en">EN</button><button type="button" data-lang="zh">中文</button>
     </div>
-    <h1>PVP ARENA</h1>
+    <h1><img src="outblast.webp" width="1200" height="330" alt="OUTBLAST" /></h1>   <!-- (the other three games write their name here: sushi-login.js) -->
     <p id="tagline">Free 3D arena shooter · no download</p>
     <div id="online-count"></div>
     <div id="start-card">

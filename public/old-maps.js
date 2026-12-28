@@ -1803,7 +1803,7 @@ _SCN.shipyard = (K) => {
   });
 };
 
-// The league's badge and the screens it sits on. A pro arena has an identity, not a word: PVP ARENA, the WORLD FINAL, a crest
+// The league's badge and the screens it sits on. A pro arena has an identity, not a word: OUTBLAST, the WORLD FINAL, a crest
 // (an eight-sided badge, two crossed swords, a star), and a scoreboard hung over the stage that is live: the kills of each team and the clock.
 function _bgCanvas(w, h, draw) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -1843,13 +1843,13 @@ function _bgCrest(g, cx, cy, R) {
 
 const _BG_FONT = '"Arial Black", Impact, "Helvetica Neue", sans-serif';
 
-// the live scoreboard: PVP ARENA and the crest along the top, HOME and AWAY kills either side, the clock under the crest
+// the live scoreboard: OUTBLAST and the crest along the top, HOME and AWAY kills either side, the clock under the crest
 function _bgDrawBoard(g, w, h, st) {
   const grad = g.createLinearGradient(0, 0, 0, h); grad.addColorStop(0, '#1b0c10'); grad.addColorStop(0.5, '#0d0e13'); grad.addColorStop(1, '#08090c');
   g.fillStyle = grad; g.fillRect(0, 0, w, h);
   g.fillStyle = 'rgba(255,42,42,0.16)';                                                                   // slashes of light behind the numbers
   for (const [x, wd] of [[40, 70], [150, 26], [w - 110, 70], [w - 176, 26]]) { g.beginPath(); g.moveTo(x, h * 0.2); g.lineTo(x + wd, h * 0.2); g.lineTo(x + wd - 90, h * 0.84); g.lineTo(x - 90, h * 0.84); g.closePath(); g.fill(); }
-  g.fillStyle = '#e8eaee'; g.font = '900 38px ' + _BG_FONT; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText('PVP ARENA', 28, 38);
+  g.fillStyle = '#e8eaee'; g.font = '900 38px ' + _BG_FONT; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText('OUTBLAST', 28, 38);
   g.textAlign = 'right'; g.fillStyle = '#ff2a2a'; g.fillText('WORLD FINAL', w - 28, 38);
   g.fillStyle = '#ffffff'; g.fillRect(0, 74, w, 3);
   _bgCrest(g, w / 2, 214, 74);
@@ -1869,7 +1869,7 @@ function _bgDrawHero(g, w, h) {
   for (let i = 0; i < 7; i++) { const x = w * 0.38 + i * 150; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 48, 0); g.lineTo(x - 130, h); g.lineTo(x - 178, h); g.closePath(); g.fill(); }
   _bgCrest(g, h * 0.52, h * 0.5, h * 0.4);
   g.textBaseline = 'middle'; g.textAlign = 'left';
-  g.fillStyle = '#ff2a2a'; g.font = '900 54px ' + _BG_FONT; g.fillText('PVP ARENA', h * 1.02, h * 0.2);
+  g.fillStyle = '#ff2a2a'; g.font = '900 54px ' + _BG_FONT; g.fillText('OUTBLAST', h * 1.02, h * 0.2);
   g.fillStyle = '#ffffff'; g.font = '900 168px ' + _BG_FONT; g.fillText('WORLD', h * 1.0, h * 0.47); g.fillText('FINAL', h * 1.0, h * 0.77);
   g.fillStyle = '#ff2a2a'; g.fillRect(0, h - 22, w, 22); g.fillRect(0, 0, w, 10);
 }
@@ -1942,8 +1942,8 @@ function buildBattlegroundLayout() {
       const sign = _bgCanvas(1024, 250, (g, w, h) => {
         g.fillStyle = '#0c0d11'; g.fillRect(0, 0, w, h); g.fillStyle = sz > 0 ? '#e8eaee' : '#ff2a2a'; g.fillRect(0, 0, 14, h); g.fillRect(w - 14, 0, 14, h);
         _bgCrest(g, 150, h / 2, 100); g.textBaseline = 'middle'; g.textAlign = 'left';
-        g.fillStyle = '#ffffff'; g.font = '900 ' + (team ? 150 : 104) + 'px ' + _BG_FONT; g.fillText(team ? (sz > 0 ? 'HOME' : 'AWAY') : 'PVP ARENA', 290, h * 0.43);
-        g.fillStyle = sz > 0 ? '#9ab4ff' : '#ff5a5a'; g.font = '900 40px ' + _BG_FONT; g.fillText(team ? 'PVP ARENA  ·  WORLD FINAL' : 'THE WORLD FINAL  ·  LIVE', 292, h * 0.8);
+        g.fillStyle = '#ffffff'; g.font = '900 ' + (team ? 150 : 104) + 'px ' + _BG_FONT; g.fillText(team ? (sz > 0 ? 'HOME' : 'AWAY') : 'OUTBLAST', 290, h * 0.43);
+        g.fillStyle = sz > 0 ? '#9ab4ff' : '#ff5a5a'; g.font = '900 40px ' + _BG_FONT; g.fillText(team ? 'OUTBLAST  ·  WORLD FINAL' : 'THE WORLD FINAL  ·  LIVE', 292, h * 0.8);
       });
       const sg = new THREE.Mesh(new THREE.PlaneGeometry(18, 4.4), new THREE.MeshBasicMaterial({ map: sign.tex }));
       sg.position.set(0, 3.7, sz * 70 + face * 1.06); sg.rotation.y = face > 0 ? 0 : Math.PI; sg.userData.mapGlow = true; G.add(sg);
@@ -2009,7 +2009,7 @@ function buildBattlegroundLayout() {
       ctx.clearRect(0, 0, s, s); ctx.strokeStyle = '#ff2a2a'; ctx.lineWidth = s * 0.02; ctx.beginPath(); ctx.arc(s / 2, s / 2, s * 0.485, 0, 6.3); ctx.stroke();
       ctx.lineWidth = s * 0.008; ctx.strokeStyle = '#e8eaee'; ctx.beginPath(); ctx.arc(s / 2, s / 2, s * 0.455, 0, 6.3); ctx.stroke();
       _bgCrest(ctx, s / 2, s / 2, s * 0.4);
-      ctx.fillStyle = '#e8eaee'; ctx.font = '900 ' + Math.floor(s * 0.05) + 'px ' + _BG_FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('PVP ARENA  ·  WORLD FINAL', s / 2, s * 0.935);
+      ctx.fillStyle = '#e8eaee'; ctx.font = '900 ' + Math.floor(s * 0.05) + 'px ' + _BG_FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('OUTBLAST  ·  WORLD FINAL', s / 2, s * 0.935);
     });
     // the trophy on the stage: a pedestal to stand behind, and a cup of gold that shines
     K.box(0, 3.0, 0, 2.2, 1.2, 2.2, 0x1a1c20); deco(-1.15, 1.15, 4.2, 4.28, -1.15, 1.15, C.red, true);
@@ -2042,7 +2042,7 @@ function buildBattlegroundLayout() {
     }
     // sponsors along the end walls, and a neon line round them
     const sponsor = (label, bg, fg) => mkTex('bg-sp-' + label, 512, 512, (ctx, s) => { ctx.fillStyle = bg; ctx.fillRect(0, 0, s, s); ctx.fillStyle = fg; ctx.fillRect(0, 0, s, 20); ctx.fillRect(0, s - 20, s, 20); ctx.font = 'bold ' + Math.floor(s * 0.3) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.translate(s / 2, s / 2); ctx.scale(0.24, 1); ctx.fillText(label, 0, 0); });
-    const SP = [sponsor('IRON TIDE', '#10151c', '#4fd0ff'), sponsor('TACO ENERGY', '#c8202a', '#ffe9a0'), sponsor('PVP ARENA', '#15171b', '#ff3a2a'), sponsor('HEADSHOT', '#e8eaee', '#101216'), sponsor('SUSHI LAB', '#1a2a2e', '#7affd2'), sponsor('BOUNCE BRAWL', '#2a1a40', '#ffd24a')];
+    const SP = [sponsor('IRON TIDE', '#10151c', '#4fd0ff'), sponsor('TACO ENERGY', '#c8202a', '#ffe9a0'), sponsor('OUTBLAST', '#15171b', '#ff3a2a'), sponsor('HEADSHOT', '#e8eaee', '#101216'), sponsor('SUSHI LAB', '#1a2a2e', '#7affd2'), sponsor('BOUNCE BRAWL', '#2a1a40', '#ffd24a')];
     for (const sz of [-1, 1]) for (const [x, i] of [[-55, 0], [-35, 1], [35, 2], [55, 3]]) {
       const p = new THREE.Mesh(new THREE.PlaneGeometry(14, 3.2), new THREE.MeshBasicMaterial({ map: SP[(i + (sz > 0 ? 2 : 0)) % 6] })); p.position.set(x, 9, sz * 94.12); p.rotation.y = sz > 0 ? Math.PI : 0; p.userData.mapGlow = true; G.add(p);
       deco(x - 7.2, x + 7.2, 7.3, 7.4, sz * 94.14 - 0.05, sz * 94.14 + 0.05, C.red, true); deco(x - 7.2, x + 7.2, 10.6, 10.7, sz * 94.14 - 0.05, sz * 94.14 + 0.05, C.red, true);

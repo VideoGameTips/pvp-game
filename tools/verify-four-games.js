@@ -14,7 +14,7 @@ function gameAt(pathname, search = '') {
 }
 const GAMES = gameAt('/pvp/')[2], ids = Object.keys(GAMES);
 is(ids.join() === 'arena,hill,zombies,party', 'the four games are ' + ids.join());
-for (const [at, search, want] of [['/pvp/', '', 'arena'], ['/hill/', '', 'hill'], ['/zombies/', '', 'zombies'], ['/party/', '', 'party'], ['/arena/', '', null], ['/', '?game=hill', 'hill'], ['/', '', null], ['/pvp/', '?game=all', null], ['/pvp/', '?game=__proto__', null], ['/constructor/', '', null]]) {      // null: everything in one game
+for (const [at, search, want] of [['/pvp/', '', 'arena'], ['/outblast/', '', 'arena'], ['/hill/', '', 'hill'], ['/zombies/', '', 'zombies'], ['/party/', '', 'party'], ['/arena/', '', null], ['/', '?game=hill', 'hill'], ['/', '', null], ['/pvp/', '?game=all', null], ['/pvp/', '?game=__proto__', null], ['/constructor/', '', null]]) {      // null: everything in one game
   const [id, mark = null] = gameAt(at, search); is(id === want && mark === want, `${at}${search} should be ${want}, it is ${id} / ${mark}`);
 }
 for (const id of ids) is(fs.existsSync(path.join(root, 'public', `start-${id}.webp`)), `the first screen of ${id} has no picture`);
@@ -24,7 +24,7 @@ function setsAt(game) {
   const box = { window: { PVP_GAME: game, PVP_GAMES: GAMES }, document: { baseURI: URL + '/pvp/', getElementById: () => null }, URL: globalThis.URL }; vm.runInNewContext(read('game-sets.js'), box); return box.window.PVP_SETS;
 }
 const menu = setsAt('arena'), listed = menu.groups.flatMap(g => g.modes);
-is(menu.groups.length === 5 && setsAt(null).groups.length === 5, 'the menu of the arena has ' + menu.groups.map(g => g.id)); is(menu.arena === '/pvp/', 'the way to the arena is ' + menu.arena);
+is(menu.groups.length === 5 && setsAt(null).groups.length === 5, 'the menu of the arena has ' + menu.groups.map(g => g.id)); is(menu.arena === '/outblast/', 'the way to the arena is ' + menu.arena);
 is(listed.length === new Set(listed).size && listed.length === Object.keys(menu.modes).length, 'modes that are in no group, or in two: ' + Object.keys(menu.modes).filter(id => listed.filter(x => x === id).length !== 1));
 for (const g of menu.groups) is(g.name && g.about && g.modes.includes(g.quick.mode) && (!g.quick.first || g.modes.includes(g.quick.first)), `PLAY of ${g.id} starts something of another group`);
 for (const game of ids.slice(1)) { const own = setsAt(game).groups; is(own.length === 1 && own[0].game === game, `/${game}/ has the groups ${own.map(g => g.id)}`); is(own[0].modes.every(id => menu.gameOf(id) === game), `the modes of ${game} count for another game`); }
@@ -41,10 +41,11 @@ const post = (p, body) => fetch(URL + p, { method: 'POST', headers: { 'content-t
   const pages = {}; for (const id of ids) pages[id] = head(await fetch(URL + (id === 'arena' ? '/' : `/${id}/`)).then(r => r.text()));
   for (const id of ids) {
     const p = pages[id]; is(p.title && p.og, `${id} has no name in its tab or its shared link`);
-    is(p.canonical === `https://sushigamelab.com/${GAMES[id].slug}/`, `${id} says its address is ${p.canonical}`);
+    is(p.canonical === `https://sushigamelab.com/${GAMES[id].at || GAMES[id].slug}/`, `${id} says its address is ${p.canonical}`);
     is(id === 'arena' ? !p.base : p.base === '/pvp/', `${id} takes its files from ${p.base || 'its own folder'}`);
   }
   is(new Set(ids.map(id => pages[id].title)).size === ids.length, 'two games have the same name in the tab');
+  const named = head(await fetch(URL + '/outblast/').then(r => r.text())); is(named.base === '/pvp/' && named.title === pages.arena.title && named.canonical === pages.arena.canonical, 'the arena at its own address is not the arena: ' + JSON.stringify(named));
 
   // What is asked for by today's version may be kept for good; everything else is asked about each time (keep() in server.js).
   const page = await fetch(URL + '/').then(r => r.text()), files = [...page.matchAll(/(?:src|href)="([^":]+\.(?:js|css))(\?v=[\w-]+)?"/g)], kept = async where => (await fetch(URL + '/' + where)).headers.get('cache-control');

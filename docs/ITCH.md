@@ -1,4 +1,4 @@
-# Publishing PVP Arena on itch.io
+# Publishing Outblast (once PVP Arena) on itch.io
 
 ## The one thing to understand first
 

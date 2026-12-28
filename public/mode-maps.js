@@ -84,7 +84,7 @@ function buildRangeMap() {
   part(-16,2,44.4,4,4,.2,steel);
   part(-16,2,44.25,3.1,3.4,.08,teal);
   label('LOBBY','RETURN TO THE CLUBHOUSE',-16,4.4,44.12,5.5,Math.PI);
-  label('SHOOTING RANGE','PVP ARENA / TRAINING DIVISION',5,4.5,44.12,18,Math.PI);
+  label('SHOOTING RANGE','OUTBLAST / TRAINING DIVISION',5,4.5,44.12,18,Math.PI);
   rangeMapGroup.userData.trainingBays=5;
 }
 function buildM4TowerMap(m, stories, scale) {

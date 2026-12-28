@@ -199,7 +199,7 @@ I18N.add({
   'You already have every wrap for every weapon you own. Your box is kept.': '你拥有的武器已经集齐全部涂装。箱子会保留。',
   'Moving targets · reload practice': '移动靶 · 换弹练习',
   'PRECISION RANGE': '精准靶场', 'STATIC / MOVING / LONG RANGE': '固定靶 / 移动靶 / 远距离', 'FIRING BAY': '射击位', 'WEAPON BINS': '换武器', 'WALK UP TO ONE TO CHANGE WEAPONS': '走近箱子就能换',
-  'RETURN TO THE CLUBHOUSE': '从这里回去', 'PVP ARENA / TRAINING DIVISION': '什么枪都能试', 'DISTANCE FROM FIRING LINE': '离射击线的距离', '{n} M': '{n} 米',
+  'RETURN TO THE CLUBHOUSE': '从这里回去', 'OUTBLAST / TRAINING DIVISION': '什么枪都能试', 'DISTANCE FROM FIRING LINE': '离射击线的距离', '{n} M': '{n} 米',
   '\u2622 RADIATION {stacks}/3 · {dps} HP/s':'\u2622 辐射 {stacks}/3 · 每秒 {dps} 伤害',
       'Battle Simulator': '战斗模拟器',
 
@@ -276,7 +276,7 @@ I18N.add({
   'Detonate': '引爆',
   '{n} deployed': '已部署 {n} 个',
   // ── Login ────────────────────────────────────────────────────────────────
-  'Free 3D arena shooter · no download': '免费 3D 竞技射击 · 免下载',
+  'Free 3D arena shooter · no download': '炸翻全场 · 免费 3D 射击 · 免下载',
   'Nickname': '昵称',
   'Password': '密码',
   'I have a password for this game ▾': '我有这个游戏的密码 ▾',
@@ -312,7 +312,7 @@ I18N.add({
   'You are signed out on sushigamelab.com. Sign in again.': '寿司网站那边已经退出了，请重新登录。',
   'That account cannot be connected. Check the password, or it already belongs to another Sushi ID.': '这个账号连不上。看看密码对不对，或者它已经连着别的寿司账号了。',
   'Admins are not on the rankings.': '管理员的成绩不上榜。',
-  'PVP ARENA': '竞技场',
+  'OUTBLAST': '炸翻全场',
   'SUSHI': '寿司',
   'BACK TO SUSHI GAMES, RANKINGS, ACCOUNT': '回寿司游戏 · 排行榜 · 账号',
   'You are signed in with your Sushi ID. Change its password on sushigamelab.com.': '你是用寿司账号登录的，要改密码请到 sushigamelab.com。',

@@ -58,7 +58,7 @@
     icon: id => MODES[id]?.[2] || 'play',
     gameOf: id => Object.values(GROUPS).find(g => g.modes.includes(id))?.game || 'arena',
     isParty: id => GROUPS.party.modes.includes(id),
-    arena: new URL(document.baseURI).pathname.startsWith('/pvp/') ? '/pvp/' : '?game=arena',      // the address of the game with the menu
+    arena: new URL(document.baseURI).pathname.startsWith('/pvp/') ? '/outblast/' : '?game=arena',      // the address of the game with the menu
   };
 
   // The menu and the cards of the mode screen. (A mode is a button: it can be reached with the keyboard too.)
@@ -76,5 +76,5 @@
   const more = document.getElementById('other-games');
   if (!more || !alone) return;
   more.hidden = false;
-  more.innerHTML = `<h2>MORE GAMES</h2><div><a href="${window.PVP_SETS.arena}"><img src="start-arena.webp" alt="" loading="lazy"><b>PVP ARENA</b><span>Every way to play, in one menu</span></a></div>`;
+  more.innerHTML = `<h2>MORE GAMES</h2><div><a href="${window.PVP_SETS.arena}"><img src="start-arena.webp" alt="" loading="lazy"><b>OUTBLAST</b><span>Every way to play, in one menu</span></a></div>`;
 })();

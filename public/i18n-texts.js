@@ -1236,7 +1236,7 @@ I18N.add({
   "AFTER THE OPERATION": "行动之后",
   "Back to Lobby": "回大厅",
   "OPERATION PAUSED": "行动暂停",
-  "PVP ARENA / STORY CAMPAIGN": "竞技场 / 剧情",
+  "OUTBLAST / STORY CAMPAIGN": "炸翻全场 / 剧情",
   "Save unavailable": "存不了进度",
   "Underworld campaign": "地下世界剧情",
   "WASD drive": "WASD 开车",

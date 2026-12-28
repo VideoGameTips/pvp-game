@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the itch.io upload for PVP Arena.
+# Build the itch.io upload for Outblast (once PVP Arena).
 #
 # itch.io serves HTML5 games as a static zip from its own CDN host — there is no
 # Node process there, so the multiplayer has to reach OUR server. No build-time
