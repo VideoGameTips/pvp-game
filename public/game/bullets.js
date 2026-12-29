@@ -691,7 +691,8 @@ const BOOM_THEMES = {
   hacker:   { fire: 0x1fdc55, core: 0xd4ffe0, smoke: 0x061a0c, bits: [0x2dff6a, 0x0a0a0a, 0x7dffa6], bit: 'cube', ring: 0x2dff6a, flash: [70, 255, 140] },
   crumbs:   { fire: 0xe8a838, core: 0xfff0c0, smoke: 0xb8935a, bits: [0xe8a838, 0xc0392b, 0xf2c14e, 0x8a5a2a], bit: 'chunk', ring: 0xf2c14e, flash: [255, 200, 90] },
   soda:     { fire: 0xe8dcc0, core: 0xffffff, smoke: 0xf4f4f4, bits: [0xffffff, 0xcfe8ff, 0xe8c07a], bit: 'ball', ring: 0xffffff, flash: [255, 255, 255] },
-  splash:   { fire: 0x55bbff, core: 0xe8f8ff, smoke: 0xcfeeff, bits: [0x55bbff, 0xaadcff, 0xffffff], bit: 'drop', ring: 0x66ccff, flash: [90, 170, 255], splash: true },   // a water balloon bursts: real water instead of all this (water.js)
+  splash:   { fire: 0x55bbff, core: 0xe8f8ff, smoke: 0xcfeeff, bits: [0x55bbff, 0xaadcff, 0xffffff], bit: 'drop', ring: 0x66ccff, flash: [90, 170, 255], splash: true, sound: 'water_burst' },   // a water balloon bursts: real water instead of all this (water.js)
+  melon:    { fire: 0xff4d5c, core: 0xffe0dc, smoke: 0xff9aa4, bits: [0xf23a4a, 0x1d5526, 0x160c09], bit: 'chunk', ring: 0xff8088, flash: [255, 120, 130], melon: true, sound: 'melon_burst' },   // and a watermelon: flesh, rind, seeds and juice (melon.js)
   water:    { fire: 0x55bbff, core: 0xe8f8ff, smoke: 0xcfeeff, bits: [0x55bbff, 0xaadcff, 0xffffff], bit: 'drop', ring: 0x66ccff, flash: [90, 170, 255] },
   confetti: { fire: 0xff6ab8, core: 0xffffff, smoke: 0xfff0a0, bits: [0xff4fa8, 0x4ad8ff, 0xffe14a, 0x7aff7a, 0xff8a3a], bit: 'flake', ring: 0xffe14a, flash: [255, 230, 120] },
   foam:     { fire: 0xf4f8ff, core: 0xffffff, smoke: 0xe0eaf4, bits: [0xffffff, 0xdbe8f5], bit: 'ball', ring: 0xdbe8f5, flash: [230, 240, 255] },
@@ -751,7 +752,7 @@ const SKIN_SHOT = {};
   G({ shape: 'ball', c: [0x2a2a30, 0xffb04a], k: 1.8 }, null, ['hand_cannon_broadside']);                                // Broadside: a cannonball on a fiery trail
   G({ shape: 'goldbullet', c: [0xff7a1a, 0xffd08a], k: 1.5 }, null, ['hand_cannon_iron_judge']);                  // The Iron Judge: a molten round                    // Overclocked: a cyan bolt
   G({ shape: 'hackbullet', c: [0x0a0a0a, 0xff2a3d], k: 1.8 }, null, ['ak20_xerror']);                       // X!@&!@: the hacker round in red, and a size bigger               // the Hacker Grenade: a black ball in a green ring, trailing code
-  G(null, 'splash', ['rpg_water_balloon']);                                     // (its round is the authored water balloon; the burst is a splash)
+  G(null, 'splash', ['rpg_water_balloon']); G(null, 'melon', ['grenade_launcher_watermelon']);      // (their rounds are a balloon and a melon: makeBulletMesh)
   G({ shape: 'star', c: [0xd8c8a0, 0xc8a030] }, 'star', ['shorty_outlaw']);
   // the realistic ones: the tracer of their cartridge, and the ordinary fire (boom: null)
   G(null, null, ['ak20_aug'], 0xffa83a);
@@ -1009,6 +1010,7 @@ function makeBulletMesh(color, size, weaponId, own, lookArg) {
   if (kind === 'wave') return _buildWaveShot(color, r);
   if (kind === 'legend_arrow') return _buildLegendArrow(color, r);
   if (kind === 'water_balloon' && window.PVP_WATER) return PVP_WATER.round(r, own);
+  if (kind === 'melon' && window.PVP_MELON) return PVP_MELON.round(r);
   if (kind === 'iceball') return window.PVP_ICE?.ball(r, color) || _shotLook('ice', color, r * .5);
   if (kind === 'toy_brick') color = [0xd62b2b, 0x1f63c9, 0xf6c71d, 0x2e9e46][Math.floor(Math.random() * 4)];
   if (kind === 'bolt' && weaponId === 'harpoon_gun' && !look) color = 0xf5801a;                       // the harpoon's arrows have the orange vanes of the ones on the rack

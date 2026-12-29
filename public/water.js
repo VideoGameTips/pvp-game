@@ -3,7 +3,8 @@
 // water that is torn to pieces; single drops, quick as they are; and all of it comes down like a shower and lies there as a puddle that mirrors the sky, until it has dried.
 // The clear water is some four thousand lumps that fly like thrown water does. They are drawn into a small picture first, where neighbours run into each other; what comes
 // out is a skin with a thickness, and that bends and mirrors the world behind it. (Phones and slow computers: no bending, the same shape.)
-//   PVP_WATER.burst(at, size, floor)    size 1: some ten metres across. floor: the height of the ground under it. The rags have the colour of the balloon that flew there. False: not here (yet)
+//   PVP_WATER.burst(at, size, floor, what)   size 1: some ten metres across. floor: the height of the ground under it. what: 'melon', juice and nothing but juice (melon.js); without it water, and the
+//                                       rags of the balloon that flew there, in its colour. False: not here (yet)
 //   PVP_WATER.round(r, own)             a balloon to throw, for whoever makes the rounds (game/bullets.js)
 //   PVP_WATER.balloon() .rubber(color)  its shape, one metre round, and its paint: the launcher in looks-skins.js is built with them. COLORS, mine: which one is in front now
 //   PVP_WATER.tick(dt)   PVP_WATER.clear()   PVP_WATER.ready()
@@ -39,7 +40,7 @@ window.PVP_WATER = (() => {
   // Thrown and slowed down by the air: k says how much. G: three times as heavy as in the world, or water as high as a house looks like slow motion.
   const FLY = `const float G=30.;vec3 way(vec3 v,float k,float t){float e=(1.-exp(-k*t))/k;return vec3(v.x*e,(v.y+G/k)*e-G*t/k,v.z*e);}
     vec3 pace(vec3 v,float k,float t){float e=exp(-k*t);return vec3(v.x*e,(v.y+G/k)*e-G/k,v.z*e);}`;
-  const FIELD_V = `attribute vec4 a,b;uniform vec3 at,lean;uniform vec4 now;uniform float ground,z0;varying vec2 q;varying vec3 give;${FLY}
+  const FIELD_V = `attribute vec4 a,b;uniform vec3 at,lean;uniform vec4 now;uniform float ground,z0,much;varying vec2 q;varying vec3 give;${FLY}
     void main(){float t=max(now.x-a.w,0.),s=a.z,k=2.3,big,w=1.,white,ph=b.x*97.,own=fract(ph*.37);float turn=(a.y+now.z)*6.2832;vec3 o=vec3(cos(turn),0.,sin(turn)),side=vec3(-o.z,0.,o.x),v,from=o*.45,more=vec3(0.);bool flat_=false;
       if(a.x<.5){v=o*(5.4+9.6*s)*(.7+.55*own);v.y=(5.+24.*s)*b.x;
         if(now.w>.5){float up=own*2.-1.1;v=(o*sqrt(max(1.-up*up,.05))+vec3(0.,up,0.))*(4.+19.*s);}
@@ -55,15 +56,17 @@ window.PVP_WATER = (() => {
       if(flat_){p.y=ground+(.03+.12*b.y*exp(-t*8.))*now.y;go.y=0.;}big*=now.y*smoothstep(0.,.03,t);if(!flat_)big*=smoothstep(ground-.12*now.y,ground+.1*now.y,p.y);
       vec4 e=viewMatrix*vec4(p,1.);vec3 g=(viewMatrix*vec4(go,0.)).xyz;float fast=length(g.xy);vec2 d=fast>.01?g.xy/fast:vec2(0.,1.);float longer=1.+min(fast*.018/max(big,.04),1.1);
       q=position.xy;give=vec3(w,w*exp(clamp(-.6*(-e.z-z0),-7.,7.)),w*white);e.xy+=d*q.y*big*longer+vec2(d.y,-d.x)*q.x*big;
-      gl_Position=now.x<a.w||big<.012||e.z>-.12?vec4(2.,2.,2.,1.):projectionMatrix*e;}`;
+      gl_Position=now.x<a.w||big<.012||e.z>-.12||fract(b.y*57.31)>much?vec4(2.,2.,2.,1.):projectionMatrix*e;}`;
   const FIELD_F = `varying vec2 q;varying vec3 give;void main(){float r=1.-dot(q,q);if(r<0.)discard;gl_FragColor=vec4(give*r*r,1.);}`;
 
   // ── The skin over them
+  // What is thrown: what it swallows of the light that goes through it, its foam in the shade and in the sun, and what colour it leaves on the ground (and how strongly); how much of it there is, of all the lumps and drops
+  const LIQUIDS = { water: { swallows: [.5, .15, .07], shade: [.55, .74, .87], foam: [1, 1, 1], stain: [0, 0, 0, 0], much: 1 }, melon: { swallows: [.02, .62, .5], shade: [.98, .42, .46], foam: [1, .84, .82], stain: [1, .5, .5, .34], much: .36 } };
   const LIGHT = `uniform sampler2D seen;uniform vec2 wide;uniform float lens,day;uniform vec3 sky,earth,sun,upward;
     vec3 mirror(vec3 v,vec3 n){float up=dot(reflect(v,n),upward);return mix(earth,mix(sky,vec3(1.),.35*smoothstep(.3,1.,up)),smoothstep(-.35,.3,up));}
     float glint(vec3 n,float sharp){return pow(max(dot(n,normalize(sun+vec3(0.,0.,1.))),0.),sharp);}`;
   const SKIN_V = `uniform vec3 mid;uniform float reach;void main(){vec4 e=viewMatrix*vec4(mid,1.);gl_Position=-e.z<reach*1.15?vec4(position.xy,0.,1.):projectionMatrix*vec4(e.xy+position.xy*reach*1.12,e.z+reach*.0,1.);}`;
-  const SKIN_F = `uniform sampler2D field;uniform mat4 projectionMatrix;uniform vec4 now;uniform vec2 heart,texel;uniform float z0,over;${LIGHT}${NOISE}
+  const SKIN_F = `uniform sampler2D field;uniform vec3 swallows,shadeOf,foamOf;uniform mat4 projectionMatrix;uniform vec4 now;uniform vec2 heart,texel;uniform float z0,over;${LIGHT}${NOISE}
     const float T0=.36;float high(vec2 at){return log(1.+2.6*max(texture2D(field,at).r-T0*.75,0.));}
     void main(){vec2 at=gl_FragCoord.xy/wide;vec4 f=texture2D(field,at);if(f.r<T0*.5)discard;float hole=smoothstep(.03,.3,now.x);{float far=max(z0-log(max(f.g/f.r,1e-5))/.6,.15),mm=2.*far/(projectionMatrix[1][1]*wide.y);vec2 w=(at-heart)*wide*mm/now.y;float lace=clouds(w*2.6+vec2(3.,-now.x*3.))*.6+cloud(w*11.+vec2(5.,-now.x*9.))*.4;f.rgb*=mix(1.,smoothstep(.3,.62,lace),hole*exp(-f.r*.1));}float soft=max(fwidth(f.r)*.7,.03),there=smoothstep(T0-soft,T0+soft,f.r)*mix(.35,1.,smoothstep(T0,T0*6.,f.r));if(there<.02)discard;      // (thin at its edges: thrown water has no hard ones)
       float z=max(z0-log(max(f.g/f.r,1e-5))/.6,.15),m=2.*z/(projectionMatrix[1][1]*wide.y);vec2 px=texel*1.5,step_=px*wide*m*2.;
@@ -72,10 +75,10 @@ window.PVP_WATER = (() => {
       vec3 n=normalize(vec3(-slope-fine*.42-finer*.16,1.)),v=normalize(vec3((at*2.-1.)/vec2(projectionMatrix[0][0],projectionMatrix[1][1]),-1.));
       float thick=min(log(1.+f.r)*.55,1.6),F=.03+.97*pow(1.-n.z,3.2),white=clamp(f.b/f.r,0.,1.);
       vec3 back=mirror(v,n),c;float solid=1.;
-      if(lens>.5){vec2 off=-n.xy*(.22+.34*thick)*now.y/(m*wide);off*=min(1.,.16/max(length(off),1e-4));c=texture2D(seen,clamp(at+off,.003,.997)).rgb*exp(-thick*vec3(.5,.15,.07));c=mix(c,back,F);}
-      else{c=mix(mix(earth,sky,.6)*vec3(.62,.86,1.),back,.35+.65*F);solid=clamp(.42+.2*thick+F,0.,.96);}
+      if(lens>.5){vec2 off=-n.xy*(.22+.34*thick)*now.y/(m*wide);off*=min(1.,.16/max(length(off),1e-4));c=texture2D(seen,clamp(at+off,.003,.997)).rgb*exp(-thick*swallows);c=mix(c,back,F);}
+      else{c=mix(mix(earth,sky,.6)*exp(-swallows),back,.35+.65*F);solid=clamp(.42+.2*thick+F,0.,.96);}
       c+=(glint(n,110.)*1.5+glint(n,16.)*.2)*day;
-      float grain=clouds(here*7.+vec2(0.,-t*9.))*.6+cloud(here*26.+vec2(0.,-t*20.))*.4;white=smoothstep(.34,.66,grain+(white-.5)*.85);c=mix(c,mix(vec3(.55,.74,.87),vec3(1.),clamp(.5+.5*n.y+.6*(grain-.4),0.,1.))*(.35+.65*day),white*.9);solid=mix(solid,1.,white);
+      float grain=clouds(here*7.+vec2(0.,-t*9.))*.6+cloud(here*26.+vec2(0.,-t*20.))*.4;white=smoothstep(.34,.66,grain+(white-.5)*.85);c=mix(c,mix(shadeOf,foamOf,clamp(.5+.5*n.y+.6*(grain-.4),0.,1.))*(.35+.65*day),white*.9);solid=mix(solid,1.,white);
       gl_FragColor=vec4(c,there*solid*over);float e=-z;gl_FragDepthEXT=clamp((projectionMatrix[2][2]*e+projectionMatrix[3][2])/z*.5+.5,0.,1.);}`;
 
 
@@ -97,32 +100,32 @@ window.PVP_WATER = (() => {
       for (let i = 0; i < 230; i++) drop(bell() * H * .42, bell() * H * .42, .5 + 1.7 * dice() ** 2.5); g.restore(); }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; return t;
   }
-  const SPRAY_V = `attribute vec4 a,b;uniform vec3 at,lean;uniform vec4 now;uniform float ground;varying vec2 on;varying float age,keep,pale;${FLY}
+  const SPRAY_V = `attribute vec4 a,b;uniform vec3 at,lean;uniform vec4 now;uniform float ground,much;varying vec2 on;varying float age,keep,pale;${FLY}
     void main(){float t=now.x-b.y,turn=(a.y+now.z)*6.2832,cell=floor(fract(b.w*7.31)*4.),big=b.x*now.y;vec3 o=vec3(cos(turn),0.,sin(turn));vec2 q=position.xy;vec4 e;keep=1.;pale=fract(b.w*13.7);age=clamp(t/b.z,0.,1.);
       if(a.x<.5){float k=2.2+1.4*b.w;vec3 v=o*a.z+vec3(0.,a.w,0.);if(now.w>.5){float up=b.w*2.-1.1;v=(o*sqrt(max(1.-up*up,.05))+vec3(0.,up,0.))*length(vec2(a.z,a.w))*.75;}v+=lean*.7;
         vec3 p=at+(o*.3+way(v,k,max(t,0.)))*now.y,g=(viewMatrix*vec4(pace(v,k,max(t,0.)),0.)).xyz;big*=.3+1.15*smoothstep(0.,.4,t);keep=smoothstep(ground-.35*big,ground+.4*big,p.y);
         e=viewMatrix*vec4(p,1.);float fast=length(g.xy);vec2 d=fast>.5?g.xy/fast:vec2(0.,1.);e.xy+=d*q.y*big*(1.+min(fast*.035,.8))+vec2(d.y,-d.x)*q.x*big;}
       else{e=viewMatrix*vec4(at.x+o.x*a.z*now.y,ground+.01,at.z+o.z*a.z*now.y,1.);e.xyz+=vec3(q.x*big*(.45+.7*age),0.,0.)+(viewMatrix*vec4(0.,1.,0.,0.)).xyz*(q.y*.5+.5)*big*2.2*sin(.4+age*2.4);}
-      on=(q*.5+.5+vec2(mod(cell,2.),floor(cell*.5)))*.5;gl_Position=t<0.||age>=1.||keep<.02||e.z>-.2?vec4(2.,2.,2.,1.):projectionMatrix*e;}`;
-  const SPRAY_F = `uniform sampler2D drops;uniform float day,over;varying vec2 on;varying float age,keep,pale;
+      on=(q*.5+.5+vec2(mod(cell,2.),floor(cell*.5)))*.5;gl_Position=t<0.||age>=1.||keep<.02||e.z>-.2||fract(b.w*31.7)>much?vec4(2.,2.,2.,1.):projectionMatrix*e;}`;
+  const SPRAY_F = `uniform sampler2D drops;uniform vec3 shadeOf,foamOf;uniform float day,over;varying vec2 on;varying float age,keep,pale;
     void main(){vec4 s=texture2D(drops,on);float life=s.g/max(s.r,.03),a=(s.r*smoothstep(age*1.1-.12,age*1.1+.04,life)*1.25+s.b*.5*(1.-age)*(1.-age))*keep;if(a<.012)discard;
-      gl_FragColor=vec4(mix(vec3(.6,.8,.93),vec3(1.),smoothstep(.05,.7,s.r)*(.45+.55*pale)+.1)*(.35+.65*day),min(a,.95)*(.55+.4*pale)*over);}`;
+      gl_FragColor=vec4(mix(shadeOf+.05,foamOf,min(1.,smoothstep(.05,.7,s.r)*(.45+.55*pale)+.1))*(.35+.65*day),min(a,.95)*(.55+.4*pale)*over);}`;
 
   // ── Single drops, thrown further than the rest: small and quick, most of them white with speed. a: which way, how far out, how high, when. b: how big, three dice
   function beads() { const a = [], b = []; for (let i = 0; i < 1100; i++) { a.push(dice(), 3 + 19 * dice(), 8 + 26 * dice(), .1 * dice() ** 2); b.push(i % 14 ? .008 + .02 * dice() ** 1.6 : .03 + .03 * dice(), dice(), dice(), dice()); } return many([-1, -1, 1, -1, 1, 1, -1, 1], { a, b }); }
-  const BEAD_V = `attribute vec4 a,b;uniform vec3 at,lean;uniform vec4 now;uniform float ground;varying vec2 q;varying float glass,near_;${FLY}
+  const BEAD_V = `attribute vec4 a,b;uniform vec3 at,lean;uniform vec4 now;uniform float ground,much;varying vec2 q;varying float glass,near_;${FLY}
     void main(){float t=now.x-a.w,turn=(a.x+now.z)*6.2832,k=1.5+1.8*b.y;vec3 o=vec3(cos(turn),0.,sin(turn)),v=o*a.y;v.y=a.z;if(now.w>.5){v.y=(b.w*2.-1.1)*a.z*.8;}v+=lean;
       vec3 p=at+o*.4*now.y+way(v,k,max(t,0.))*now.y,g=(viewMatrix*vec4(pace(v,k,max(t,0.))*now.y,0.)).xyz;vec4 e=viewMatrix*vec4(p,1.);float fast=length(g.xy);vec2 d=fast>.01?g.xy/fast:vec2(0.,1.);
       float far=-e.z,px=far*2./(projectionMatrix[1][1]*720.),big=max(b.x*now.y*smoothstep(0.,.08,t),px*.62);glass=max(smoothstep(.028,.045,b.x),.35*b.z);near_=smoothstep(.6,5.,far);big=min(big,far*.0075);q=position.xy;e.xy+=d*q.y*(big+min(fast*.011,big*5.))+vec2(d.y,-d.x)*q.x*big;
-      gl_Position=t<0.||p.y<ground+.02||far<.15?vec4(2.,2.,2.,1.):projectionMatrix*e;}`;
-  const BEAD_F = `uniform vec4 now;varying vec2 q;varying float glass,near_;${LIGHT}
+      gl_Position=t<0.||p.y<ground+.02||far<.15||fract(b.y*31.7)>much?vec4(2.,2.,2.,1.):projectionMatrix*e;}`;
+  const BEAD_F = `uniform vec4 now;uniform vec3 foamOf;varying vec2 q;varying float glass,near_;${LIGHT}
     void main(){float r=dot(q,q);if(r>1.)discard;vec3 n=vec3(q,sqrt(1.-r));vec2 at=gl_FragCoord.xy/wide;vec3 back=mirror(vec3(0.,0.,-1.),n),c=lens>.5?texture2D(seen,clamp(at-n.xy*vec2(.05,.085),.003,.997)).rgb:mix(earth,sky,.6-.5*n.y);
-      c=mix(c,back,(.05+.95*pow(1.-n.z,2.4))*.85)+glint(n,40.)*1.7*day;c=mix(vec3(.95,.985,1.)*(.35+.65*day),c,glass*.75);gl_FragColor=vec4(c,(.35+.5*near_)*smoothstep(1.,.5,r));}`;
+      c=mix(c,back,(.05+.95*pow(1.-n.z,2.4))*.85)+glint(n,40.)*1.7*day;c=mix(foamOf*(.35+.65*day),c*mix(vec3(1.),foamOf,.6),glass*.75);gl_FragColor=vec4(c,(.35+.5*near_)*smoothstep(1.,.5,r));}`;
 
   // ── The puddle: wet ground, dark; and where the water stands on it, a mirror with rings running over it from every drop that falls in
   const POOL_V = `uniform vec3 at;uniform float reach,ground;varying vec3 p;varying vec2 q;void main(){q=position.xy;p=vec3(at.x+q.x*reach,ground+.03,at.z+q.y*reach);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`;
   const RINGS = 9;
-  const POOL_F = `uniform vec4 now;uniform vec3 falls[${RINGS}];uniform mat4 projectionMatrix;uniform float reach;varying vec3 p;varying vec2 q;${LIGHT.replace("uniform vec2 wide;", "uniform vec2 wide;uniform vec3 at;")}${NOISE}
+  const POOL_F = `uniform vec4 now,stain;uniform vec3 foamOf;uniform vec3 falls[${RINGS}];uniform mat4 projectionMatrix;uniform float reach;varying vec3 p;varying vec2 q;${LIGHT.replace("uniform vec2 wide;", "uniform vec2 wide;uniform vec3 at;")}${NOISE}
     void main(){float t=now.x,far=length(q);if(far>1.)discard;vec2 here=q*reach/now.y,mine=here+now.z*37.;float grown=1.-exp(-t*3.6),blot=clouds(mine*.46)*1.35+cloud(mine*1.7)*.18;
       float wet=grown*1.02+(blot-.78)*.95-far*1.28-smoothstep(4.5,${WET.toFixed(1)},t)*1.5;if(wet<=0.)discard;float damp=smoothstep(0.,.1,wet),film=smoothstep(.07,.3,wet);
       vec2 slope=vec2(0.);if(t<4.2)for(int i=0;i<${RINGS};i++){float s=t-falls[i].z;vec2 d=here-falls[i].xy;float l=length(d),out_=s*1.5;if(s>0.&&s<1.7)slope+=d/max(l,.02)*sin((l-out_)*17.)*exp(-pow((l-out_)*3.4,2.))*(1.-s/1.7)*.5;}
@@ -130,7 +133,7 @@ window.PVP_WATER = (() => {
       vec3 v=normalize(p-cameraPosition),n=normalize(vec3(slope.x,1.,slope.y)*vec3(film,1.,film)),r=reflect(v,n);r.y=abs(r.y)+.01;float F=.04+.96*pow(1.-max(dot(-v,n),0.),4.);
       vec3 back=mix(sky,vec3(1.),.2*smoothstep(.3,1.,r.y));if(lens>.5){vec4 to=projectionMatrix*viewMatrix*vec4(p+r*26.,1.);vec2 uv=to.xy/to.w*.5+.5;vec2 in_=smoothstep(0.,.08,uv)*smoothstep(1.,.92,uv);if(to.w>0.)back=mix(back,texture2D(seen,clamp(uv,.003,.997)).rgb,in_.x*in_.y);}
       vec3 s=normalize((vec4(sun,0.)*viewMatrix).xyz);float spark_=0.,spark=pow(max(dot(r,s),0.),160.)*2.*day,foam=stir*smoothstep(.5,.78,clouds(here*3.6+t*.7))*.5;
-      float mirror_=film*min(F*1.25+.06,.94),dark=damp*.42;vec3 c=back*mirror_+spark*film;float a=1.-(1.-dark)*(1.-mirror_);c=mix(c,vec3(.93,.97,1.)*(.35+.65*day),foam);a=mix(a,1.,foam);gl_FragColor=vec4(c,a);}`;
+      float mirror_=film*min(F*1.25+.06,.94),dark=damp*.42;float dyed=stain.a*max(film,damp*.6);dark*=1.-min(1.,stain.a*1.6);vec3 c=back*mirror_+spark*film+stain.rgb*(.3+.7*day)*dyed*(1.-mirror_);float a=1.-(1.-dark)*(1.-mirror_)*(1.-dyed);c=mix(c,foamOf*(.35+.65*day),foam);a=mix(a,1.,foam);gl_FragColor=vec4(c,a);}`;
 
   // ── One splash: its pictures, all with the same numbers
   let shape = null, mist = null, drops = null, field = null, seen = null, empty = null, epoch = 0, late = 0, copied = '';      // late: how long a picture takes here, smoothed
@@ -139,7 +142,7 @@ window.PVP_WATER = (() => {
     field ||= new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
     const u = { at: { value: P(0, 0, 0) }, now: { value: new THREE.Vector4(0, 1, 0, 0) }, lean: { value: P(0, 0, 0) }, ground: { value: 0 }, z0: { value: 10 }, mid: { value: P(0, 0, 0) }, reach: { value: 9 }, over: { value: 1 },
       mist: { value: mist }, drops: { value: drops }, field: { value: field.texture }, seen: { value: empty }, wide, texel: { value: new THREE.Vector2(1, 1) }, heart: { value: new THREE.Vector2(.5, .5) }, lens: { value: 0 }, day: { value: 1 },
-      sky: { value: new THREE.Color(.62, .8, .95) }, earth: { value: new THREE.Color(.2, .24, .27) }, sun: { value: P(.3, .8, .5) }, upward: { value: P(0, 1, 0) }, falls: { value: Array.from({ length: RINGS }, () => P(0, 0, 99)) } };
+      sky: { value: new THREE.Color(.62, .8, .95) }, earth: { value: new THREE.Color(.2, .24, .27) }, sun: { value: P(.3, .8, .5) }, upward: { value: P(0, 1, 0) }, swallows: { value: P(0, 0, 0) }, shadeOf: { value: P(0, 0, 0) }, foamOf: { value: P(1, 1, 1) }, stain: { value: new THREE.Vector4() }, much: { value: 1 }, falls: { value: Array.from({ length: RINGS }, () => P(0, 0, 99)) } };
     const paint = (vertexShader, fragmentShader, more) => new THREE.ShaderMaterial({ uniforms: u, vertexShader, fragmentShader, transparent: true, depthWrite: false, toneMapped: false, extensions: { derivatives: true, fragDepth: true }, ...more });
     const put = (g, m, order, reach) => { const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.raycast = () => {}; o.renderOrder = order; o.visible = false; o.userData.noSmooth = true; scene.add(o); return o; };
     const lens = { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
@@ -199,13 +202,14 @@ window.PVP_WATER = (() => {
   const day = () => { const s = scene.background?.isColor ? C.copy(scene.background).convertLinearToSRGB() : C.setRGB(.6, .78, .95); return Math.min(1, .3 + Math.max(s.r, s.g, s.b) * .85); };
 
   // ── It bursts
-  function burst(at, size = 1, floor = -1000) {
-    if (window.PVP_BATTLE_SIM?.lowEffects) return false; const was = flying.filter(b => b.at.distanceToSquared(at) < 16).sort((a, b) => a.at.distanceToSquared(at) - b.at.distanceToSquared(at))[0], color = was?.color ?? COLORS[Math.random() * COLORS.length | 0], dir = was?.dir; if (was) flying.splice(flying.indexOf(was), 1); const low = at.y - floor < 2.2 * size, add = PVP_SPECKS.add;
-    let s = slots.find(x => x.t > WET) || (slots.length < MOST ? slots[slots.push(slot()) - 1] : slots.reduce((a, b) => b.t > a.t ? b : a)); const u = s.u, from = P(at.x, low ? floor + .12 : at.y, at.z);
+  function burst(at, size = 1, floor = -1000, what = 'water') {
+    if (window.PVP_BATTLE_SIM?.lowEffects) return false; const L = LIQUIDS[what], plain = what === 'water', was = plain && flying.filter(b => b.at.distanceToSquared(at) < 16).sort((a, b) => a.at.distanceToSquared(at) - b.at.distanceToSquared(at))[0], color = was?.color ?? COLORS[Math.random() * COLORS.length | 0], dir = was?.dir; if (was) flying.splice(flying.indexOf(was), 1); const low = at.y - floor < 2.2 * size, add = PVP_SPECKS.add;
+    let s = slots.find(x => x.t > WET) || (slots.length < MOST ? slots[slots.push(slot()) - 1] : slots.reduce((a, b) => b.t > a.t ? b : a)); const u = s.u, from = P(at.x, low ? floor + .12 : at.y, at.z); u.swallows.value.set(...L.swallows); u.shadeOf.value.set(...L.shade); u.foamOf.value.set(...L.foam); u.stain.value.set(...L.stain); u.much.value = L.much;
     for (const k of ['lumps', 'spray', 'beads']) shape[k].instanceCount = Math.ceil(shape[k].all * (weak() ? .5 : 1));
     s.t = s.warm = 0; s.low = low; u.at.value.copy(from); u.now.value.set(0, size, Math.random(), low ? 0 : 1); u.ground.value = floor > -900 ? floor : at.y - 60; u.lean.value.set(0, 0, 0); if (dir?.lengthSq() > .1) u.lean.value.set(dir.x, 0, dir.z).multiplyScalar(2.4);
     u.mid.value.copy(from).setY(from.y + (low ? 3.2 : 0) * size); u.reach.value = 9 * size; u.falls.value.forEach((f, i) => { const a = rnd(0, 6.28), far = Math.sqrt(Math.random()) * 4.4; f.set(Math.cos(a) * far, Math.sin(a) * far, i < 2 ? .1 * i : rnd(.5, 1.7)); });
     for (const k of ['skin', 'spray', 'beads']) s[k].visible = true; s.pool.visible = low;
+    if (!plain) return true;
     // the rubber: torn to rags that whip away; and spray that hangs in the air
     for (let i = 0; i < 11; i++) { const a = rnd(0, 6.28), v = rnd(4, 13) * size; add('chip', { at: P(at.x, Math.max(at.y, floor + .3), at.z), v: P(Math.cos(a) * v, rnd(4, 13), Math.sin(a) * v), size: [rnd(.06, .16) * size, .012, rnd(.05, .12) * size], color, life: rnd(1.4, 2.6), hold: .85, fall: 17, spin: rnd(8, 18), floor: floor + .03 }); }
     if (at.distanceTo(camera.position) < 80) for (let i = 0; i < 26; i++) { const a = rnd(0, 6.28), v = rnd(2, 9) * size, high = i % 3 ? rnd(2, 8) : rnd(7, 15); add('puff', { at: P(from.x + Math.cos(a) * .5 * size, from.y + rnd(.1, 1.2) * size, from.z + Math.sin(a) * .5 * size), v: P(Math.cos(a) * v, high * size, Math.sin(a) * v), size: rnd(.4, .8) * size, grow: 2.6, life: rnd(.35, .8), color: 0xeaf6fd, alpha: .2, fall: 14 }); }

@@ -7,6 +7,7 @@
 //   javelin_launcher   a spear of light from above, then the fire                              boombow       eight rays
 // Only looks and pitch. What they are made of: the gas (PVP_BLAST.gas), burning sparks (PVP_SPARKS), everything small (PVP_SPECKS).
 //   PVP_BOOMS.show(kind, at, floor, { dir, lumps })   true: it is drawn. floor: the height of the ground under it. dir: where a claymore points. lumps: blastLumps
+//   PVP_BOOMS.lumps(at, floor, lumps, skin)           only the lumps of a grenade launcher that wears a skin with a burst of its own, in the skin's colours
 //   PVP_BOOMS.has(kind)   .pitch(kind)
 window.PVP_BOOMS = (() => {
   'use strict';
@@ -30,6 +31,15 @@ window.PVP_BOOMS = (() => {
   function arm(from, way, far, thick, life, floor, dyes, { drag = 4.4, fall = 0, rise = .25 } = {}) { const n = Math.max(4, Math.ceil(far / thick * 2.1)); for (let k = 0; k < n; k++) { const u = (k + .6) / n; gas(from.clone().addScaledVector(way, .3), way.clone().multiplyScalar(far * u * drag), thick * (1.25 - .72 * u), life * (.85 + .2 * u), floor, dyes, { drag, wait: .03 * u, fall, rise }); } }
   const STEEL = { tail: .05, thick: .017, drag: 8.6, life: [.1, .26], pop: [.08, .22], hot: [0xffffff, 0xffeebc], cold: [0xffb84e, 0xff9a30] }, EMBER = { tail: .16, thick: .026, drag: 3.2, life: [.4, 1], hot: [0xffe39a, 0xffc24a], cold: [0xff7a14, 0xe04a08] };
 
+  // Glowing lumps in high arcs, smoke behind them, a small bang where each comes down
+  function arc(at, lumps, C) {
+    for (const l of lumps) {
+      const from = P(at.x, at.y, at.z), v = P(l.vx, l.vy, l.vz), secs = l.secs, n = Math.max(6, some(secs / .045)); add('puff', { at: from, v, fall: 16, life: secs, hold: .95, size: .34, color: C.hot, glow: true }); add('glint', { at: from, v, fall: 16, life: secs, hold: .95, size: .62, color: C.glow, glow: true });
+      for (let k = 0; k < n; k++) { const t = secs * (k + .5) / n; gas(P(at.x + l.vx * t, at.y + l.vy * t - 8 * t * t, at.z + l.vz * t), P(rnd(-.3, .3), rnd(.1, .5), rnd(-.3, .3)), .75 + .55 * k / n, rnd(.95, 1.35), -1000, C.trail, { wait: t, drag: 2, rise: .3 }); }
+      later.push([secs, () => { const there = P(l.x, l.y + .25, l.z); flash(there, 1.1, .08, C.flash); light(there, l.y, 2.4, .25, C.lit); for (let k = 0; k < 2; k++) gas(there, P(rnd(-.8, .8), rnd(1, 2.4), rnd(-.8, .8)), rnd(1.3, 1.8), rnd(.4, .6), l.y, C.fire); sparks(there, l.y, 16, [7, 16], [.1, 1.4], { ...C.spark, life: [.25, .6] }); soot(there, l.y, .4); }]);
+    }
+  }
+
   const LOOKS = {
     // splinters: a crack, hardly any fire, and everything goes sideways
     frag(at, floor) {
@@ -50,12 +60,7 @@ window.PVP_BOOMS = (() => {
     grenade_launcher(at, floor, { lumps = [] }) {
       const mid = P(at.x, Math.max(at.y, floor + .6), at.z), white = dust(...WHITE); flash(mid, 3.1, .1, 0xfffbe8); light(at, floor, 6, .32, 0xfff0c4);
       for (let i = 0; i < 4; i++) gas(mid, ball(i * 1.57 + rnd(0, 1), rnd(.2, 1.1), 3), rnd(2.2, 2.9), rnd(.45, .6), floor, [0xffc23a, 0xffffff, dim(0xd8d4cc), 4], { drag: 2 }); sparks(mid, floor, 80, [14, 34], [-.05, 1.5], { ...EMBER, hot: [0xffffff, 0xfff0b0], cold: [0xffc23a, 0xff9a1e] });
-      for (const l of lumps) {
-        const from = P(at.x, at.y, at.z), v = P(l.vx, l.vy, l.vz), secs = l.secs, n = Math.max(6, some(secs / .045)); add('puff', { at: from, v, fall: 16, life: secs, hold: .95, size: .34, color: 0xffe9a8, glow: true }); add('glint', { at: from, v, fall: 16, life: secs, hold: .95, size: .62, color: 0xffd98a, glow: true });
-        for (let k = 0; k < n; k++) { const t = secs * (k + .5) / n; gas(P(at.x + l.vx * t, at.y + l.vy * t - 8 * t * t, at.z + l.vz * t), P(rnd(-.3, .3), rnd(.1, .5), rnd(-.3, .3)), .75 + .55 * k / n, rnd(.95, 1.35), -1000, white, { wait: t, drag: 2, rise: .3 }); }
-        later.push([secs, () => { const there = P(l.x, l.y + .25, l.z); flash(there, 1.1, .08, 0xfff2c0); light(there, l.y, 2.4, .25); for (let k = 0; k < 2; k++) gas(there, P(rnd(-.8, .8), rnd(1, 2.4), rnd(-.8, .8)), rnd(1.3, 1.8), rnd(.4, .6), l.y, FIRE); sparks(there, l.y, 16, [7, 16], [.1, 1.4], { ...EMBER, life: [.25, .6] }); soot(there, l.y, .4); }]);
-      }
-      soot(at, floor, .9);
+      arc(at, lumps, { hot: 0xffe9a8, glow: 0xffd98a, trail: white, flash: 0xfff2c0, lit: 0xffd9a0, fire: FIRE, spark: EMBER }); soot(at, floor, .9);
     },
     // too much of everything, and all of it runs along the ground
     satchel(at, floor) {
@@ -115,7 +120,12 @@ window.PVP_BOOMS = (() => {
     if (!LOOKS[kind] || !PVP_BLAST.ready || window.PVP_BATTLE_SIM?.lowEffects) return false;
     const far = at.distanceTo(camera.position); few = (isTouchUI() ? .6 : 1) * (far > 120 ? .25 : far > 60 ? .5 : 1); PVP_SPARKS.ready(); LOOKS[kind](at, Math.max(floor, at.y - 40), how || {}); return true;
   }
+  // (a skin that has no colours of its own, only its ring: the gears)
+  function skinned(at, floor, lumps, skin) {
+    if (!PVP_BLAST.ready || window.PVP_BATTLE_SIM?.lowEffects) return; few = (isTouchUI() ? .6 : 1) * (at.distanceTo(camera.position) > 60 ? .5 : 1); PVP_SPARKS.ready(); const { fire = skin.ring, core = 0xffffff, smoke = 0x8a8078, ring = fire } = skin;
+    arc(at, lumps, { hot: core, glow: fire, trail: [dim(smoke), dim(core), dim(smoke), 2], flash: core, lit: fire, fire: [fire, core, smoke, 1], spark: { ...EMBER, hot: [core, 0xffffff], cold: [fire, ring] } });
+  }
   let epoch = 0;
   eachFrame('booms', dt => { if (epoch !== matchEpoch) { epoch = matchEpoch; later.length = 0; } for (let i = later.length - 1; i >= 0; i--) if ((later[i][0] -= dt) <= 0) later.splice(i, 1)[0][1](); }, 'specks');
-  return { show, has: kind => !!LOOKS[kind], pitch: kind => PITCH[kind] || 1, kinds: Object.keys(LOOKS) };
+  return { show, lumps: skinned, has: kind => !!LOOKS[kind], pitch: kind => PITCH[kind] || 1, kinds: Object.keys(LOOKS) };
 })();

@@ -364,6 +364,7 @@ I18N.add({
   "A precision spy scope, red etched reticle and a mechanical suppressed marksman shell.": "精密的间谍瞄准镜，红色准星，机械消音外壳。",
   "A matte black sci-fi sidearm. The red is the power cell and the emitter, and it never goes off.": "哑光黑的科幻手枪。红色的是电池和发射口，一直亮着。",
   "Exposed conveyor nails, a moving driver, and an opening service chamber. The factory never closes.": "传送带上的钉子露在外面，撞针会动，还有一个能打开的检修口。工厂从不下班。",
+  "A hollow melon roped to a fruit crate. It throws whole ones: flesh, rind, seeds, and eight big slices that go splat once more. The drum shows how many are left.": "掏空的大西瓜，用绳子绑在水果箱的木板上。打出去的是整个西瓜：红瓤、绿皮、黑籽，还有八大块飞出去再摔一次。弹鼓里剩几个，就还能打几发。",
   "A big toy whose tank really sloshes. Two strokes of the pump and the next balloon is fat enough to fly. It bursts into real water.": "大号玩具水炮，水箱里的水真的会晃。压两下泵，水球就鼓得能飞了，炸开是真的水。",
   "A split receiver, interlaced barrels, and a twelve-faced chamber. The eight cartridges in its prism track your actual ammo.": "分开的机匣，交错的枪管，十二面的弹膛。棱镜里的八颗子弹就是你真的剩下的子弹。",
   "Linked driving wheels, a coal-fed furnace, and a smokestack that tucks away when you aim. Inspect to deploy the locomotive.": "连在一起的车轮，烧煤的炉子，瞄准时烟囱会收起来。检视时变成火车头。",

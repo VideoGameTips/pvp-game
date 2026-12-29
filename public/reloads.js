@@ -2105,6 +2105,10 @@ Object.assign(SKIN_FX, {
   srx_light50:          { sound: _fxS('crack', .74, .30, 0, 0, { action:'bolt', tail:1.70 }) },   // a .50: bigger and longer than anything else on the SR-X
 
   // ── Objects: their own sound, and a reload for what they actually run on ──
+  // six little melons, two by two, and the drum turns on with each (the cannon does that itself, looks-skins.js)
+  grenade_launcher_watermelon: { sound: _fxS('melon', .46, .24, 205, 60),
+    reload: { ..._fxR([K(.07,{px:-.03,py:.03,ry:.2,rz:.06}), K(.15,{px:-.075,py:.060,pz:-.045,rx:.15,ry:.46,rz:.15,hx:.02,hy:-.10,hz:.10}), K(.26,{px:-.075,py:.060,pz:-.045,rx:.15,ry:.46,rz:.15,hx:.05,hy:.05,hz:.20}), K(.36,{px:-.075,py:.060,pz:-.045,rx:.15,ry:.46,rz:.15,hx:.01,hy:-.13,hz:.13}), K(.47,{px:-.075,py:.060,pz:-.045,rx:.15,ry:.46,rz:.15,hx:.05,hy:.05,hz:.20}),
+      K(.57,{px:-.075,py:.060,pz:-.045,rx:.15,ry:.46,rz:.15,hx:.01,hy:-.13,hz:.13}), K(.68,{px:-.075,py:.060,pz:-.045,rx:.15,ry:.46,rz:.15,hx:.05,hy:.05,hz:.20}), K(.82,{px:-.075,py:.060,pz:-.045,rx:.15,ry:.46,rz:.15,hx:.02,hy:0,hz:.05}), K(1,{})], [], [[.265,'plop'],[.37,'plop'],[.475,'plop'],[.58,'plop'],[.685,'plop'],[.79,'plop']], 'clack'), freePose: true } },
   // held up so that one sees it: two strokes of the pump, and the limp rubber in front swells up to a fat balloon (the launcher does that itself, looks-skins.js)
   rpg_water_balloon: { sound: _fxS('splash', .40, .18, 260, 120),
     reload: { ..._fxR([K(.09,{px:-.03,py:.03,ry:.25}), K(.17,{px:-.085,py:.07,pz:-.05,rx:.10,ry:.75,rz:.06}), K(.29,{px:-.085,py:.064,pz:-.05,rx:.10,ry:.75,rz:.06,hz:.046}), K(.42,{px:-.085,py:.07,pz:-.05,rx:.10,ry:.75,rz:.06}),

@@ -835,13 +835,14 @@ function spawnExplosion(pos, boom = null, shove = 1, size = 1, how = null) {
   const kind = !boom && how?.kind && window.PVP_BOOMS?.has(how.kind) ? how.kind : null;
   // 💥 Boom — positional volume based on distance from camera. `boom` (BOOM_THEMES, or a tint of a skin) changes only the colours and what the bits are:
   // the blast, the damage and the sound are the same for every skin.
-  playSoundEvent(boom?.splash ? 'water_burst' : 'explosion', { position: pos, remote: pos.distanceTo(camera.position) > 5, volume: boom?.splash ? 1 : 1.1, pitch: kind ? PVP_BOOMS.pitch(kind) : 1, minGap: 80 });
+  playSoundEvent(boom?.sound || 'explosion', { position: pos, remote: pos.distanceTo(camera.position) > 5, volume: boom?.sound ? 1 : 1.1, pitch: kind ? PVP_BOOMS.pitch(kind) : 1, minGap: 80 });
   applyBlastImpulse(pos, { power: BLAST_POWER * shove });
   window.PVP_RAGDOLL?.blast(pos);
   window.PVP_TROWEL?.blast(pos);   // 🧱 any explosion blows bricks away
   const under = getGroundEyeY(pos.x, pos.z, pos.y + PLAYER_EYE_HEIGHT) - PLAYER_EYE_HEIGHT, floor = under > -1000 ? under : -1000;
-  if (boom?.splash && window.PVP_WATER?.burst(pos, size * 1.15, floor)) return;      // (water: no fire, no light of its own, no smoke)
+  if (boom?.splash && window.PVP_WATER?.burst(pos, size * 1.15, floor) || boom?.melon && window.PVP_MELON?.burst(pos, size * 1.25, floor, how?.lumps)) return;      // (no fire, no light of its own, no smoke)
   const real = kind && PVP_BOOMS.show(kind, pos, floor, how) || PVP_BLAST.burst(pos, boom?.gear ? size * .8 : size, floor, boom);      // the ball of burning gas (blast.js), in the colours of the skin
+  if (boom && how?.lumps?.length) window.PVP_BOOMS?.lumps(pos, floor, how.lumps, boom);      // (they hurt whoever they come down on, so everybody has to see them, also in the colours of a skin)
   if(boom?.stopwatch){spawnStopwatchBlast(pos);return;}
   if(boom?.gear){spawnIndustrialGearBlast(pos,real?1.45*size:1);return;}
   blastFlash(pos, boom);

@@ -204,6 +204,10 @@ const SHOT_RECIPES = {
     s.noise(0, d, 1, 'bandpass', f1 * 3, .7, .002, 1.2);
     s.noise(.02, d * 1.5, .4, 'highpass', 3000, .5, .01, 1.2);
   },
+  melon: (s, { d, f1, f2 }) => {   // something round and heavy leaves something hollow and wet
+    s.tone(0, d * .7, f1, f2, .9, 'sine'); s.noise(0, .012, .9, 'bandpass', 1300, .8, .0003, .8); s.noise(.002, d * .55, .9, 'lowpass', 620, .9, .001, 1.3);
+    s.sweep(.02, d * 1.1, .5, 'bandpass', 2400, 800, .9, 1.4);
+  },
   chip: (s, { d, f1, f2 }) => {   // 8-bit: a square wave falling off a cliff, and a burst of noise
     s.tone(0, d, f1, f2, 1, 'square');
     s.wash(0, d * .4, .3, .9);
@@ -1085,6 +1089,11 @@ const EVENT_SOUNDS = {
     const r = Math.random; s.noise(0, .005, 1.3, 'highpass', 2200, .6, .0002, 0); s.noise(.001, .03, .8, 'bandpass', 1300, .8, .0003, 1.6); s.noise(.004, .11, 1.1, 'lowpass', 700, .7, .002, 1.3); s.tone(0, .15, 130, 46, .5, 'sine');
     s.sweep(.004, .34, 1.35, 'lowpass', 9500, 1300, .5, 1.4); s.sweep(.02, .5, .6, 'bandpass', 3800, 1100, .6, 1.3); s.noise(.1, 1.25, .3, 'bandpass', 2500, .4, .3, 1.2); s.noise(.2, 1.1, .13, 'highpass', 4300, .5, .25, 1.3);
     for (let i = 0; i < 150; i++) { const at = .28 + 1.25 * r() ** .9, k = r(); s.noise(at, .005 + .011 * r(), (.1 + .4 * k) * (1.1 - (at - .28) / 1.4), 'bandpass', 1100 + 4600 * r() ** 2, 3 + 7 * r(), .0004, 1.4); }
+  } },
+  melon_burst: { db: -13, on: 'boom', room: .25, make: s => {      // a watermelon (melon.js): the rind cracks, it is hollow for a moment, then wet; and then the pieces come down one after the other
+    const r = Math.random; s.noise(0, .007, 1.4, 'bandpass', 1700, .7, .0002, 0); s.noise(.006, .02, .9, 'bandpass', 900, 1.1, .0004, 1.2); s.noise(.002, .09, 1.2, 'lowpass', 460, 1, .001, 1.5); s.tone(0, .13, 175, 58, .55, 'sine');
+    s.sweep(.008, .26, 1.2, 'lowpass', 6200, 620, .7, 1.4); s.sweep(.03, .34, .5, 'bandpass', 2600, 700, .8, 1.3); s.noise(.12, .7, .14, 'bandpass', 2100, .5, .1, 1.4);
+    for (let i = 0; i < 30; i++) { const at = .3 + .85 * r(), k = r(); s.noise(at, .018 + .035 * k, (.12 + .34 * k) * (1.25 - at), 'lowpass', 420 + 900 * r(), .9, .0008, 1.6); s.noise(at, .006, (.1 + .2 * k) * (1.25 - at), 'bandpass', 1800 + 1600 * r(), .8, .0003, 1); }
   } },
   balloon: { db: -25, make: s => {         // one bursts (party-decor.js)
     s.noise(0, .03, .9, 'highpass', 1400, .7, .0003, 1.6);

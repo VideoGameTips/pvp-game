@@ -83,6 +83,6 @@ async function several(list, n, env) { const left = [...list]; await Promise.all
   console.log(`\n${checks.length} checks, ${checks.length - bad.length} pass, ${Math.floor(time / 60)} min ${time % 60} s.` + (bad.length ? `\nNot: ${bad.map(c => c.name).join(', ')}` : ' All green.'));
   const second = checks.filter(c => c.ok && c.tries > 1);
   if (second.length) console.log('Only on the second try: ' + second.map(c => c.name).join(', '));
-  stopAll(); await wait(200); fs.rmSync(data, { recursive: true, force: true });
-  process.exit(bad.length || gone ? 1 : 0);
+  const lost = gone; stopAll(); await wait(200); fs.rmSync(data, { recursive: true, force: true });      // (gone after that: it was sent away)
+  process.exit(bad.length || lost ? 1 : 0);
 })();

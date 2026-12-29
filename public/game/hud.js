@@ -69,7 +69,7 @@ function clearCombatFeedback() {
   for (const id of Object.keys(_floatLast)) delete _floatLast[id];
   _fdMeta.clear(); _fdRaw.clear();
   hitmarkerPriority = 0; hitmarkerPriorityUntil = 0;
-  HITMARKER_VIEW.clear(); HITMARKER_NUMBERS.clear(); clearWorldTells(); PVP_SPECKS.clear(); window.PVP_WATER?.clear();
+  HITMARKER_VIEW.clear(); HITMARKER_NUMBERS.clear(); clearWorldTells(); PVP_SPECKS.clear(); window.PVP_WATER?.clear(); window.PVP_MELON?.clear();
   for (const id of ['hitmarker','dmg-edge']) {
     const el = document.getElementById(id);
     if (el) { clearTimeout(el._t); el.style.opacity = '0'; }
