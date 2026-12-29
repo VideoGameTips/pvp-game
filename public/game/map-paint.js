@@ -553,7 +553,7 @@ const WALLRUN_MIN_SPEED = 10, WALLRUN_KEEP_SPEED = 6.5, WALLRUN_MAX_S = 4, WALLR
 window._wallRun = null; window._wallRunSpent = false; window._wallRunLast = null;
 function wallRunSurface() {                                   // the tall wall beside the body: { nx, nz, gap } (the normal points from the wall to you), or null
   const x = camera.position.x, z = camera.position.z, feet = playerFeetY();
-  let best = null, bd = PLAYER_RADIUS + 0.34;
+  let best = null, bd = PLAYER_RADIUS + (modeRules().wallRun?.near ?? 0.34);
   for (const b of wallColliders) {
     if (b.min.y > feet + 0.5 || b.max.y < feet + 1.7) continue;           // it has to stand beside the whole body
     let gap, nx = 0, nz = 0;
@@ -589,7 +589,7 @@ function wallRunStep(dt, dir) {                                // called every a
   if (!w) {
     if (!window._climbArmed || window._wallRunSpent || !hasDir) return false;
     const sp = Math.hypot(playerVelocity.x, playerVelocity.z);
-    if (sp < WALLRUN_MIN_SPEED) return false;                  // it takes real momentum
+    if (sp < (modeRules().wallRun?.from ?? WALLRUN_MIN_SPEED)) return false;      // it takes real momentum
     const s = wallRunSurface(); if (!s) return false;
     const L = window._wallRunLast; if (L && Date.now() - L.at < 1500 && L.nx === s.nx && L.nz === s.nz) return false;      // not the wall you just kicked off
     if ((playerVelocity.x * s.nx + playerVelocity.z * s.nz) / sp < -0.55) return false;                                  // head-on is a crash, not a run
@@ -604,7 +604,7 @@ function wallRunStep(dt, dir) {                                // called every a
   const s = wallRunSurface();
   if (!s || s.nx !== w.nx || s.nz !== w.nz) { wallRunEnd(true); return false; }        // the wall ran out
   w.speed = Math.max(0, w.speed - WALLRUN_DECAY * dt);
-  if (w.t > WALLRUN_MAX_S || w.speed < WALLRUN_KEEP_SPEED || !hasDir || tx_dot(dir, w) < 0) { wallRunEnd(true); return false; }
+  if (w.t > WALLRUN_MAX_S || w.speed < (modeRules().wallRun?.keep ?? WALLRUN_KEEP_SPEED) || !hasDir || tx_dot(dir, w) < 0) { wallRunEnd(true); return false; }
   _extVel.x = _extVel.z = 0;
   moveWithWalls(_wallRunWay.set(w.tx, 0, w.tz), w.speed * dt);
   const adj = s.gap - (PLAYER_RADIUS + 0.02), k = Math.min(1, dt * 8);                   // stay against the face
@@ -908,6 +908,7 @@ function setMapBounds(mapName, width, depth = width) {
 registerMap('battlefield');
 registerMap('range');
 registerMap('obby');
+registerMap('parkour');
 const rangeMapGroup       = MAP_GROUPS.range;
 
 // 🗺️ The maps from before the remake (ARCHIVED_MAP_IDS) are in old-maps.js, which is not part of the page: only the story campaign, the Battle

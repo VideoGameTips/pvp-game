@@ -98,7 +98,7 @@
     const strip = (y, h, color, lit, off = .45) => trim(mx + nx * off, y, mz + nz * off, alongX ? len - .2 : .12, h, alongX ? .12 : len - .2, color, lit);
     FLOORS.forEach((y, f) => { strip(y + .25, .5, 0x2a3350); strip(y + 3.6, .14, parseInt(ACCENT[f].slice(1), 16), true); });
     strip(2 * H + 1.72, .24, 0x232b45, false, 0);
-    // unseen, the wall goes on up: a jump here reaches about 3 m (more from the parkour pads or with a double jump), enough to hop outside
+    // unseen, the wall goes on up: a jump here reaches about 3 m (more with a double jump), enough to hop outside
     wallOnly(alongX ? mx - len / 2 - T : mx - T, 2 * H + 1.6, alongX ? mz - T : mz - len / 2 - T, alongX ? mx + len / 2 + T : mx + T, 40, alongX ? mz + T : mz + len / 2 + T);
   });
   for (const y of [H - .47, 2 * H - .47]) for (const x of [-19, -12, 12, 19]) for (const z of [-11, 0, 11]) trim(x, y, z, .4, .08, 5, y < H ? 0xbfffe0 : 0xcfe6ff, true);
@@ -221,16 +221,12 @@
   station(2, -15, 9.5, 'ACHIEVEMENTS', 'progress and weapon records', 'star', '#b06aff', 'Check your achievements', () => { releasePointer(); window.PVP_PLAYER_RECORD?.open(); });
   station(2, 15, 9.5, 'SOCIAL LOUNGE', 'chat · emotes', 'team', '#b06aff', 'Hang out in the social lounge', () => menu('Social Lounge', '', [['Dance: Take the L', () => { shut(); startEmote('take_l'); }], ['Quick chat', () => { shut(); openVChat(); }]]));
   for (const x of [-5, 0, 5]) { solid(x - 1.6, 2 * H, 14.4, x + 1.6, 2 * H + .5, 15.1, 0x8a5a30); trim(x, 2 * H + .85, 15.15, 3.2, .55, .12, 0x9a6a3a); }
-  // parkour along the north side: from the start pad to the finish, against the clock
-  const COURSE = [[-11.5, -15.4, .35], [-8.6, -13.6, 1.05], [-5.7, -16, 1.75], [-2.8, -13.8, 2.45], [.1, -16.2, 3.1], [3, -13.8, 2.5], [5.9, -16, 3.2], [8.8, -13.7, 3.9], [11.7, -15.4, 3.9]];
-  COURSE.forEach(([x, z, top], i) => {
-    const end = i === 0 || i === COURSE.length - 1, color = i === 0 ? 0x3ae07a : end ? 0xffd23a : 0x8a4ae0, half = end ? 1.15 : .85;
-    solid(x - half, 2 * H + top - .3, z - half, x + half, 2 * H + top, z + half, 0x3a2a66);
-    trim(x, 2 * H + top + .015, z, half * 2 - .25, .03, half * 2 - .25, color, true);
-    if (top > .5) trim(x, 2 * H + (top - .3) / 2, z, .22, top - .3, .22, 0x2a1f4a);
-  });
-  label('START LINE', '#8affb8', COURSE[0][0], 2 * H + 2, COURSE[0][1], 2); label('FINISH LINE', '#ffe27a', COURSE[8][0], 2 * H + 5.6, COURSE[8][1], 2);
-  panel(7, 1.6, 0, 2 * H + 5.4, -19.52, 0, board('PARKOUR', 'step on START · reach FINISH · beat your time', '', '#c58aff'), 96);
+  // parkour: the gate on the north side (the race itself is parkour.js)
+  for (const x of [-4.2, 4.2]) { solid(x - .3, 2 * H, -16.3, x + .3, 2 * H + 4.6, -15.7, 0x2a1f4a); trim(x, 2 * H + 2.3, -15.66, .22, 4.4, .06, 0xffc21f, true); }
+  solid(-4.5, 2 * H + 4.6, -16.4, 4.5, 2 * H + 5.4, -15.6, 0x2a1f4a);
+  for (let i = 0; i < 5; i++) { const w = deco(new THREE.ConeGeometry(.5, .9, 3), bright(0xffc21f), 0, 2 * H + .03, -9.6 - i * 1.15); w.rotation.set(-Math.PI / 2, 0, 0); w.scale.z = .04; w.userData.mapGlow = true; }      // (arrows on the floor)
+  panel(8.6, 1.7, 0, 2 * H + 6.4, -15.98, 0, board('PARKOUR', 'race over the rooftops · no guns', '', '#ffc21f'), 96);
+  service(2, 0, -15, 'Race over the rooftops', () => go('parkour'), 4);
 
   // B1 · the training complex
   const FIND = '#2ee08a';
@@ -276,17 +272,6 @@
   lobbyClear = function (x, z, r = .65) {                          // the visitors live on 1F
     return inside(x, z) && !stairHole(1, x, z, r) && !MAP_COLLIDERS[ID].some(b => b.min.y < H + 2.2 && b.max.y > H + .2 && b.min.x < x + r && b.max.x > x - r && b.min.z < z + r && b.max.z > z - r);
   };
-  const course = { start: 0, best: 0 };
-  try { course.best = +localStorage.getItem('pvp_nexus_parkour') || 0; } catch (e) {}
-  const standingOn = i => { const [x, z, top] = COURSE[i], half = 1.15; return Math.abs(camera.position.x - x) < half && Math.abs(camera.position.z - z) < half && Math.abs(playerFeetY() - (2 * H + top)) < .25; };
-  const runCourse = now => {
-    if (standingOn(0)) course.start = now;                         // the clock starts as you leave the pad
-    else if (course.start && standingOn(COURSE.length - 1)) {
-      const time = (now - course.start) / 1000; course.start = 0;
-      const record = !course.best || time < course.best; if (record) { course.best = time; try { localStorage.setItem('pvp_nexus_parkour', String(time)); } catch (e) {} }
-      showAnnouncement('🏁 ' + time.toFixed(2) + ' s', record ? 'Your best time!' : 'Best ' + course.best.toFixed(2) + ' s', '#c58aff', 2600);
-    } else if (course.start && playerFeetY() < 2 * H + .12 && now - course.start > 400) course.start = 0;   // fell off
-  };
   updateLobbyServices = function () {
     if (!G._adminNPC) { const npc = makePlayerMesh('', false, 'ally', 'swat', { crown: true }); npc.position.set(8.4, H, 17.2); G.add(npc); G._adminNPC = npc; }
     const npc = G._adminNPC, away = Math.hypot(camera.position.x - 8.4, camera.position.z - 17.2);
@@ -294,7 +279,6 @@
     const feet = playerFeetY(), now = performance.now();
     if (feet < 2) noteLobbyStory('training');
     if (now - meterAt > 250 && feet < 4) { meterAt = now; drawMeter(now); }
-    if (feet > 2 * H - 1) runCourse(now); else course.start = 0;
     lobbyServiceHere = nearTrashcan || anyDialogOpen() ? null
       : LOBBY_SERVICES.find(s => Math.abs(feet - s.y) < 1.6 && Math.hypot(camera.position.x - s.x, camera.position.z - s.z) < s.r) || null;
   };

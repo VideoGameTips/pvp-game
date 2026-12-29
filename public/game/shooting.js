@@ -64,7 +64,7 @@ function updateMovement(dt, socialBlocked = false) {
   if (dir.lengthSq()>0) dir.normalize();
   // Remember where the stick last pointed, so a SLIDE tap a moment after letting go still knows where to go.
   if (joyActive && dir.lengthSq() > 0) window._joyRecent = { x: joyDir.x, y: joyDir.y, t: Date.now() };
-  if (updateMapLadderMove(dt,dir)) return;
+  if (updateMapLadderMove(dt,dir) || modeRules().moves?.(dt, dir)) return;      // (moves: parkour.js has some of its own)
   const joyMag = joyActive ? Math.max(0.3, Math.min(1, Math.sqrt(joyDir.x**2+joyDir.y**2))) : 1;
   // 🏋️ Weapon-weight slow: heavier guns drop your move speed. Computed
   // from each item's `weight` (0 = no penalty, 1 = -100%). Defaults below.

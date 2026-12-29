@@ -615,6 +615,7 @@ const GAME_MODE_CONFIGS = {
   'range':      { type: 'range',      allies: 0, enemies: 0 },
   'aim_trainer':{ type: 'range',      allies: 0, enemies: 0, rangeTitle: 'AIM TRAINER', rangeSub: 'Moving targets · reload practice' },
   'obby':       { type: 'obby',       allies: 0, enemies: 0, forcedMap: 'obby', fixedKit: 'obby_doublejump', playerHp: 300 },
+  'parkour':    { type: 'parkour',    allies: 0, enemies: 0, forcedMap: 'parkour', playerHp: 300 },
   'wave_dash':  { type: 'wave_dash',  allies: 0, enemies: 0 },
   // 🛋️ Lobby 13: a chill social hub (no enemies, no scoring) where players hang
   // out and organize their own 1v1s instead of jumping straight into a map.

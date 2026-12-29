@@ -21,7 +21,7 @@
     gungame: ['GUN GAME', 'Every kill gives you the next gun', 'gun'], piefight: ['PIE FIGHT', 'Nothing but cream pies', 'pie'], roulette: ['WEAPON ROULETTE', 'A new random gun every 20 s', 'swap'],
     rocket_rumble: ['ROCKET RUMBLE', 'Rockets only. Fly on your own blast', 'rocket'], dice_duel: ['DICE DUEL', 'Roll a die for your weapon', 'dice'], juggernaut: ['JUGGERNAUT', 'One giant against ten hunters', 'shield'],
     oitc: ['ONE IN THE CHAMBER', 'One bullet. One hit. Make it count', 'bullet'], sniper_only: ['SNIPER ONLY', 'Everyone has the same sniper rifle', 'scope'], speedrun: ['SPEEDRUN', '20 bots, as fast as you can', 'timer'],
-    obby: ['OBBY', 'Jump the course. It never ends', 'climb'], wave_dash: ['WAVE DASH', 'Fly between the spikes', 'wave'],
+    parkour: ['PARKOUR', 'Race over the rooftops. No guns', 'climb'], obby: ['OBBY', 'Jump the course. It never ends', 'climb'], wave_dash: ['WAVE DASH', 'Fly between the spikes', 'wave'],
     range: ['SHOOTING RANGE', 'Try any gun. Nobody shoots back', 'target'], aim_trainer: ['AIM TRAINER', 'Hit the moving targets', 'scope'],
     battle_simulator: ['BATTLE SIMULATOR', 'Place two armies and watch', 'map'], lobby13: ['THE NEXUS', 'The lobby: walk about, meet people', 'home'],
   };
@@ -37,7 +37,7 @@
     zombies: { game: 'zombies', name: 'ZOMBIE TOWER', about: 'Zombies and giant bosses', quick: { mode: 'zombies' },
       modes: ['zombies', 'laststand', 'infection', 'boss', 'boss_core', 'boss_arsenal', 'underworld', 'backrooms'] },
     party: { game: 'party', name: 'PARTY BRAWL', about: 'Pies, rockets, dice', quick: { mode: 'piefight', first: 'party_cup' },
-      modes: ['party_cup', 'piefight', 'gungame', 'rocket_rumble', 'roulette', 'juggernaut', 'dice_duel', 'oitc', 'sniper_only', 'speedrun', 'obby', 'wave_dash'] },
+      modes: ['party_cup', 'piefight', 'gungame', 'rocket_rumble', 'roulette', 'juggernaut', 'dice_duel', 'oitc', 'sniper_only', 'speedrun', 'parkour', 'obby', 'wave_dash'] },
     practice: { game: 'arena', name: 'PRACTICE', about: 'Try any gun', quick: { mode: 'range', first: 'range' },
       modes: ['range', 'aim_trainer', 'battle_simulator', 'lobby13'] },
   };

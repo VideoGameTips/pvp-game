@@ -46,6 +46,7 @@ const PACKS = {
   mode_frontlines: ['mode-frontlines.js'],
   mode_range: ['mode-range.js'],
   mode_obby: ['obby.js'],
+  mode_parkour: ['parkour.css', 'parkour-map.js', 'parkour.js', 'parkour-look.js', 'parkour-rivals.js'],
   mode_wave_dash: ['wave-dash.js'],
   daily: ['daily.css', 'daily-goals.js', 'daily.js'],                                                                          // today's three goals: right after the guns (looks.js)
   analysis: ['match-analysis.js'],                                                                                             // at the end of a match, or from the settings
