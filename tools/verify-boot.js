@@ -2130,7 +2130,7 @@ if (ok && process.argv.includes('--muzzle')) {
     const issues = [];
     const W = id => WEAPONS.find(w => w.id === id);
     const styleOf = id => { const w = W(id); const s = muzzleStyleFor(w); return Object.keys(MUZZLE_STYLES).find(k => MUZZLE_STYLES[k] === s); };
-    const want = { ak20: 'rifle', sg8: 'shotgun', pistol: 'pistol', srx: 'heavy', amr: 'heavy', railgun: 'heavy', air_rifle: 'quiet', plasma_carbine: 'energy', minigun: 'rapid' };
+    const want = { ak20: 'rifle', sg8: 'shotgun', pistol: 'pistol', srx: 'heavy', amr: 'heavy', railgun: 'heavy', air_rifle: 'quiet', plasma_carbine: 'energy', minigun: 'gatling', chain_gun: 'gatling', p90: 'rapid', paintball: 'air' };
     for (const [id, s] of Object.entries(want)) if (W(id) && styleOf(id) !== s) issues.push(id + ' should have the ' + s + ' blast, has ' + styleOf(id));
     if (MUZZLE_STYLES.shotgun.wid <= MUZZLE_STYLES.rifle.wid) issues.push('a shotgun flash should be wider than a rifle flash');
     if (MUZZLE_STYLES.heavy.len <= MUZZLE_STYLES.pistol.len) issues.push('a heavy sniper flash should be longer than a pistol flash');
@@ -6669,63 +6669,40 @@ if (ok && process.argv.includes('--energyrifle')) {
   if (all.length) { ok = false; console.log(all.join('\n')); }
 }
 
-// ENERGY RIFLE AFTERGLOW: the bolt leaves a thick trail that stays 0.8 s, thinning and fading, round its rebounds, and on other players' bolts.
+// ENERGY RIFLE AFTERGLOW: the bolt leaves a band of light (arcs.js) that stays 0.8 s, round its rebounds, and on other players' bolts.
 if (ok && process.argv.includes('--energytrail')) {
   const issues = vm.runInThisContext(`(() => {
     const issues = [];
     const w = WEAPONS.find(x => x.id === 'energy_rifle');
     if (!w || w.afterTrailMs !== 800) return ['the Energy Rifle should keep its trail 800 ms'];
-    const keep = { now: Date.now, lb: localBullets.slice(), wc: wallColliders.slice(), rm: Object.assign({}, remoteMeshes) };
-    let clock = 5e9; Date.now = () => clock;
+    const keep = { now: Date.now, lb: localBullets.slice(), wc: wallColliders.slice(), beam: PVP_ARCS.beam }, laid = [];
+    let clock = 5e9; Date.now = () => clock; PVP_ARCS.beam = (a, b, how) => { laid.push({ a: a.clone(), b: b.clone(), ...how }); };
     try {
-      for (const s of _TRAIL.segs.slice()) { scene.remove(s.group); } _TRAIL.segs.length = 0;
       localBullets.length = 0; wallColliders.length = 0;
       wallColliders.push(new THREE.Box3(new THREE.Vector3(-30, 0, -41), new THREE.Vector3(30, 8, -40)));
       camera.position.set(200, 50, 200);
-      const step = () => { clock += 16; updateBullets(0.016); };
-      spawnLocalBullet(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, -1), 't1', true, w.bulletSpeed, w.bulletColor, w.bulletSize, 'energy_rifle');
-      const bl = localBullets.find(x => x.id === 't1');
-      for (let i = 0; i < 20; i++) step();
-      const n1 = _TRAIL.segs.length;
-      if (n1 < 15) issues.push('a bolt in flight lays a segment a frame: ' + n1);
-      // it follows the bolt: the newest segment is right behind it
-      const last = _TRAIL.segs[_TRAIL.segs.length - 1];
-      if (!(last.group.position.distanceTo(bl.mesh.position) < 4)) issues.push('the trail should end at the bolt: ' + last.group.position.distanceTo(bl.mesh.position).toFixed(2));
-      // all of it, nose to tail, is where the bolt has been: the first piece is near the muzzle
-      const first = _TRAIL.segs[0];
-      if (!(first.group.position.z > -6 && first.group.position.z < 0.5)) issues.push('the oldest piece sits near the muzzle: ' + first.group.position.z.toFixed(2));
-      // fade and thin
-      const g0 = first.glow.scale.x;
-      for (let i = 0; i < 20; i++) step();
-      if (!(first.glow.scale.x < g0) || !(first.glow.material.opacity < first.L[0].glow.opacity)) issues.push('it thins and fades as it ages');
-      // a rebound turns the trail with it: pieces on both sides of the wall (z about -40), the run closing at the wall
-      for (let i = 0; i < 20 && localBullets.includes(bl); i++) step();
+      const step = () => { clock += 16; updateBullets(0.016); }, shoot = (id, own, more) => { spawnLocalBullet(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, -1), id, own, w.bulletSpeed, w.bulletColor, w.bulletSize, 'energy_rifle', more); return localBullets.find(x => x.id === id); };
+      const bl = shoot('t1', true); for (let i = 0; i < 20; i++) step();
+      if (laid.length < 15) issues.push('a bolt in flight lays a piece a frame: ' + laid.length);
+      const first = laid[0], last = laid[laid.length - 1];
+      if (!(last.b.distanceTo(bl.mesh.position) < 4)) issues.push('the trail should end at the bolt: ' + last.b.distanceTo(bl.mesh.position).toFixed(2));
+      if (laid.some((x, i) => i && x.a.distanceTo(laid[i - 1].b) > 1e-6)) issues.push('nose to tail: a gap in the trail');
+      if (!(first.a.z > -6 && first.a.z < 0.5)) issues.push('it should begin near the muzzle: ' + first.a.z.toFixed(2));
+      if (last.life !== 0.8 || last.color !== w.bulletColor) issues.push('0.8 s, in the colour of the bolt: ' + JSON.stringify([last.life, last.color]));
+      // a rebound turns the trail with it, and the run closes at the wall (z about -40)
+      for (let i = 0; i < 40 && localBullets.includes(bl) && !(bl.dir.z > 0); i++) step();
       if (!(bl.dir.z > 0)) issues.push('test setup: the bolt should have rebounded');
-      const zs = _TRAIL.segs.map(s => s.group.position.z);
-      const nearWall = _TRAIL.segs.some(s => s.group.position.z < -38.5);
-      if (!nearWall) issues.push('the run should reach the wall: min z ' + Math.min(...zs).toFixed(1));
-      // after it is gone every piece goes by 0.8 s, none before ~0.7
-      localBullets.length = 0;
-      const born = Math.max(..._TRAIL.segs.map(s => s.born));
-      clock = born + 700; updateBullets(0.016);
-      if (!_TRAIL.segs.length) issues.push('the newest piece should still be there at 0.7 s');
-      clock = born + 810; updateBullets(0.016);
-      if (_TRAIL.segs.length) issues.push('everything is gone by 0.8 s: ' + _TRAIL.segs.length + ' left');
-      // somebody else's bolt leaves one too
-      localBullets.length = 0;
-      spawnLocalBullet(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, -1), 'r1', false, w.bulletSpeed, w.bulletColor, w.bulletSize, 'energy_rifle', { ownerId: 'x' });
-      for (let i = 0; i < 12; i++) step();
-      if (_TRAIL.segs.length < 8) issues.push('another player\\'s bolt should leave a trail on your screen: ' + _TRAIL.segs.length);
-      // the cap
-      localBullets.length = 0;
-      for (let k = 0; k < 400; k++) _trailSeg({ weaponId: 'energy_rifle' }, new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -2));
-      if (_TRAIL.segs.length > 220) issues.push('the trail is capped: ' + _TRAIL.segs.length);
-      // another gun leaves nothing
-      const before = _TRAIL.segs.length; _trailSeg({ weaponId: 'ak20' }, new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -2));
-      if (_TRAIL.segs.length !== before) issues.push('only the Energy Rifle has an afterglow');
+      if (!laid.some(x => x.b.z < -38.5)) issues.push('the run should reach the wall: ' + Math.min(...laid.map(x => x.b.z)).toFixed(1));
+      // somebody else's bolt leaves one too, another gun nothing
+      localBullets.length = laid.length = 0; shoot('r1', false, { ownerId: 'x' }); for (let i = 0; i < 12; i++) step();
+      if (laid.length < 8) issues.push('another player\\'s bolt should leave a trail on your screen: ' + laid.length);
+      laid.length = 0; _trailSeg({ weaponId: 'ak20' }, new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -2)); if (laid.length) issues.push('only a few guns have an afterglow');
+      // a piece goes out by itself, and there is an end to how many there can be
+      PVP_ARCS.beam = keep.beam; PVP_ARCS.clear(); PVP_ARCS.beam(new THREE.Vector3(), new THREE.Vector3(0, 0, -2), { life: 0.8 }); PVP_ARCS.tick(0.7); if (PVP_ARCS.count.bolts !== 1) issues.push('a piece should still be there at 0.7 s'); PVP_ARCS.tick(0.2); if (PVP_ARCS.count.bolts) issues.push('gone by 0.9 s');
+      for (let k = 0; k < 900; k++) PVP_ARCS.beam(new THREE.Vector3(), new THREE.Vector3(0, 0, -2), {}); if (PVP_ARCS.count.bolts > 360) issues.push('their number is capped: ' + PVP_ARCS.count.bolts);
     } catch (e) { issues.push('threw: ' + (e && e.stack || e)); }
     finally {
-      Date.now = keep.now; for (const s of _TRAIL.segs.slice()) scene.remove(s.group); _TRAIL.segs.length = 0;
+      Date.now = keep.now; PVP_ARCS.beam = keep.beam; PVP_ARCS.clear();
       localBullets.length = 0; keep.lb.forEach(x => localBullets.push(x)); wallColliders.length = 0; keep.wc.forEach(x => wallColliders.push(x));
     }
     return issues;
@@ -6791,10 +6768,10 @@ if (ok && process.argv.includes('--gravitycannon')) {
       // range: a sphere into open air goes off at 55
       hits.length = 0; localBullets.length = 0; for (const k of Object.keys(remoteMeshes)) delete remoteMeshes[k]; wallColliders.length = 0;
       spawnLocalBullet(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, -1), 's3', true, w.bulletSpeed, w.bulletColor, w.bulletSize, 'gravity_cannon');
-      const s3 = localBullets.find(x => x.id === 's3'); const fxBefore = _GRAV_FX.length; let endZ = null;
+      const s3 = localBullets.find(x => x.id === 's3'); const fxBefore = PVP_ARCS.count.shells; let endZ = null;
       for (let i = 0; i < 200 && localBullets.includes(s3); i++) { endZ = s3.mesh.position.z; updateBullets(0.016); }
       if (!(endZ < -50 && endZ > -62)) issues.push('it goes off at the end of its range (55): ' + endZ);
-      if (_GRAV_FX.length <= fxBefore) issues.push('and you see it');
+      if (PVP_ARCS.count.shells <= fxBefore) issues.push('and you see it');
       // ── the drag: somebody else's sphere pulls YOU, a little, and never holds you
       localBullets.length = 0; _extVel.x = 0; _extVel.z = 0; camera.position.set(0, 1.65, 0);
       const other = { mesh: new THREE.Group(), dir: new THREE.Vector3(0, 0, -1), speed: 0, isOwn: false, ownerId: 'foe', weaponId: 'gravity_cannon', id: 'o1', createdAt: Date.now(), size: 0.22, _grav: w.gravSphere };
@@ -6846,7 +6823,7 @@ if (ok && process.argv.includes('--gravitycannon')) {
       hasLineOfSight = keep.los; emitHit = keep.hit; playSoundEvent = keep.snd; friendlyFireBlocked = keep.ff; isDead = keep.dead; inLobby = keep.lobby; camera.position.copy(keep.cam);
       _extVel.x = keep.ev.x; _extVel.z = keep.ev.z; gameBots.length = 0; keep.gb.forEach(x => gameBots.push(x));
       localBullets.length = 0; keep.lb.forEach(x => localBullets.push(x)); wallColliders.length = 0; keep.wc.forEach(x => wallColliders.push(x));
-      for (const f of _GRAV_FX.slice()) { scene.remove(f.m); } _GRAV_FX.length = 0;
+      PVP_ARCS.clear();
     }
     return issues;
   })()`);
@@ -7199,13 +7176,11 @@ if (ok && process.argv.includes('--corkscrew')) {
       localBullets.length = 0; spawnLocalBullet(O.clone(), D.clone(), 'ak', true, 100, 0xffffff, 0.04, 'ak20'); const k = localBullets.find(x => x.id === 'ak'); updateBullets(0.016);
       if (!k || Math.abs(k.mesh.position.x) > 1e-9 || Math.abs(k.mesh.position.y - 8) > 1e-9) issues.push('an ordinary round still flies straight');
       // its afterglow is its own colour and thinner, and the Energy Rifle's is as it was
-      for (const s of _TRAIL.segs.slice()) scene.remove(s.group); _TRAIL.segs.length = 0;
-      _trailSeg({ weaponId: 'corkscrew' }, new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1)); _trailSeg({ weaponId: 'energy_rifle' }, new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1));
-      const [t1, t2] = _TRAIL.segs;
-      if (!(t1 && t2 && t1.L !== t2.L && Math.abs(t1.glow.scale.x - 0.62 * 0.42) < 1e-9 && Math.abs(t2.glow.scale.x - 0.62) < 1e-9 && t1.L[0].glow.color.getHex() !== t2.L[0].glow.color.getHex())) issues.push('trails: its own colour and width');
+      const laid = [], beam = PVP_ARCS.beam; PVP_ARCS.beam = (a, b, how) => { laid.push(how); };
+      try { for (const weaponId of ['corkscrew', 'energy_rifle']) _trailSeg({ weaponId }, new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1)); } finally { PVP_ARCS.beam = beam; }
+      if (!(laid.length === 2 && laid[0].thick < laid[1].thick * 0.6 && laid[0].color !== laid[1].color)) issues.push('trails: its own colour and width ' + JSON.stringify(laid));
     } catch (e) { issues.push('threw: ' + (e && e.stack || e)); }
     finally {
-      for (const s of _TRAIL.segs.slice()) scene.remove(s.group); _TRAIL.segs.length = 0;
       for (const k of Object.keys(remoteMeshes)) delete remoteMeshes[k]; Object.assign(remoteMeshes, keep.rm); for (const k of Object.keys(players)) delete players[k]; Object.assign(players, keep.pl);
       emitHit = keep.hit; localBullets.length = 0; keep.lb.forEach(x => localBullets.push(x)); wallColliders.length = 0; keep.wc.forEach(x => wallColliders.push(x)); hasLineOfSight = keep.los; camera.position.copy(keep.cam); Date.now = keep.now; playSoundEvent = keep.snd; friendlyFireBlocked = keep.ff; inLobby = keep.lobby; isDead = keep.dead;
     }

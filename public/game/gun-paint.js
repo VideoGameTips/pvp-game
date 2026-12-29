@@ -363,6 +363,8 @@ const MUZZLE_STYLES = {
   shotgun: { len: 1.40, wid: 2.40, sparks: 16, spd: 7.0, cone: 0.56, spark: 0.029, ring: 0.62, puffs: 2, smoke: 1.4, light: 2.10 },
   heavy:   { len: 2.25, wid: 1.70, sparks: 14, spd: 9.5, cone: 0.18, spark: 0.034, ring: 0.90, puffs: 2, smoke: 1.7, light: 2.50 },
   energy:  { len: 1.45, wid: 1.35, sparks: 6,  spd: 4.5, cone: 0.50, spark: 0.021, ring: 0.48, puffs: 0, smoke: 0,   light: 2.00, energy: true },
+  gatling: { len: 3.60, wid: 2.60, sparks: 7,  spd: 12,  cone: 0.30, spark: 0.032, ring: 0,    puffs: 1, smoke: 0.9, light: 3.40, last: 80 },      // one stream of fire: each flash is still there when the next one comes
+  air:     { len: 1.00, wid: 1.00, sparks: 0,  spd: 0,   cone: 0,    spark: 0,     ring: 0,    puffs: 2, smoke: 1.3, light: 0 },         // pressed air: a white puff
   quiet:   { len: 0.95, wid: 1.05, sparks: 0,  spd: 0,   cone: 0,    spark: 0,     ring: 0,    puffs: 1, smoke: 0.5, light: 0.75 },   // (a suppressed gun still throws no sparks and no ring: bigger, but quiet)
 };
 function muzzleStyleFor(w) {
@@ -372,6 +374,9 @@ function muzzleStyleFor(w) {
   try { kind = weaponAudioProfile(id, w).kind || ''; } catch (e) {}
   if (w.silentShots || /silent|suppress/.test(type)) return MUZZLE_STYLES.quiet;
   if (/^(throwing_|cream_pie|traffic_cone|slingshot|dart_gun|boomerang|sticker)/.test(id)) return MUZZLE_STYLES.quiet;   // thrown or flung: no powder
+  if (/^(minigun|chain_gun|mg42)$/.test(id)) return MUZZLE_STYLES.gatling;
+  if (id === 'paintball') return MUZZLE_STYLES.air;
+  if (id === 'taser') return MUZZLE_STYLES.energy;
   if (id === 'flamethrower') return MUZZLE_STYLES.rapid;                                                              // (a stream, not a bang)
   if (/shotgun/.test(type) || (w.pellets || 1) >= 4) return MUZZLE_STYLES.shotgun;
   if (/^(railgun|coilgun|barrett|amr|srx)/.test(id)) return MUZZLE_STYLES.heavy;        // (a railgun sounds like energy, and fires like artillery)
@@ -385,7 +390,7 @@ function muzzleStyleFor(w) {
 const _getSparkTexture = gpOnce(() => gpSpot(32, 0, 15, [[0, 'rgba(255,255,255,1)'], [0.25, 'rgba(255,255,255,0.85)'], [0.6, 'rgba(255,255,255,0.25)'], [1, 'rgba(255,255,255,0)']]));
 const _getRingTexture = gpOnce(() => gpSpot(64, 18, 31, [[0, 'rgba(255,255,255,0)'], [0.55, 'rgba(255,255,255,0.9)'], [0.8, 'rgba(255,255,255,0.35)'], [1, 'rgba(255,255,255,0)']]));
 const _muzzleFx = [];                  // live sparks and rings: { sprite, kind, age, life, v: Vector3, size0, size1, op }
-const _sparkPool = [], _ringPool = [], _dischargePool = [];
+const _sparkPool = [], _ringPool = [];
 function _fxSprite(pool, max, tex) {
   if (pool.length < max) {
     const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: 0xffd890, transparent: true, opacity: 0,
@@ -422,18 +427,8 @@ function spawnMuzzleRing(world, fwd, st, tint) {
   sp.scale.setScalar(0.04); sp.material.opacity = 0.55; sp.userData.fxAge = 0;
   _muzzleFx.push({ sprite: sp, kind: 'ring', age: 0, life: 0.085, v: fwd.clone().multiplyScalar(1.2), size0: 0.04, size1: st.ring, op: 0.55 });
 }
-const DISCHARGE_SPARKS = { energy:true, sparks:9, cone:1, spd:5.2, spark:.12 };
-const DISCHARGE_RING = { energy:true, ring:1.30 };
-function spawnElectricDischarge(at, tint, size=.55) {
-  if(window.PVP_BATTLE_SIM?.lowEffects) return;
-  const sp=_fxSprite(_dischargePool,8,_getGlowPuffTex());
-  sp.visible=true; sp.position.copy(at); sp.scale.setScalar(size);
-  sp.material.color.setHex(0xfff5ff); sp.material.opacity=1; sp.userData.fxAge=0;
-  const still=new THREE.Vector3();
-  _muzzleFx.push({sprite:sp,kind:'flash',age:0,life:.12,v:still,size0:size,size1:size*1.30,op:1});
-  spawnMuzzleSparks(at,still,DISCHARGE_SPARKS,tint,1);
-  spawnMuzzleRing(at,still,DISCHARGE_RING,tint);
-}
+// Something electric strikes: the taser, a bolt of a storm (arcs.js).
+function spawnElectricDischarge(at, tint, size=.55) { window.PVP_ARCS?.zap(at, size * 1.15, tint); }
 function updateMuzzleFx(dt) {
   for (let i = _muzzleFx.length - 1; i >= 0; i--) {
     const f = _muzzleFx[i];
@@ -464,8 +459,9 @@ function triggerMuzzleBlast(model, opts = {}) {
   const st = muzzleStyleFor(opts.weapon);
   const tint = opts.color || (flash.material && flash.material.color ? flash.material.color.getHex() : 0xffcc66);
   // No two shots look alike: random roll and a size jitter.
-  const s0 = (opts.scale || 1) * hyperrealismFactor('muzzle') * (1.12 + Math.random() * 0.46) * 1.3 * (CFX ? CFX.muzzle : 1);   // steadier, harder: less size lottery (and 30% bigger: turned up on purpose)
-  flash.visible = true;
+  const s0 = (opts.scale || 1) * (flash._bolts ? .62 : .9) * hyperrealismFactor('muzzle') * (1.12 + Math.random() * 0.46) * 1.3 * (CFX ? CFX.muzzle : 1);   // steadier, harder: less size lottery (and 30% bigger: turned up on purpose)
+  flash.visible = true; flash._another?.();
+  if (st.energy || opts.weapon && /^(energy|energy_beam|gravity_sphere|spark|slug|ice|void|phase)$/.test(projectileKind(opts.weapon.baseId || opts.weapon.id))) flash._charge?.(opts.weapon?.bulletColor || 0x9fdcff);
   flash.rotation.z = Math.random() * Math.PI * 2;
   flash.scale.set(s0 * st.wid, s0 * st.wid, s0 * st.len);
 
@@ -478,7 +474,7 @@ function triggerMuzzleBlast(model, opts = {}) {
   // Sparks thrown forward and (on the loud guns) the blast front racing out ahead of the muzzle.
   try { if (!CFX || CFX.quality !== 'low') spawnMuzzleSparks(world, fwd, st, tint, opts.scale || 1); if (!CFX || CFX.quality === 'high') spawnMuzzleRing(world, fwd, st, tint); } catch (e) {}
 
-  const dur = opts.duration || 55;   // a spike: 35-65 ms so it reads as a flash, not a glow
+  const dur = opts.duration || st.last || 55;   // a spike: 35-65 ms so it reads as a flash, not a glow
   const start = performance.now();
   const step = () => {
     const t = (performance.now() - start) / dur;
@@ -533,7 +529,7 @@ function triggerMuzzleBlast(model, opts = {}) {
     requestAnimationFrame(smoke);
   };
   if (CFX && CFX.quality === 'low') return;                           // (low quality: the flash and its light, no smoke)
-  if (st.puffs >= 1) runPuff(_getSmokePuff(), { start: 0.05, op: 0.42 * Math.min(1.3, st.smoke), dur: 520, grow: 0.26 * st.smoke, drift: 0.011, rise: 0.0018, color: 0x9a9a9a });
+  if (st.puffs >= 1) runPuff(_getSmokePuff(), { start: 0.05, op: 0.42 * Math.min(1.3, st.smoke), dur: st === MUZZLE_STYLES.air ? 300 : 520, grow: 0.26 * st.smoke, drift: 0.011, rise: 0.0018, color: st === MUZZLE_STYLES.air ? 0xe8f0f6 : 0x9a9a9a });
   if (st.puffs >= 2 && !(CFX && CFX.quality === 'medium')) runPuff(_getSmokePuff(), { start: 0.16, op: 0.24, dur: 760, grow: 0.34 * st.smoke, drift: 0.006, rise: 0.0026, color: 0x7c7c7c });
 }
 // ═══ 🔫 THE GUNS ════════════════════════════════════════════════════════════════════════════════════════════════

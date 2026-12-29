@@ -61,36 +61,10 @@ function step(bot, dt) {
 }
 const tick = () => { frame++; };
 
-// The trail of an energy bolt is a chain of short tubes, each a glow and a core (_trailSeg in game.js), and there can be 220 of them. Here all glows
-// are one crowd and all cores another; they look the same.
-let tubes = null;
-const flown = [], C = new THREE.Color(), S = new THREE.Vector3();
-function tube(shape, soft) {
-  const geo = shape.clone(), fade = new THREE.InstancedBufferAttribute(new Float32Array(_TRAIL_MAX + 1), 1); geo.setAttribute('fade', fade);
-  const mat = new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
-  mat.onBeforeCompile = sh => {
-    const passed = 'varying float vFade; varying vec3 vN; varying vec3 vV;\n';
-    sh.vertexShader = 'attribute float fade;\n' + passed + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvFade = fade; vN = normalMatrix * mat3(instanceMatrix) * normal; vV = -(modelViewMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = passed + sh.fragmentShader.replace('#include <alphamap_fragment>', '#include <alphamap_fragment>\ndiffuseColor.a *= vFade' + (soft ? ' * pow(abs(dot(normalize(vN), normalize(vV))), 2.0);' : ';'));   // (as in _energyGlow)
-  };
-  mat.customProgramCacheKey = () => 'crowd-trail' + soft;
-  const mesh = new THREE.InstancedMesh(geo, mat, _TRAIL_MAX + 1); mesh.frustumCulled = false; mesh.raycast = () => {}; mesh.userData.fade = fade; mesh.setColorAt(0, C); scene.add(mesh);      // (its colours from the start: they make another program of it)
-  return mesh;
-}
+// Somebody else's shot, too far away to be seen.
+const flown = [];
 function shotsInOne(view) {
-  const segs = _TRAIL.segs;
-  if (!tubes) tubes = [tube(_TRAIL.glowGeo, true), tube(_TRAIL.coreGeo, false)];
-  tubes?.forEach((mesh, k) => {
-    segs.forEach((s, i) => {
-      const part = k ? s.core : s.glow;
-      mesh.setMatrixAt(i, M.compose(s.group.position, s.group.quaternion, S.set(part.scale.x, s.group.scale.y, part.scale.z)));
-      mesh.setColorAt(i, C.copy(part.material.color)); mesh.userData.fade.array[i] = part.material.opacity;
-    });
-    mesh.count = segs.length; mesh.visible = segs.length > 0;
-    mesh.instanceMatrix.needsUpdate = mesh.userData.fade.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  });
   const leave = o => { if (o.visible) { o.visible = false; flown.push(o); } };
-  for (const s of segs) leave(s.group);
   for (const b of localBullets) if (!b.isOwn && b.mesh && b.mesh.position.distanceTo(view.position) > 130) leave(b.mesh);
 }
 // whether the parts of a fighter throw shadows of their own (looked at again now and then: a gun they have just picked up is a new part)
@@ -100,7 +74,7 @@ function sunFor(mesh, own) {
   mesh.traverse(o => { if (o.isMesh) { o._casts ??= o.castShadow; o.castShadow = own && o._casts; } });
 }
 function beforeRender(view = camera) {
-  if (!crowded()) { near.length = 0; tubes?.forEach(mesh => { mesh.visible = false; }); if (far) { far.figures.visible = far.hats.visible = far.shades.visible = false; for (const bot of gameBots) sunFor(remoteMeshes[bot.id], true); } return; }
+  if (!crowded()) { near.length = 0; if (far) { far.figures.visible = far.hats.visible = far.shades.visible = false; for (const bot of gameBots) sunFor(remoteMeshes[bot.id], true); } return; }
   const { lookOf, wears, figures, hats, shades } = far ||= farPeople();
   const zoom = Math.tan((view.fov || 75) * Math.PI / 360) / Math.tan(75 * Math.PI / 360);   // through a scope a far bot is big: draw it in full
   shotsInOne(view); near.length = 0;

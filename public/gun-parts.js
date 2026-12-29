@@ -309,45 +309,69 @@ function gpPart(g, name, fn, pivot) {
 }
 
 // ── The end of every gun ────────────────────────────────────────────────────
-// A muzzle flash is burning powder leaving the bore: a jet that points forward, white at the crown and orange by the time it has spread.
-function makeMuzzleFlash() {
-  // Everything here only adds light: where parts overlap they add up, so the middle goes white on its own.
-  const g = new THREE.Group();
-  // The jet: a cone with its point at the crown, opening as it goes forward (+90 degrees about X; -90 would point it back at the shooter).
-  const jet = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.125, 6, 1, true), gpLight(0xffb040, 0.92));
-  jet.rotation.x = Math.PI / 2; jet.position.z = -0.062;
-  g.add(jet);
-  // The gas is white where it is hottest, in the first centimetre.
-  const core = new THREE.Mesh(new THREE.SphereGeometry(0.014, 7, 5), gpLight(0xfffaf0, 1.0));
-  core.position.z = -0.006; g.add(core);
-  // The needle: thin, long, blinding white, dead along the bore.
-  const needle = new THREE.Mesh(new THREE.ConeGeometry(0.0075, 0.210, 4), gpLight(0xffffff, 0.98));
-  needle.rotation.x = Math.PI / 2; needle.position.z = -0.105;
-  g.add(needle);
-  // A bloom round the crown: a soft white-yellow ball that makes the whole flash read brighter and bigger.
-  const bloom = new THREE.Mesh(new THREE.SphereGeometry(0.040, 10, 8), gpLight(0xffe2a0, 0.34));
-  bloom.position.z = -0.022; g.add(bloom);
-  // Five thin, uneven spikes thrown off the crown: real flashes are lopsided.
-  const PETALS = [[0.3, 1.00], [1.45, 0.66], [2.6, 0.90], [3.85, 0.62], [5.1, 0.84]];
-  for (const [ang, k] of PETALS) {
-    const arm = new THREE.Group();
-    arm.rotation.z = ang;
-    const p = new THREE.Mesh(new THREE.ConeGeometry(0.0062 * k, 0.108 * k, 4), gpLight(0xff8a26, 0.78));
-    p.rotation.x = Math.PI / 2 - 0.17;              // forward, only slightly off the axis
-    p.position.set(0.012, 0, -0.040 * k);
-    arm.add(p);
-    g.add(arm);
-  }
-  // Exposed so callers can recolour the whole flash (plasma green, and so on).
-  g.material = core.material;
+// A muzzle flash is pictures of light, painted once for all guns: from behind the gun a ragged star (another one with every shot), from the side a tongue of fire along
+// the bore, and a soft glow round both. Nothing in it has an edge. (It was built of little balls and cones, and a shot blows it up to thirty times their size: flat round
+// discs with a rim like a coin, half as high as the screen on a shotgun.)
+const FLASH_CELL = 256;
+let _flashSheet = null;
+const flashSheet = () => _flashSheet ??= gpPicture(FLASH_CELL * 4, FLASH_CELL * 3, x => {
+  let seed = 11; const some = (a = 0, b = 1) => { seed = seed * 16807 % 2147483647; return a + seed / 2147483647 * (b - a); }, R = FLASH_CELL / 2 - 6, white = a => `rgba(255,255,255,${a})`;
+  const spot = (cx, cy, r, a) => { const f = x.createRadialGradient(cx, cy, 0, cx, cy, r); f.addColorStop(0, white(a)); f.addColorStop(.4, white(a * .45)); f.addColorStop(1, white(0)); x.fillStyle = f; x.fillRect(cx - r, cy - r, r * 2, r * 2); };
+  const cell = (n, paint) => { x.save(); x.beginPath(); x.rect(n % 4 * FLASH_CELL, Math.floor(n / 4) * FLASH_CELL, FLASH_CELL, FLASH_CELL); x.clip(); x.translate((n % 4 + .5) * FLASH_CELL, (Math.floor(n / 4) + .5) * FLASH_CELL); paint(); x.restore(); };
+  x.globalCompositeOperation = 'lighter';
+  // burning gas: thick and thin tongues with lumps in them, thinning out towards their ends
+  for (let n = 0; n < 4; n++) cell(n, () => {
+    const tongues = 7 + n % 3, turn = some(0, 6.28);
+    for (let i = 0; i < tongues * 2; i++) {
+      const thin = i >= tongues, a = turn + i / tongues * 6.283 + some(-.3, .3), long = R * (thin ? some(.55, 1) : some(.42, .92)), wide = R * (thin ? some(.02, .045) : some(.09, .17));
+      for (const [k, light] of [[1, .16], [.62, .26], [.3, .5]]) {
+        const f = x.createRadialGradient(0, 0, 0, 0, 0, long); f.addColorStop(0, white(light)); f.addColorStop(.5, white(light * .55)); f.addColorStop(1, white(0)); x.fillStyle = f; x.save(); x.rotate(a);
+        x.beginPath(); x.moveTo(0, -wide * k * .7); x.bezierCurveTo(long * .3, -wide * k * 1.5, long * .6, -wide * k * .5, long, 0); x.bezierCurveTo(long * .6, wide * k * .5, long * .3, wide * k * 1.5, 0, wide * k * .7); x.fill(); x.restore();
+      }
+      if (!thin) for (let l = 0; l < 5; l++) { const far = long * some(.12, .72); spot(Math.cos(a) * far + some(-7, 7), Math.sin(a) * far + some(-7, 7), R * some(.08, .2) * (1.1 - far / long), some(.12, .3)); }
+    }
+    spot(0, 0, R * .5, .85);
+  });
+  // no powder: small lightnings that jump out of the bore
+  for (let n = 4; n < 8; n++) cell(n, () => {
+    const jump = (px, py, a, long, wide) => { let at = [px, py]; const steps = 6; x.lineCap = x.lineJoin = 'round'; const line = [at]; for (let s = 1; s <= steps; s++) { const d = long * s / steps, off = some(-.13, .13) * long; at = [px + Math.cos(a) * d - Math.sin(a) * off, py + Math.sin(a) * d + Math.cos(a) * off]; line.push(at); }
+      for (const [w, light] of [[wide * 4.2, .1], [wide * 2, .22], [wide * .8, .95]]) for (let s = 1; s < line.length; s++) { x.strokeStyle = white(light * (1 - (s - 1) / steps * .7)); x.lineWidth = w * (1 - (s - 1) / steps * .6); x.beginPath(); x.moveTo(...line[s - 1]); x.lineTo(...line[s]); x.stroke(); } return line; };
+    const rays = 8 + n % 3, turn = some(0, 6.28); for (let i = 0; i < rays; i++) { const a = turn + i / rays * 6.283 + some(-.25, .25), line = jump(0, 0, a, R * some(.5, .98), some(2.2, 4.2)); if (some() < .6) { const from = line[2 + (i % 2)]; jump(from[0], from[1], a + some(-1, 1), R * some(.2, .36), 1.8); } }
+    spot(0, 0, R * .62, .55); spot(0, 0, R * .3, .9);
+  });
+  // from the side: the tongue along the bore, twice, points to the right
+  for (let n = 8; n < 10; n++) cell(n, () => {
+    for (let i = 0; i < 15; i++) { const long = R * some(1.0, 1.96), lean = some(-.13, .13), wide = R * some(.07, .2) * (1.3 - long / R / 2), f = x.createLinearGradient(-R, 0, -R + long, 0); f.addColorStop(0, white(.3)); f.addColorStop(.35, white(.2)); f.addColorStop(1, white(0)); x.fillStyle = f;
+      x.beginPath(); x.moveTo(-R, -wide * .25); x.bezierCurveTo(-R + long * .3, -wide * 1.5, -R + long * .7, lean * long - wide * .4, -R + long, lean * long); x.bezierCurveTo(-R + long * .7, lean * long + wide * .4, -R + long * .3, wide * 1.5, -R, wide * .25); x.fill(); }
+    for (let i = 0; i < 9; i++) spot(-R + R * some(.2, 1.3), some(-9, 9), R * some(.1, .22), some(.12, .26)); spot(-R + 26, 0, 40, .7);
+  });
+  cell(10, () => { spot(0, 0, R, .3); spot(0, 0, R * .55, .22); });
+}, { colorSpace: THREE.SRGBColorSpace });
+// A square (or a long one) with one cell of that sheet on it. What all guns share is thrown away with none of them.
+const flashPlane = (() => { const kept = new Map(); return (w, h, n) => { const key = w + '|' + h + '|' + n; if (kept.has(key)) return kept.get(key); const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (n % 4 + .02 + uv.getX(i) * .96) / 4, 1 - (Math.floor(n / 4) + .98 - uv.getY(i) * .96) / 3); kept.set(key, g); return g; }; })();
+// colors: outside, middle, heart. k: how large. bolts: no powder. Whoever gives a flash another colour paints its materials (g.material is the one that counts for the light it throws).
+function makeMuzzleFlash({ colors = [0xff7a1e, 0xffc24a, 0xfffaf0], k = 1, bolts = false } = {}) {
+  const g = new THREE.Group(); let first = bolts ? 4 : 0; const light = color => new THREE.MeshBasicMaterial({ map: flashSheet(), color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const piece = (w, h, n, color) => { const m = new THREE.Mesh(flashPlane(w * k, h * k, n), light(color)); Object.assign(m.userData, { sharedGeo: true, noSmooth: true }); g.add(m); return m; };
+  const STARS = [[.150, 0], [.054, 2], [.098, 1]];                                          // [how wide, which colour]: outside, heart, middle
+  const stars = STARS.map(([w, c], i) => { const m = piece(w, w, first + i, colors[c]); m.position.z = -.006 - i * .004; return m; });
+  const tongues = [0, 1].map(i => { const m = piece(.19, .085, 8 + i, colors[i]); m.position.z = -.088 * k; m.rotation.set(0, Math.PI / 2, 0); m.rotation.order = 'ZYX'; m.rotation.z = i * Math.PI / 2; return m; });
+  piece(.24, .24, 10, colors[0]).position.z = -.004;
+  g._another = () => { stars.forEach((m, i) => { m.geometry = flashPlane(STARS[i][0] * k, STARS[i][0] * k, first + Math.floor(Math.random() * 4)); m.rotation.z = Math.random() * 6.283; }); tongues.forEach((m, i) => { m.geometry = flashPlane(.19 * k, .085 * k, 8 + Math.floor(Math.random() * 2)); m.rotation.z = i * Math.PI / 2 + (Math.random() - .5) * .9; }); };
+  g.material = stars[bolts ? 0 : 1].material; g._bolts = bolts;
+  // The gun turns out to shoot no powder (muzzleStyleFor): lightning in the colour of what it does shoot. A skin that has given the flash a colour of its own keeps it.
+  g._charge = color => { if (g._bolts || stars[0].material.color.getHex() !== colors[0]) return; g._bolts = true; first = 4; const c = flashColors(color); [0, 2, 1].forEach((k, i) => stars[i].material.color.setHex(c[k])); tongues.forEach((m, i) => m.material.color.setHex(c[i])); g.children[g.children.length - 1].material.color.setHex(color); g.material = stars[0].material; g._another(); };
   g.visible = false;
   return g;
 }
-// The plain flash of a gun that shoots no powder: a ball of its own colour.
-function gpFlashBall(color, r, round = [8, 7]) {
-  const flash = new THREE.Mesh(new THREE.SphereGeometry(r, ...round), gpGlow(color));
-  flash.visible = false; return flash;
+const flashColors = color => [0, .3, .78].map(k => new THREE.Color(color).lerp(new THREE.Color(0xffffff), k).getHex());      // outside, middle, heart
+// A flash in the gun's own colour. Yellow and orange is powder after all; any other colour is small lightnings. r: how large its light is, in the numbers of the gun.
+function gpFlashBall(color, r) {
+  const { h, s } = new THREE.Color(color).getHSL({}, THREE.SRGBColorSpace); if (h > .03 && h < .17 && s > .25) return makeMuzzleFlash({ k: r / .032 });
+  return makeMuzzleFlash({ colors: flashColors(color), k: r / .032, bolts: true });
 }
+// A gun that works with air has no flash, only a place where one would be: what comes out is a puff of mist (MUZZLE_STYLES.air).
+function gpNoFlash() { const g = new THREE.Object3D(); g.visible = false; return g; }
 // The finishing pass must leave the faces of a low-poly gun flat.
 function gpFlatFaces(g) { g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; }); }
 

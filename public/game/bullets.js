@@ -217,7 +217,8 @@ function _corkStep(b, dt) {
   _CORK_T.copy(b.mesh.position).sub(_CORK_OLD);
   if (b.mesh._alignToDir && _CORK_T.lengthSq() > 1e-8) b.mesh.quaternion.setFromUnitVectors(_CORK_UP, _CORK_T.normalize());
 }
-function _energyGlow(color, opacity) {
+// near: it thins out in front of your own eyes (a bolt that flies past them was one flat pane across the screen)
+function _energyGlow(color, opacity, { soft = 2, near = false } = {}) {
   const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending,
     depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
   // Fade the silhouette into a soft corona without a full-screen bloom pass.
@@ -226,9 +227,9 @@ function _energyGlow(color, opacity) {
     shader.vertexShader = varyings + shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nvEnergyNormal = normalMatrix * normal; vEnergyView = -(modelViewMatrix * vec4(transformed, 1.0)).xyz;');
     shader.fragmentShader = varyings + shader.fragmentShader.replace('#include <alphamap_fragment>',
-      '#include <alphamap_fragment>\ndiffuseColor.a *= pow(abs(dot(normalize(vEnergyNormal), normalize(vEnergyView))), 2.0);');
+      '#include <alphamap_fragment>\ndiffuseColor.a *= pow(abs(dot(normalize(vEnergyNormal), normalize(vEnergyView))), ' + soft.toFixed(2) + ')' + (near ? ' * smoothstep(1.0, 4.5, length(vEnergyView));' : ';'));
   };
-  m.customProgramCacheKey = () => 'energy-soft-corona';
+  m.customProgramCacheKey = () => 'energy-soft-corona' + soft + near;
   return m;
 }
 // ── 🍩 Donut trail ─────────────────────────────────────────────────────────
@@ -540,17 +541,19 @@ const { SKIN_SHAPES, SHOT_LOOKS } = (() => {
     corkscrew: [0xffa21f, c => ({ parts: [part(Co(.95, 3.4), K(0xfff1cf), [0, .7, 0]), ...[0, 1, 2].map(i => part(Ri(.78, .16, 5, 14), K(c), back(.5 + i * .75), [PI / 2 + .45, 0, i * 2.1], Array(3).fill(1 - i * .14))), part(Bl(1.9, 10, 8), G(c))] })],      // a fat drill bit with a thread round it
     mosquito: [0xffd27a, c => ({ parts: [part(Bl(.55), K(0xfff6e0)), part(Bl(1.1), G(c)), part(Tu(.4, .05, 7, 6), G(c), back(3.6))] })],
     thorn: [0xa6e85a, c => ({ parts: [part(Co(.9, 8, 6), K(0xece6b8), [0, 1, 0]), part(Tu(.18, .9, 6, 6), G(c), back(3.8))] })],
-    gravity_sphere: [0xa77bff, c => ({ level: true, spin: { x: 2.6, y: 3.4, z: 1.1 }, parts: [part(Bl(.9, 14, 10), K(0x07040f)), part(Bl(1.7, 12, 9), G(c)), part(Ri(1.55, .07, 6, 28), Lit(c, .9), null, flat), part(Ri(1.55, .07, 6, 28), Lit(c, .9), null, [.9, 0, .6])] }), .2],
+    gravity_sphere: [0xa77bff, c => ({ level: true, spin: { x: 2.6, y: 3.4, z: 1.1 }, parts: [part(null, _soft(c, .6), null, null, [5.6, 5.6, 1]), part(Bl(1.02, 20, 14), new THREE.MeshPhongMaterial({ color: 0x12092a, emissive: 0x1c0d40, specular: 0xcbb0ff, shininess: 60 })), part(Ri(1.5, .06, 6, 36), Lit(c, .95), null, flat), part(Ri(1.62, .05, 6, 36), Lit(0xd9c6ff, .9), null, [.9, 0, .6]), part(Ri(1.38, .04, 6, 36), Lit(c, .8), null, [-.5, .8, 0])] }), .2],      // a dark ball that swallows the light, with rings of it running round
     // unlit, untonemapped layers keep the white-hot core bright even in a dark room
-    energy_beam: [0x00e5ff, (c, r) => { const len = Math.max(2.2 / r, 9), at = back(len / 2); return { parts: [part(Bl(.55, 12, 9), Lit(W, 1, HOT), null, null, [1, 2.2, 1]), part(Bl(1.5, 12, 9), _energyGlow(c, .72), null, null, [1, 1.65, 1]), part(Tu(1.85, .16, len, 12), _energyGlow(c, .24), at),
-      part(Tu(.95, .08, len, 12), Lit(c, .9, HOT), at), part(Tu(.34, .035, len, 10), Lit(W, 1, HOT), at), part(null, _soft(c, .85), null, null, [9, 9, 1])] }; }],
+    energy_beam: [0x00e5ff, (c, r) => { const len = Math.max(2.2 / r, 9), at = back(len / 2); return { parts: [part(Bl(.26, 12, 9), Lit(W, 1, HOT), null, null, [1, 5, 1]), part(Tu(.5, .1, len, 12), _energyGlow(c, .7, { near: true }), at), part(Tu(.17, .03, len, 10), _energyGlow(W, 1, { soft: .5, near: true }), at),
+      part(null, _soft(c, .5), null, null, [3.6, 3.6, 1]), part(null, _soft(W, .95), null, null, [1.1, 1.1, 1])] }; }],      // a lance of light: its band is laid down behind it (_trailSeg)
     spark: [0x99eaff, c => ({ spin: { x: 0, y: 14, z: 0 }, parts: [0, 1, 2, 3].map(k => { const side = k % 2 ? 1 : -1; return part(k % 2 ? B(.22, 1.5, .22) : B(.3, 2.2, .3), k % 2 ? G(c) : K(W), [side * .45, -k * 1.6, 0], [0, 0, side * .45]); }) })],      // a zig-zag: electricity is angular
     flame: [0xff7722, c => ({ level: true, spin: { x: 3, y: 5, z: 2 }, parts: [part(Bl(.9, 7, 6), K(0xffdd66)), part(Bl(1.8, 7, 6), G(c), null, null, [1, 1.3, 1])] })],
     ice: [0x9fe8ff, c => ({ spin: { x: 0, y: 9, z: 4 }, parts: [part(new THREE.OctahedronGeometry(1.5), new THREE.MeshLambertMaterial({ color: c, transparent: true, opacity: .85 }), null, null, [1, 2, 1]), part(new THREE.OctahedronGeometry(.7), K(W))] })],
     blob: [0x66cc44, c => ({ level: true, spin: { x: 4, y: 6, z: 3 }, parts: [part(Bl(1.3, 8, 7), D(c), null, null, [1.1, .85, 1.1]), part(Bl(.5, 6, 5), D(c), [.6, -.7, .3]), part(Bl(.35, 6, 5), D(c), [-.7, .4, -.4])] })],
     bubble_shot: [0x9ffcff, c => ({ spin: { x: 1.2, y: 1.8, z: 2.4 }, parts: [part(Bl(1.3, 14, 10), Sh(c, 240, W, .38)), part(Ri(1.05, .055, 6, 22), See(W, .55), null, flat), part(Tu(.9, .05, 8), Lit(c, .24), back(4.2))] }), .055],
     fart_cloud: [0x9ad84a, c => ({ spin: { x: .8, y: 2.2, z: 1.6 }, parts: [part(Tu(.75, .08, 8.5, 7), Lit(c, .3), back(4.2)), ...[[0, 0, 0, 1.2], [.7, .1, .15, .78], [-.6, -.25, -.1, .72], [.12, .62, -.2, .64]].map(([x, y, z, s], i) => part(Bl(1), i % 2 ? See(0x6b7a2a, .36) : See(c, .58), [x, y, z], null, [s * 1.2, s * .82, s]))] }), .055],
-    paintball: [0xff2299, c => ({ level: true, spin: { x: 5, y: 7, z: 3 }, parts: [part(Bl(1.25, 10, 8), Sh(c, 95)), part(Bl(.42, 6, 5), See(W, .55), [.5, .55, .4])] })],
+    // two halves of a shiny skin, one a little darker, with the seam where they were welded together, and full of paint
+    paintball: [0xff2299, c => { const skin = (k, to, glow = .3) => { const hue = new THREE.Color(c).lerp(new THREE.Color(to), k); return new THREE.MeshPhongMaterial({ color: hue, emissive: hue.clone().multiplyScalar(glow), specular: W, shininess: 140 }); };
+      return { level: true, spin: { x: 5, y: 7, z: 3 }, parts: [...[0, 1].map(half => part(new THREE.SphereGeometry(.68, 26, 9, 0, PI * 2, half * PI / 2, PI / 2), skin(half * .2, 0))), part(Ri(.68, .034, 6, 36), skin(.42, W), null, flat)] }; }, .15],
     knife: [0, () => ({ spin: { x: 26, y: 0, z: 0 }, parts: [part(B(.3, .12, 2.6), D(0xc8ced6), [0, 0, -.9]), part(B(.85, .16, .16), D(0x23262b), [0, 0, .42]), part(B(.34, .34, 1), D(0x23262b), [0, 0, 1])] })],
     blood_dagger: [0xff1a12, (c, r) => ({ spin: { x: 19, y: 0, z: 5 }, more: { _bloodTrail: { tint: c, r } }, parts: [part(Tu(.86, .05, 12, 6), Lit(c, .58), back(6.1)), part(B(.42, .12, 3.3), Sh(0x12070a, 190, 0xaa2222), back(1.3)), ...[-1, 1].map(s => part(B(.08, .14, 3.35), K(c), [s * .2, 0, -1.3])),
       part(Co(.22, .78, 4), K(c), back(3.35), [0, 0, PI / 4]), part(B(1, .15, .16), Sh(0x0a0607, 80, 0x661818), [0, .65, 0]), part(B(.34, .3, 1), Sh(0x0a0607, 80, 0x661818), [0, 1.15, 0])] }), .052],
@@ -1020,7 +1023,7 @@ function makeBulletMesh(color, size, weaponId, own, lookArg) {
   // 'bullet' — a metal round: the cartridge itself, trailing its afterburn (see _bulletFor).
   const tint = color || 0xff8a1e;
   const rifle = /\bAR\b|Rifle|Sniper|Marksman|LMG|\bMG\b|Gatling|Anti-Materiel|Chain Gun|Mounted|Battle|Heavy/i.test((weapon && weapon.type) || '');
-  if (window.PVP_COMBAT_FX && window.PVP_COMBAT_FX.tracer === 'streak' && window.PVP_COMBAT_FX.buildStreak) return window.PVP_COMBAT_FX.buildStreak(tint, r, rifle);   // the thin warm-white tracer (combat-visuals.js); 'classic' keeps the cartridge below
+  if (window.PVP_COMBAT_FX && window.PVP_COMBAT_FX.tracer === 'streak' && window.PVP_COMBAT_FX.buildStreak) return window.PVP_COMBAT_FX.buildStreak(tint, r, rifle, window.PVP_COMBAT_FX.hot(weaponId));   // the thin warm-white tracer (combat-visuals.js); 'classic' keeps the cartridge below
   const p = _bulletFor(tint, r, rifle);
   const g = new THREE.Group();
   // local +Y is the flight direction (spawnLocalBullet turns it); the bullet's base sits behind the origin, its tip ahead
