@@ -934,7 +934,7 @@ function skinHitFX(kind, pos, onTarget, normal = null, b = null) {            //
 }
 // ...and the damage counter of a Hacker Pistol hit: green, scrambling digits for a quarter of a second, then the real number.
 // Whatever carries a hit look (a gun's skin, the grenade's, the axe's): its entry in _modelSkinLook, by the id the hit is reported under. The axe's combo moves are the axe's.
-const _LOOK_OF = { axe_upper: 'combat_axe', axe_airwhirl: 'combat_axe', axe_chop: 'combat_axe' };
+const _LOOK_OF = { axe_upper: 'combat_axe', axe_airwhirl: 'combat_axe', axe_chop: 'combat_axe', fists_uppercut: 'fists', fists_cross: 'fists' };
 // The style (a HIT_STYLES key) of the hit look the thing in your hand wears, or null; the skin id behind it; and the style of a skin id somebody else sent.
 function _hitKind(weaponId) { try { const L = weaponId && (_modelSkinLook[weaponId] || _modelSkinLook[_LOOK_OF[weaponId]]); return (L && HIT_STYLES[L.hit] && L.hit) || null; } catch (e) { return null; } }
 function _skinHitId(weaponId) { try { const wrap=wrapIdFor(weaponId);if(WEAPON_SKINS_BY_ID[wrap]?.blackout)return wrap;const L = weaponId && (_modelSkinLook[weaponId] || _modelSkinLook[_LOOK_OF[weaponId]]); return (L && (HIT_STYLES[L.hit] || L.finisher) && L.skinId) || null; } catch (e) { return null; } }

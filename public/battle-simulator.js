@@ -513,8 +513,8 @@
         if(a.dash)stepToward(bot,a.dx,a.dz,a.dash*dt/(a.duration/1000));
         if(elapsed>=a.delay)area(bot,new THREE.Vector3(bot.x,bot.y||0,bot.z),a.radius,a.damage,a.id,a.knock,a.launch,a.hits);
         if(elapsed>=a.duration)bot._simAction=null;
-      }else if(isMelee&&clock>=bot._simAttackAt&&d<=item.range+.35&&Math.abs((bot.y||0)-(enemy.y||0))<2&&hasLineOfSight(bot.x,bot.z,enemy.x,enemy.z)){
-        action(bot,item,{damage:item.damage,reach:item.range+.35,ms:Math.min(450,item.cooldown||450),delay:80},enemy);bot._simAttackAt=clock+(item.cooldown||500);
+      }else if(isMelee&&clock>=bot._simAttackAt&&d<=(item.botRange||item.range)+.35&&Math.abs((bot.y||0)-(enemy.y||0))<2&&hasLineOfSight(bot.x,bot.z,enemy.x,enemy.z)){
+        action(bot,item,{damage:item.damage,reach:(item.botRange||item.range)+.35,ms:Math.min(450,item.cooldown||450),delay:80},enemy);bot._simAttackAt=clock+(item.cooldown||500);
       }
     }
   }

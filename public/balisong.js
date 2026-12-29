@@ -136,7 +136,7 @@ function buildButterflyKnife() {
     if (driven > 0) driven--; else if (move) { const b = t + step; go(move, t, b, step, .06); t = b; if (t >= move.secs) rest(); } else { homeward(step); fade(step); show(); }
     flail += ((now_.B - lastB) / step * -.030 - flail) * Math.min(1, step * 14); lastB = now_.B; latch.rotation.x = Math.max(-1.25, Math.min(1.25, flail + .10));
   };
-  g._calm = () => { rest(); marks = 0; faint.fill(0); blur.visible = false; driven = drawn = looked = 0; blow = null; }; g._bali = [knife];
+  g._calm = () => { rest(); marks = 0; faint.fill(0); blur.visible = false; driven = drawn = looked = 0; blow = null; }; g._own = [knife];
   rest(); const home = V(BASE.x, BASE.y, BASE.z), turned = hand.rotation.clone(); g._hands = { rear: hand, front: hand, rearHome: home.clone(), frontHome: home.clone(), rearRot: turned, frontRot: turned.clone(), gripAt: home.clone(), single: true, pistolish: true }; addViewArms(g); { const shade = flesh.clone(); shade.color.setHex(0xa8a8a8); g.traverse(o => { if (o.isMesh && o.material === flesh) o.material = shade; }); }      // (it is held up to the lamp that lights whatever one holds)
   g._greebled = g._handDetailed = true; g.userData.realismDetailed = true; g.position.set(.10, -.12, -.20);
   hand.rotation.set(0, 0, 0); rememberRest(g); pose(); return g;      // (whoever sees it in somebody else's hands sees it point ahead)

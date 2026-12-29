@@ -1099,6 +1099,13 @@ const EVENT_SOUNDS = {
   // the balisong (balisong.js): a handle strikes the blade or the other handle; the whole of it goes through the air
   bali_snap: { db: -22, make: s => { s.clack(0, .9, 2500 + Math.random() * 500, .022); s.noise(.001, .012, .5, 'bandpass', 5200, 1.2, .0002, 1.6); s.noise(.016, .010, .22, 'bandpass', 3400, 1.4, .0003, 1.8); } },
   bali_air: { db: -31, make: s => { s.noise(0, .13, .5, 'bandpass', 1500, .8, .045, 1.2); s.noise(.01, .10, .3, 'highpass', 3600, .6, .04, 1.4); } },
+  // a cat's paw (cat-claws.js): the claws slide out, all of them or only one; they go through the air; they go down a wall, four at a time and never evenly; they catch in somebody's clothes
+  claw_out: { db: -27, make: s => { for (let i = 0; i < 5; i++) { const t = i * .014 + Math.random() * .006; s.noise(t, .010, .8, 'bandpass', 5200 + 700 * i, 3, .0004, .8); s.noise(t + .004, .016, .3, 'highpass', 7000, .7, .001, .6); } } },
+  claw_tick: { db: -30, make: s => { s.noise(0, .009, .9, 'bandpass', 5600, 3.2, .0004, .8); s.noise(.004, .018, .3, 'highpass', 7200, .7, .001, .6); } },
+  claw_rake: { db: -28, make: s => { s.noise(0, .13, .5, 'bandpass', 1300, .7, .035, .6); for (let i = 0; i < 4; i++) s.noise(.028 + i * .009, .075, .20, 'bandpass', 4200 + 900 * i, 5, .022, .9); } },
+  claw_whet: { db: -27, make: s => { for (let i = 0; i < 26; i++) { const t = i * .0088 + Math.random() * .004; s.noise(t, .012, (.25 + .5 * Math.random()) * Math.sin((i + 1) / 27 * Math.PI), 'bandpass', 3000 + 60 * i + 900 * Math.random(), 4, .0008, 1); } s.noise(0, .22, .22, 'bandpass', 5200, .8, .05, 1.2); } },
+  claw_wall: { db: -24, make: s => { for (let i = 0; i < 22; i++) { const t = i * .0072 + Math.random() * .004; s.noise(t, .011, .30 + .5 * Math.random(), 'bandpass', 2300 + 2600 * Math.random(), 2.4, .0006, 1.2); } s.noise(0, .17, .28, 'highpass', 3000, .6, .008, 1.4); s.noise(0, .10, .3, 'lowpass', 420, .7, .004, .8); } },
+  claw_hit: { db: -25, make: s => { for (let i = 0; i < 9; i++) s.noise(i * .0075 + Math.random() * .003, .010, .5 + .4 * Math.random(), 'bandpass', 1700 + 1500 * Math.random(), 1.8, .0005, 1); s.noise(.002, .075, .45, 'bandpass', 2600, .8, .004, 1.6); } },
   // antimatter (negative.js): everything is drawn in, higher and higher, and then there is a crack. anti_end: somebody is taken out by it, and it thunders. And the rifle that comes apart and shuts again
   anti_hit: { db: -18, on: 'boom', room: .2, make: s => {
     for (let i = 0; i < 9; i++) s.noise(i * .024, .036, .05 + .5 * (i / 8) ** 2, 'bandpass', 400 * 1.37 ** i, 1, .028, 0);

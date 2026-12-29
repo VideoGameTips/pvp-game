@@ -350,7 +350,7 @@ function botMoves(bot, T) {
   const sideways = speed => ({ x: -dz / l * bot.strafeDir * speed * dt, z: dx / l * bot.strafeDir * speed * dt });
   bot._kiting = false;
   if (target._phantom && !target.bait && bot.state !== 'cover') return botSearches(bot, T);
-  if (blade) return dist > (blade.range || 2) * 0.75 ? botStep(bot, target, 10.5, dt, T) : { x: 0, z: 0 };
+  if (blade) return dist > (blade.botRange || blade.range || 2) * 0.75 ? botStep(bot, target, 10.5, dt, T) : { x: 0, z: 0 };
   if (bot.state === 'cover') {
     const off = Math.hypot(bot.coverPt.x - bot.x, bot.coverPt.z - bot.z);
     if (off > 0.7) return botStep(bot, bot.coverPt, 10, dt);
@@ -490,7 +490,7 @@ let _botShotsOut = [];                   // this frame's shots, for the hitboxes
 // One with nothing but a blade (the last step of Gun Game, the turned of Infection) hits whoever it has reached.
 function botSwings(bot, T) {
   const { target, dist, now } = T;
-  if (target._phantom || dist > (bot._blade.range || 2) + 0.3 || now - bot.lastShot < 750 || !botShotClear(bot, target, bot.weaponId)) return;
+  if (target._phantom || dist > (bot._blade.botRange || bot._blade.range || 2) + 0.3 || now - bot.lastShot < 750 || !botShotClear(bot, target, bot.weaponId)) return;
   bot.lastShot = now;
   kickCharacter(remoteMeshes[bot.id]); playSoundEvent('melee_heavy', { volume: .5, minGap: 100, position: new THREE.Vector3(bot.x, 1, bot.z), remote: true });
   if (target.botRef) botCutsBot(bot, target.botRef, bot.weaponId, now);

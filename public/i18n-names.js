@@ -93,7 +93,7 @@
     'The Glazer': '糖霜左轮', 'Glazed AK': '糖霜 AK', 'Rocket Cruller': '火箭麻花', 'Glazed Uzi': '糖霜 Uzi', 'Powdered Pump': '糖粉喷子', 'Long John SR-X': '长条甜甜圈 SR-X', 'Sprinkle Vector': '彩糖 Vector', 'Glaze Launcher': '糖浆发射器',
     'Sprinkle Spinner': '彩糖转转', 'Creamline MP40': '奶油 MP40', 'Doughboy Shorty': '面团小子短管', 'Apex Pistols': '巅峰双枪', 'Bonebreaker': '碎骨者', 'Glass Fang': '玻璃獠牙', 'Lightsaber': '光剑', 'Refrigerator': '冰箱', 'NOPE': '不行',
     'Guillotine': '铡刀', 'Soul Harvester': '灵魂收割者', 'STOP Sign': '停车牌', 'Event Horizon': '黑洞边缘', 'Iron Jaws': '铁嘴', 'The Foundry': '铸造厂', 'Trash Can Lid': '垃圾桶盖', 'Limitless': '无限', 'Twin Knife': '双刀',
-    'THE HOLLOW KING': '空心之王', 'Trident': '三叉戟', 'Fist': '一只拳头', 'Butterfly Knife': '蝴蝶刀', 'Laser Katana': '激光武士刀', 'Frost Axe': '冰霜斧', 'Hacker Axe': '黑客斧', 'Sakura Katana': '樱花武士刀', 'Tidal Fang': '潮汐之牙',
+    'THE HOLLOW KING': '空心之王', 'Trident': '三叉戟', 'Fist': '一只拳头', 'Cat Claws': '猫爪', 'Cat Paws': '毛绒猫掌', 'Butterfly Knife': '蝴蝶刀', 'Laser Katana': '激光武士刀', 'Frost Axe': '冰霜斧', 'Hacker Axe': '黑客斧', 'Sakura Katana': '樱花武士刀', 'Tidal Fang': '潮汐之牙',
     'Ring King': '甜甜圈大王', 'Tactical Quack': '战术小鸭', 'Tactical Potato': '战术土豆', 'Band-Aid': '创可贴', 'Spider Mine': '蜘蛛雷', 'Stopwatch': '秒表', 'Hacker Grenade': '黑客手雷', 'MedPad': '医疗平板', 'Laptop': '笔记本电脑',
     'Fishing Rod': '钓鱼竿', 'Emergency Donuts': '急救甜甜圈', 'Spider': '蜘蛛', 'Eclipse Engine': '日食引擎',
   };

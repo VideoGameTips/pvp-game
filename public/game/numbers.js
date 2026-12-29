@@ -149,7 +149,7 @@ const MELEE_ITEMS = [
     ability: { name: 'Deflect',      cd: 4000, desc: '1s · reflect bullets · every hit blocked adds 0.1s', type: 'melee_deflect', duration: 1000, extendPerHit: 100, maxExtend: 2000 } },
   { id: 'baguette',   name: 'Baguette',   type: 'Melee',       damage: 28, range: 2.0, cooldown: 300,
     ability: { name: 'Eat It',       cd: 10000, desc: 'Munch the baguette · restore 40 HP', type: 'melee_eat', heal: 40 } },
-  { id: 'knife',      name: 'Knife',      type: 'Melee',       damage: 80, range: 1.6, cooldown: 380, speedMult: 2.0,
+  { id: 'knife',      name: 'Knife',      type: 'Melee',       damage: 80, range: 4, arc: .15, high: 2, botRange: 1.6, cooldown: 380, speedMult: 2.0,      // it reaches very far, to nearly either side of you and well above and below; in a bot's hand it is as it was (botRange)
     ability: { name: 'Backstab',  cd: 1250, desc: 'In the back: out at once, several at a time · elsewhere: a normal blow', type: 'melee_instakill' } },
   { id: 'chainsaw',   name: 'Chainsaw',   type: 'Heavy Melee', damage: 45, range: 1.9, cooldown: 150,
     ability: { name: 'Rev Up',       cd: 0, desc: 'HOLD E · +50% movement speed · 2.5× auto-swings · burns fuel', type: 'melee_revup', hold: true, autoMs: 60, fuelDrain: 12, moveBoost: 1.5 } },

@@ -1053,7 +1053,7 @@ function drawTallHands() {
   const model = activeSlot === 'melee' ? meleeModels[selectedMeleeIdx] : supportModels[selectedSupportIdx];
   const across = Math.max(.3, camera.aspect * .84), back = (1 - camera.aspect) * .16;
   for (const m of [model, model?._offHand]) {
-    if (!m?.visible) continue;
+    if (!m?.visible || m._placesItself) continue;
     const { x, y, z } = m.position, low = y - back * .5;                                    // (farther off is nearer the middle: as much lower)
     m.position.x = x * across; m.position.z = z - back;
     if (activeSlot === 'support' && !itemInspect) m.position.y = Math.min(low, -.17 + (low + .17) * .35);      // held out to be used, it stays under the crosshair

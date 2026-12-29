@@ -8643,7 +8643,7 @@
    "price": 350,
    "tier": "normal",
    "damage": 80,
-   "reachM": 1.6,
+   "reachM": 4,
    "swingMs": 380,
    "swingsPerSec": 2.632,
    "dps": 210.526,

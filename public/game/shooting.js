@@ -917,6 +917,7 @@ function updateMeleeSlam(dt) {
 function poseMeleeSlam() {
   const s = meleeSlam;
   if (!s) return;
+  if (s.model._slamFrame) { s.model._slamFrame(s.phase, s.t); return; }
   const ease = _easeK;
   const HI = { py: 0.16, pz: -0.10, rx: 1.38 }, LO = { py: -0.22, pz: -0.38, rx: -0.95 };
   let py = 0, pz = 0, rx = 0;
@@ -1254,10 +1255,11 @@ function updateChainsawFuel(dt) {
 
 // Plays the item's own swing animation (the one tryMelee runs) without a hit test: an ability that should LOOK like
 // something being swung -- Pan Clang, Homerun, Bonk, the cane's Yank, a knife's Backstab -- and had no animation.
-function playAbilitySwing(item) {
+function playAbilitySwing(item, as) {                        // as: the name of the blow, for hands that have a move of their own for it (cat-claws.js)
   if (activeSlot !== 'melee' || selectedMeleeIdx === null || batCrowdCharge || meleeSlam || meleeDash) return;
   const model = meleeModels[selectedMeleeIdx];
   if (!model || !model.visible) return;
   beginSwingAnim(model, MELEE_SWING[_meleeSwingId(selectedMeleeIdx)], item.cooldown, 0.7, 460);
+  if (as && model._comboFrame) { model._swingAs = as; meleeSwingDur = 400; model._comboFrame(as, 0); }
 }
 
