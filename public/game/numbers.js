@@ -149,7 +149,7 @@ const MELEE_ITEMS = [
     ability: { name: 'Deflect',      cd: 4000, desc: '1s · reflect bullets · every hit blocked adds 0.1s', type: 'melee_deflect', duration: 1000, extendPerHit: 100, maxExtend: 2000 } },
   { id: 'baguette',   name: 'Baguette',   type: 'Melee',       damage: 28, range: 2.0, cooldown: 300,
     ability: { name: 'Eat It',       cd: 10000, desc: 'Munch the baguette · restore 40 HP', type: 'melee_eat', heal: 40 } },
-  { id: 'knife',      name: 'Knife',      type: 'Melee',       damage: 80, range: 4, arc: .15, high: 2, botRange: 1.6, cooldown: 380, speedMult: 2.0,      // it reaches very far, to nearly either side of you and well above and below; in a bot's hand it is as it was (botRange)
+  { id: 'knife',      name: 'Knife',      type: 'Melee',       damage: 80, range: 4, arc: .15, high: 2, botRange: 1.6, cooldown: 380,      // it reaches very far, to nearly either side of you and well above and below; in a bot's hand it is as it was (botRange)
     ability: { name: 'Backstab',  cd: 1250, desc: 'In the back: out at once, several at a time · elsewhere: a normal blow', type: 'melee_instakill' } },
   { id: 'chainsaw',   name: 'Chainsaw',   type: 'Heavy Melee', damage: 45, range: 1.9, cooldown: 150,
     ability: { name: 'Rev Up',       cd: 0, desc: 'HOLD E · +50% movement speed · 2.5× auto-swings · burns fuel', type: 'melee_revup', hold: true, autoMs: 60, fuelDrain: 12, moveBoost: 1.5 } },
@@ -171,7 +171,7 @@ const MELEE_ITEMS = [
     ability: { name: 'Vault Pry',    cd: 7000,  desc: 'Movement only · vault forward and up', type: 'melee_mobility', speed: 18, up: 8, color: 0xccaa66 } },
   { id: 'fire_axe', archived: true,   name: 'Fire Axe',   type: 'Heavy Melee',   damage: 85, range: 2.0, cooldown: 950,
     ability: { name: 'Hellfire Swing', cd: 13000, desc: 'AOE flame swing · 4 m · 90 dmg + burn', type: 'melee_slam', radius: 4, damage: 90, leap: 13, leapForward: 4, dive: 28 } },
-  { id: 'nunchucks', archived: true,  name: 'Nunchucks',  type: 'Melee',         damage: 22, range: 1.9, cooldown: 180, speedMult: 1.7,
+  { id: 'nunchucks', archived: true,  name: 'Nunchucks',  type: 'Melee',         damage: 22, range: 1.9, cooldown: 180,
     ability: { name: 'Combo Frenzy', cd: 10000, desc: '2 s · ×2 swing speed · ×1.5 dmg', type: 'melee_revup', duration: 2000, autoMs: 100, lunge: 0.7 } },
   { id: 'umbrella', archived: true,   name: 'Umbrella',   type: 'Shield',        damage: 18, range: 1.8, cooldown: 600, shield: true,
     ability: { name: 'Gust Hop', cd: 9000,  desc: 'Movement only · floaty hop + side drift', type: 'melee_mobility', speed: 12, side: 8, up: 10, color: 0xaaccff } },
@@ -198,7 +198,7 @@ const MELEE_ITEMS = [
     healOnHit: 20, // heals 20 HP per landed swing
     ability: { name: 'Blood Frenzy', cd: 12000, desc: '4 s · double lifesteal (40/hit)', type: 'melee_revup', duration: 4000, lifestealMult: 2, autoMs: 150, lunge: 0.9 } },
   // ── The Classic ──────────────────────────────────────────────────────────
-  { id: 'fists',      name: 'Fists',      type: 'Boxing', damage: 50, range: 2.2, cooldown: 1000 / 3, hitboxRadius: .65, speedMult: 1.6,
+  { id: 'fists',      name: 'Fists',      type: 'Boxing', damage: 50, range: 2.2, cooldown: 1000 / 3, hitboxRadius: .65,
     dual: true, // two separate fists, thrown alternately — not one box sliding sideways
     ability: { name: 'Boxing Combo', cd: 1500, desc: 'E uppercut · E rising cross · E ground pound', type: 'melee_uppercut', damage: 50, up: 8.5, hop: 3.5, reach: 2.6, popVel: 9, color: 0xffd9a0,
       radius: 3.4, slamDamage: 60, leap: 12, leapForward: 3, dive: 28,
@@ -211,7 +211,7 @@ const MELEE_ITEMS = [
     plainAbility: { name: 'Uppercut', cd: 6000, desc: 'Rising punch · launches you up · 50 dmg and a pop-up if it lands', type: 'melee_uppercut', damage: 50, up: 8.5, hop: 3.5, reach: 2.6, popVel: 9, color: 0xffd9a0 } },
   // ── 🪖 ADMIN MELEES (locked behind unlock codes) ─────────────────────────
   // ── 🆕 More melees — batch 4 ─────────────────────────────────────────────
-  { id: 'brass_knuckles', name: 'Brass Knuckles', type: 'Punch',     damage: 28, range: 1.5, cooldown: 200, speedMult: 1.6,
+  { id: 'brass_knuckles', name: 'Brass Knuckles', type: 'Punch',     damage: 28, range: 1.5, cooldown: 200,
     dual: true,
     ability: { name: 'Shoulder Rush', cd: 8000, desc: 'Dash ram · 4.5 m · 45 dmg', type: 'melee_charge', distance: 4.5, damage: 45 } },
   { id: 'hatchet',        name: 'Hatchet',        type: 'Throwable Melee', damage: 50, range: 1.9, cooldown: 480,
@@ -243,7 +243,7 @@ const MELEE_ITEMS = [
     lifestealOnHit: 10,
     ability: { name: 'Butcher',    cd: 10000, desc: '3 s · auto-chop, charging forward · double lifesteal', type: 'melee_revup', duration: 3000, lifestealMult: 2, autoMs: 190, lunge: 1.3 } },
   // ── 🌌 SCI-FI P2W MELEES ──────────────────────────────────────────────────
-  { id: 'phase_blade', archived: true,   name: 'Phase Blade',     type: 'Phasing Melee',  damage: 90, range: 2.6, cooldown: 380, speedMult: 1.4, doubleJump: true,
+  { id: 'phase_blade', archived: true,   name: 'Phase Blade',     type: 'Phasing Melee',  damage: 90, range: 2.6, cooldown: 380, doubleJump: true,
     ability: { name: 'Ghost Dash', cd: 9000,  desc: 'Dash 7 m through enemies · 110 dmg', type: 'melee_lunge', distance: 7, damage: 110 } },
   { id: 'gravity_hammer', archived: true,name: 'Gravity Hammer',  type: 'Heavy AOE',      damage: 110, range: 2.3, cooldown: 700, doubleJump: true,
     aoeOnSwing: 3.5,
@@ -251,7 +251,7 @@ const MELEE_ITEMS = [
   { id: 'volt_whip', archived: true,     name: 'Volt Whip',       type: 'Long Electric',  damage: 50, range: 4.0, cooldown: 420,
     chainOnHit: { radius: 3.0, mult: 0.6 },
     ability: { name: 'Thunder Lash', cd: 11000, desc: '3 s spin · chain electric hits', type: 'melee_spin', duration: 3000 } },
-  { id: 'karambit',   name: 'Karambit',     type: 'Admin · Combat Knife', damage: 80, range: 1.6, cooldown: 200, speedMult: 1.8,
+  { id: 'karambit',   name: 'Karambit',     type: 'Admin · Combat Knife', damage: 80, range: 1.6, cooldown: 200,
     adminItem: true,
     ability: { name: 'Stealth Stab', cd: 1250,  desc: 'In the back: out at once, several at a time · elsewhere: a normal blow', type: 'melee_instakill' } },
   { id: 'bayonet',    name: 'Trench Bayonet', type: 'Admin · Reach Knife', damage: 100, range: 3.0, cooldown: 320,
@@ -260,21 +260,21 @@ const MELEE_ITEMS = [
   { id: 'tomahawk',   name: 'Tactical Tomahawk', type: 'Admin · Throwable Axe', damage: 120, range: 2.0, cooldown: 700,
     adminItem: true,
     ability: { name: 'Throw Tomahawk', cd: 11000, desc: 'Hurl · 180 dmg · weapon gone until CD', type: 'melee_throw' } },
-  { id: 'ots04',      name: 'OTs-04 Bayonet', type: 'Admin · Spetsnaz Blade', damage: 90, range: 1.8, cooldown: 240, speedMult: 1.7,
+  { id: 'ots04',      name: 'OTs-04 Bayonet', type: 'Admin · Spetsnaz Blade', damage: 90, range: 1.8, cooldown: 240,
     adminItem: true,
     ability: { name: 'Spetsnaz Combo', cd: 8000,  desc: '3 s · auto-stab combo, lunging forward', type: 'melee_revup', duration: 3000, autoMs: 120, lunge: 0.8 } },
   { id: 'garrote',    name: 'Spec-Ops Garrote', type: 'Admin · Silent Kill', damage: 9999, range: 1.5, cooldown: 1200,
     adminItem: true,
     ability: { name: 'Lights Out',   cd: 16000, desc: '5 s · all hits instakill', type: 'melee_revup', duration: 5000, autoMs: 240, lunge: 0.8 } },
-  { id: 'scythe', name: 'Scythe', type: 'Movement Reaper', damage: 58, range: 2.7, cooldown: 560, speedMult: 1.35,
+  { id: 'scythe', name: 'Scythe', type: 'Movement Reaper', damage: 58, range: 2.7, cooldown: 560,
     // Reap Dash goes where you are pointing, up and down included, and covers twice what it did (about 13 m, now 26).
     ability: { name: 'Reap Dash', cd: 4200, desc: 'Movement dash · twice as far · goes where you aim, up included', type: 'melee_mobility', speed: 30, side: 0, up: 3.5, color: 0x99ffe8, aimDash: true, distance: 26, dashTime: 0.42 } },
   // Meteor Hammer: the weighted-chain weapon of old China, flung rather than swung. At a person it wraps and reels
   // them in; at a wall, a ceiling or the floor it bites, and the chain hauls YOU there.
-  { id: 'chain_hammer', name: 'Chain Maul', type: 'Chain Melee', damage: 85, range: 10, cooldown: 1100, speedMult: 1.1,
+  { id: 'chain_hammer', name: 'Chain Maul', type: 'Chain Melee', damage: 85, range: 10, cooldown: 1100,
     ability: { name: 'Meteor Hammer', cd: 7000, desc: 'Fling the weight 12 m: hit a person and they are reeled in (60 dmg); hit a surface and the chain hauls you there', type: 'melee_meteor', range: 12, damage: 60, pull: 24, root: 900, color: 0xffcc66 } },
   // Trowel: a light chop, and one ability: a line of bricks (public/trowel-wall.js). Cover, a climb, a blocked doorway, an escape.
-  { id: 'trowel', name: 'Trowel', type: 'Builder Melee', damage: 40, range: 1.8, cooldown: 420, speedMult: 1.1,
+  { id: 'trowel', name: 'Trowel', type: 'Builder Melee', damage: 40, range: 1.8, cooldown: 420,
     ability: { name: 'Brick Wall', cd: 9000, desc: 'Throw up a line of bricks in front of you: cover, something to climb on, a blocked doorway, an escape', type: 'melee_wall' } },
 ];
 // The eight with a chain: `ability` is the combo while combo mode is on, and `plainAbility` (what they had before) when it is off.

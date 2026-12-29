@@ -1070,10 +1070,9 @@ function updateGrappleRide(dt) {
   return true;
 }
 
+// A melee weapon in your hands does not make you any quicker (it used to: one and a half times, the knife twice). Only a motor that is revved up does.
 function equippedMeleeMoveMult(item) {
-  const normal = item?.speedMult || 1.5;
-  if (meleeAbilityBuff?.type !== 'revup') return normal;
-  if (!meleeAbilityBuff.hold) return 3.0;
-  return normal * (chainsawFuel > 0 ? (item?.ability?.moveBoost ?? 1) : 1);
+  if (meleeAbilityBuff?.type !== 'revup') return 1;
+  return meleeAbilityBuff.hold ? (chainsawFuel > 0 ? (item?.ability?.moveBoost ?? 1) : 1) : 3;
 }
 

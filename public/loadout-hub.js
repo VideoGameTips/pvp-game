@@ -300,11 +300,10 @@ function balancedGunScore(w) {
 function balancedMeleeScore(m) {
   const dps = (m.damage || 0) * (1000 / Math.max(120, m.cooldown || 450));
   const range = _rankClamp((m.range || 1.5) / 2.2, 0.6, 1.9);
-  const speed = _rankClamp(m.speedMult || 1, 0.9, 2.2);
   const traits = (m.shield ? 26 : 0) + (m.doubleJump ? 24 : 0) + (m.aoeOnSwing ? 22 : 0) +
     (m.healOnHit || m.lifestealOnHit ? 20 : 0) + (m.chainOnHit ? 16 : 0) +
     (m.launchOnHit ? 12 : 0) + (m.bleedOnHit || m.burnOnHit ? 14 : 0);
-  return Math.round(dps * 0.58 + range * 32 + speed * 34 + abilityValue(m.ability) + traits);
+  return Math.round(dps * 0.58 + range * 32 + 34 + abilityValue(m.ability) + traits);
 }
 function balancedUtilityScore(u) {
   const uses = Math.max(1, u.uses || 1);

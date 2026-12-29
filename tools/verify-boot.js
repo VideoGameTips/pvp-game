@@ -5481,7 +5481,7 @@ if (ok && (process.argv.includes('--stats') || process.argv.includes('--dump-sta
         melees.push({
           id: m.id, name: m.name, type: m.type, archived: !!m.archived, ...shop(m),
           damage: m.damage, reachM: m.range, swingMs: m.cooldown, swingsPerSec: m.cooldown ? r3(1000 / m.cooldown) : null,
-          dps: m.cooldown ? r3(m.damage * 1000 / m.cooldown) : null, speedMult: m.speedMult || 1,
+          dps: m.cooldown ? r3(m.damage * 1000 / m.cooldown) : null,
           ability: ab ? { name: ab.name, desc: ab.desc || '', cooldownSec: r3(abilityCooldownFor(m, ab) / 1000), steps: stepsOf(ab) } : null,
           defaultAbility: (plain && ab !== plain) ? { name: plain.name, desc: plain.desc || '' } : null,       // (only while combos are not archived)
         });

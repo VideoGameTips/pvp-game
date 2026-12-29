@@ -790,7 +790,7 @@ function cleanKillTags(tags) {
 const FREE_WEAPONS = new Set([
   'ak20', 'sg8',          // primaries
   'pistol', 'flare',      // secondaries
-  'fists', 'frying_pan',  // melees (knife is 2× speed + 80 dmg = nasty, NOT free)
+  'fists', 'frying_pan',  // melees (the knife reaches far and hits for 80: not free)
   'frag', 'medkit',       // utilities
 ]);
 
