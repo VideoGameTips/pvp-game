@@ -2783,7 +2783,7 @@
   },
   {
    "id": "amr",
-   "name": "Anti-Material Rifle",
+   "name": "Anti-Materiel Rifle",
    "type": "Heavy Sniper",
    "slot": "primary",
    "archived": true,
@@ -8650,7 +8650,7 @@
    "speedMult": 2,
    "ability": {
     "name": "Backstab",
-    "desc": "A normal stab · 999 damage from behind, 80 from the front · no automatic movement",
+    "desc": "In the back: out at once, several at a time · elsewhere: a normal blow",
     "cooldownSec": 1.5,
     "steps": null
    },

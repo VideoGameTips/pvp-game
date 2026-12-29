@@ -462,9 +462,6 @@ const USE_TRACKS = {
     beats: [[.40, 'whoosh']] },
   // a knife thrown with the wrist
   flick: { ms: 380, lift: [.10, .92], keys: [_U(.30, [.03, .06, .08], [.5, 0, .4]), _U(.50, [-.02, -.04, -.20], [-.5, .1, -.4]), _U(.72, [0, 0, -.04], [-.1, 0, -.1])], beats: [[.50, 'whoosh']] },
-  // a stab: drawn back, then thrust
-  stab: { ms: 460, lift: [.10, .92], keys: [_U(.28, [.03, .03, .12], [.4, -.2, .2]), _U(.42, [-.03, -.03, -.34], [-.5, 0, -.1]), _U(.62, [-.03, -.03, -.32], [-.5, 0, -.1]), _U(.82, [0, 0, -.04], [-.05, 0, 0])],
-    beats: [[.40, 'whoosh']] },
 };
 const SUPPORT_USE_KIND = {
   medkit: 'open', stim: 'inject', vampire_syringe: 'inject', adrenaline: 'injectX', berserker_serum: 'injectX',
@@ -475,7 +472,7 @@ const SUPPORT_USE_KIND = {
   hamburger: 'eat',
 };
 function supportUseKind(item) { return (item && SUPPORT_USE_KIND[item.baseId || item.id]) || 'device'; }
-const USE_KINDS_READY = new Set(['open', 'inject', 'injectX', 'pin', 'toss', 'plant', 'pop', 'eat', 'device', 'throw', 'flick', 'stab', 'kick']);       // the kinds that are switched on (the others are written, but still being tuned to show in view)
+const USE_KINDS_READY = new Set(['open', 'inject', 'injectX', 'pin', 'toss', 'plant', 'pop', 'eat', 'device', 'throw', 'flick', 'kick']);       // the kinds that are switched on (the others are written, but still being tuned to show in view)
 const _USE_PARTS = ['_lid', '_plunger', '_rod', '_liquid', '_pin', '_bandage'];
 let useAnim = null;       // { model, slot, item, kind, T, ms, t0, base, baseRot, baseScale, order, beat, hidden, snap, epoch }
 function _useSound(name) {

@@ -575,11 +575,11 @@ function meleeFoes(range) {
 const STAB = { out: 60, until: 300, misses: 420, hits: 680 };                    // milliseconds: from when to when it stabs whoever it meets, and how long all of it takes
 let backstab = null, stabAsked = 0;                                              // { item, at, until, done: who has had it, id }; and when one was asked for that could not be made yet
 const mayStab = (item, now) => equipReady() && now - lastMelee >= item.cooldown && !(meleeSwingT < 1 && meleeModels[selectedMeleeIdx]?._swingAs);
-// Asked for in the middle of a cut, or while the knife is coming out, it comes right after that
+// Asked for in the middle of a cut, it comes right after it
 function askedStab(now) {
   if (!stabAsked) return false; const item = equippedMeleeItem();
   if (now - stabAsked > 600 || isDead || activeSlot !== 'melee' || item?.ability?.type !== 'melee_instakill') { stabAsked = 0; return false; }
-  if (!mayStab(item, now)) return false; stabAsked = 0; activateMeleeAbility(); return true;
+  if (!mayStab(item, now)) return false; stabAsked = 0; activateAbility(); return true;                                  // (with all that may stand in its way: frozen by now, dead, the match over)
 }
 function startBackstab(item, now, found = false) {                                // found: a click, and there is a back
   const model = meleeModels[selectedMeleeIdx];

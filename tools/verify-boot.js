@@ -6323,7 +6323,7 @@ if (ok && process.argv.includes('--useanim')) {
     // every kind that is switched on, on a real model of its own: it moves the item, and when it is over (or cut short) the item is exactly where it was
     {
       const kinds = [['support', 'inject', 'stim'], ['support', 'injectX', 'adrenaline'], ['support', 'pin', 'smoke'], ['support', 'toss', 'blink_pearl'], ['support', 'plant', 'land_mine'],
-        ['support', 'pop', 'confetti_cannon'], ['support', 'eat', 'hamburger'], ['melee', 'eat', 'baguette'], ['melee', 'throw', 'spear'], ['melee', 'stab', 'knife']];
+        ['support', 'pop', 'confetti_cannon'], ['support', 'eat', 'hamburger'], ['melee', 'eat', 'baguette'], ['melee', 'throw', 'spear']];
       const dev = SUPPORT_ITEMS.find(i => !i.archived && !i.adminItem && supportUseKind(i) === 'device');
       if (dev) kinds.push(['support', 'device', dev.id]);
       const keep = { started: gameStarted, dead: isDead, slot: activeSlot, sup: selectedSupportIdx, mel: selectedMeleeIdx, eq: _equip, swing: meleeSwingT };
@@ -6367,8 +6367,8 @@ if (ok && process.argv.includes('--useanim')) {
     const bad = [], keep = { start: startUseAnim, thrown: axeThrown, spears: spearsLeft, buff: meleeAbilityBuff }; let began = '';
     startUseAnim = (slot, item, kind) => { began = slot + ' ' + kind; return 0; };
     try {
-      for (const [type, kind] of [['melee_eat', 'eat'], ['melee_throw', 'throw'], ['melee_instakill', 'stab']]) {
-        const item = MELEE_ITEMS.find(m => m.ability?.type === type && m.id !== 'knife'); began = ''; axeThrown = false; spearsLeft = 5;
+      for (const [type, kind] of [['melee_eat', 'eat'], ['melee_throw', 'throw']]) {
+        const item = MELEE_ITEMS.find(m => m.ability?.type === type); began = ''; axeThrown = false; spearsLeft = 5;
         if (item) MELEE_ABILITIES[type](item, item.ability, Date.now());
         if (began !== 'melee ' + kind) bad.push(type + ' should start the ' + kind + ' animation, got "' + began + '"');
       }
