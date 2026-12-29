@@ -19,6 +19,8 @@ const HOLDS = {
   },
 };
 const SHOULDERS_IN = { arm: [-0.040, 0.04], sup: [0.070, 0.07] };       // and the shoulders come in and forward that much (metres): the arms are short
+// Somebody stabs a back (FINISHER_MOVES.backstab): the arm with the knife goes out straight, stays in for as long as the body stands, and comes back. In seconds; arm and grip as above
+const STAB_ARM = { secs: .66, out: .07, back: .24, arm: [-1.50, -0.38, 0, -0.10], grip: [1.60, 0.03, -0.38], reach: .10 };
 const _gunBox = new THREE.Box3();
 function holdWeapon(mesh, gun) {
   gun.updateMatrixWorld(true); _gunBox.setFromObject(gun);
@@ -289,7 +291,7 @@ function animateCharacterMesh(mesh, dt, crouchTo = 0, slideTo = 0, jumpTo = 0, a
   // ── Arms ──
   // Something that needs two hands keeps both on it. Something held in one leaves the other free to swing, go up in a jump and balance a slide.
   const carry = r.holdsGun ? r.carry || 'two' : 'none', using = Math.max(rk, _in01(r.aimHold * 2.5)), up = ease('up', r.holdsGun && r.aimHold > 0 ? 1 - rk : 0, 16);
-  let liftL = 0, liftR = 0, inL = 0, inR = 0;
+  let liftL = 0, liftR = 0, inL = 0, inR = 0, thrust = 0;
   const free = (arm, elbow, i, mix) => {
     const out = i ? 1 : -1, a = limb('arm', i, gait('arm', i) * swing, i ? -0.62 : gait('arm', i) * swing), e = limb('elbow', i, gait('elbow', i), i ? -0.95 : gait('elbow', i));
     let z = _mix(out * (0.04 + 0.08 * rw) * blend, out * 0.14, crc);
@@ -310,6 +312,10 @@ function animateCharacterMesh(mesh, dt, crouchTo = 0, slideTo = 0, jumpTo = 0, a
     armR.rotation.set(k('arm', 0) + arms + joltR, k('arm', 1), k('arm', 2)); r.elbowR.rotation.set(k('arm', 3), 0, 0);
     armL.rotation.set(sup(0) + arms + joltL, sup(1), sup(2)); r.elbowL.rotation.set(sup(3), 0, 0);
     r.gripR.rotation.set(k('grip', 0), k('grip', 1), k('grip', 2)); inL = inR = 1;
+    if (r.stab > 0) {
+      const S = STAB_ARM, n = Math.min(_in01((S.secs - r.stab) / S.out), _in01(r.stab / S.back)), to = (o, [x, y, z]) => o.rotation.set(_mix(o.rotation.x, x, n), _mix(o.rotation.y, y, n), _mix(o.rotation.z, z, n));
+      to(armR, S.arm); to(r.gripR, S.grip); r.elbowR.rotation.x = _mix(r.elbowR.rotation.x, S.arm[3], n); thrust = n * S.reach; r.stab -= dt;
+    }
     if (carry === 'one') {
       const mix = Math.max(blend * (1 - ck), jj, landing, crc) * (1 - rk);
       liftL = free(armL, r.elbowL, 0, mix); inL -= mix;
@@ -337,7 +343,7 @@ function animateCharacterMesh(mesh, dt, crouchTo = 0, slideTo = 0, jumpTo = 0, a
   }
   armL.position.y += liftL; armR.position.y += liftR;
   armL.position.x = -BODY.shoulderHalf + SHOULDERS_IN.sup[0] * inL; armL.position.z += SHOULDERS_IN.sup[1] * inL;
-  armR.position.x = BODY.shoulderHalf + SHOULDERS_IN.arm[0] * inR; armR.position.z += SHOULDERS_IN.arm[1] * inR;
+  armR.position.x = BODY.shoulderHalf + SHOULDERS_IN.arm[0] * inR; armR.position.z += SHOULDERS_IN.arm[1] * inR + thrust;
   const headUp = sl * (1 - jump);
   if (headUp > 0.001) clearSlideHead(r, headUp);
   if (sl > 0.4) slideHand(r, _in01((sl - 0.4) / 0.6) * (1 - jump) * (r.holdsGun && carry !== 'fists' ? 1 - rk : 1));

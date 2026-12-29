@@ -2105,6 +2105,11 @@ Object.assign(SKIN_FX, {
   srx_light50:          { sound: _fxS('crack', .74, .30, 0, 0, { action:'bolt', tail:1.70 }) },   // a .50: bigger and longer than anything else on the SR-X
 
   // ── Objects: their own sound, and a reload for what they actually run on ──
+  // the magazine drops out, and the rifle shuts and is an AMR; the next one comes with seven drops in it, and all of it turns round again (the rifle does that itself, looks-skins.js)
+  srx_antimatter: { sound: _fxS('anti', .70, .30, 150, 34, { action:'bolt', tail:1.5 }), inspectMs: 3600, inspectOwnRoll: true,
+    inspect: [K(.16,{px:-.15,py:.060,pz:-.22,rx:.10,ry:1.16,rz:.05,hx:-.05,hy:-.34,hz:.10}), K(.50,{px:-.15,py:.055,pz:-.22,rx:.14,ry:1.36,rz:.02,hx:-.05,hy:-.34,hz:.10}), K(.84,{px:-.15,py:.060,pz:-.22,rx:.08,ry:1.12,rz:.05,hx:-.05,hy:-.34,hz:.10}), K(1,{})],
+    reload: { ..._fxR([K(.10,{px:-.05,py:.035,pz:-.05,rx:.10,ry:.34,rz:-.10}), K(.20,{px:-.085,py:.075,pz:-.09,rx:.18,ry:.60,rz:-.20,hx:0,hy:-.02,hz:.08}), K(.34,{px:-.085,py:.075,pz:-.09,rx:.18,ry:.60,rz:-.20,hx:0,hy:-.24,hz:.12}), K(.46,{px:-.085,py:.070,pz:-.09,rx:.18,ry:.60,rz:-.20,hx:0,hy:-.24,hz:.12}), K(.59,{px:-.085,py:.078,pz:-.09,rx:.18,ry:.60,rz:-.20,hx:0,hy:-.075,hz:.115}),
+      K(.67,{px:-.085,py:.084,pz:-.09,rx:.20,ry:.60,rz:-.20,hx:0,hy:-.075,hz:.115}), K(.86,{px:-.05,py:.045,pz:-.05,rx:.08,ry:.34,rz:-.08}), K(1,{})], [], [[.15,'slideout'],[.585,'snapin'],[.72,'clack']], 'clack'), freePose: true } },
   // six little melons, two by two, and the drum turns on with each (the cannon does that itself, looks-skins.js)
   grenade_launcher_watermelon: { sound: _fxS('melon', .46, .24, 205, 60),
     reload: { ..._fxR([K(.07,{px:-.03,py:.03,ry:.2,rz:.06}), K(.15,{px:-.075,py:.060,pz:-.045,rx:.15,ry:.46,rz:.15,hx:.02,hy:-.10,hz:.10}), K(.26,{px:-.075,py:.060,pz:-.045,rx:.15,ry:.46,rz:.15,hx:.05,hy:.05,hz:.20}), K(.36,{px:-.075,py:.060,pz:-.045,rx:.15,ry:.46,rz:.15,hx:.01,hy:-.13,hz:.13}), K(.47,{px:-.075,py:.060,pz:-.045,rx:.15,ry:.46,rz:.15,hx:.05,hy:.05,hz:.20}),

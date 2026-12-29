@@ -474,6 +474,7 @@ function beginSwingAnim(model, prof, cd, share, longest) {
   meleeSwingDur = prof ? Math.min(prof.ms, cd * 0.95) : Math.min(cd * share, longest);
   meleeSwingT = 0;
   if (!model) return;
+  model._swingAs = null;
   if (meleeSwingType === 'punch') model._punchLeft = !model._punchLeft;
   else if (prof?.alt) model._swingSide = (model._swingSide || 1) * -1;
   else if (meleeSwingType === 'slash') model._slashSide = (model._slashSide || 1) * -1;
@@ -503,8 +504,9 @@ function tryMelee() {
   const isSaw = (item.baseId || item.id) === 'chainsaw';
   const effectiveCooldown = !revving ? item.cooldown * (modeRules().tempo?.() ?? 1) : isSaw ? (item.ability?.autoMs || 15) : (item.ability?.autoMs || 150);
   const late = now - lastMelee - effectiveCooldown;
-  if (late < 0) return;
+  if (late < 0 || askedStab(now)) return;
   lastMelee = (shooting || revving) && late <= frameGap ? now - late : now;      // (held down, it keeps time whatever the frame rate: see tryShoot)
+  if ((item.baseId || item.id) === 'knife' && isKnifeBackstabTarget(meleeTarget(item.range)?.mesh)) { startBackstab(item, now, true); return; }      // a back before you: stab it
   window.PVP_BLACKOUT?.slash(item.baseId||item.id);
   // The sound follows the base weapon, not the skin (whose id equippedMeleeItem() hands back): a skin is a new coat of paint, and a chainsaw
   // painted as pruning shears still sounds like a chainsaw.
@@ -549,9 +551,9 @@ function tryMelee() {
 }
 
 // Who a swing lands on: of everybody within its reach, in front of you, on your storey and not behind a wall, the one nearest the crosshair.
-function meleeTarget(range) {
-  const me = camera.position, forward = new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion).normalize();
-  let best = null, bestDot = 0.55;
+const meleeTarget = range => meleeFoes(range)[0] || null;
+function meleeFoes(range) {
+  const me = camera.position, forward = new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion).normalize(), found = [];
   for (const pid in remoteMeshes) {
     const mesh = remoteMeshes[pid], size = mesh._bodyScale || 1;
     if ((!mesh.visible && !mesh._ragdoll) || players[pid]?.dead || friendlyFireBlocked(pid, myId)) continue;
@@ -560,10 +562,49 @@ function meleeTarget(range) {
     const under = me.y - 1.65 - (mesh.position.y + 1.8 * size), over = mesh.position.y - (me.y + 0.15);   // the gap between your feet and their head, their feet and yours
     if (under > 1 || over > 1) continue;
     const dot = dist < 0.05 ? 1 : forward.dot(dir.divideScalar(dist));
-    if (dot < bestDot || !canSeeBody(mesh)) continue;
-    best = { pid, mesh, dir }; bestDot = dot;
+    if (dot < .55 || !canSeeBody(mesh)) continue;
+    found.push({ pid, mesh, dir, dot });
   }
-  return best;
+  return found.sort((a, b) => b.dot - a.dot);
+}
+
+// ── 🔪 The backstab, the way RIVALS has it ───────────────────────────────────────────────────────────────────
+// Not a cut that happens to be worth 999, but a stab of its own: the arm goes out straight and stays out for a blink, and whoever is within its reach by then is stabbed, all of them, each of them once. In the back it is the
+// end of them: the knife stays in, they stand there stiff, and when it is drawn out they go down (FINISHER_MOVES.backstab). Anywhere else it does what the blade does. It is what the ability does, and what a click does when
+// it finds a back before it. Nobody is moved or turned by it.
+const STAB = { out: 60, until: 300, misses: 420, hits: 680 };                    // milliseconds: from when to when it stabs whoever it meets, and how long all of it takes
+let backstab = null, stabAsked = 0;                                              // { item, at, until, done: who has had it, id }; and when one was asked for that could not be made yet
+const mayStab = (item, now) => equipReady() && now - lastMelee >= item.cooldown && !(meleeSwingT < 1 && meleeModels[selectedMeleeIdx]?._swingAs);
+// Asked for in the middle of a cut, it comes right after it
+function askedStab(now) {
+  if (!stabAsked) return false; const item = equippedMeleeItem();
+  if (now - stabAsked > 600 || isDead || activeSlot !== 'melee' || item?.ability?.type !== 'melee_instakill') { stabAsked = 0; return false; }
+  if (!mayStab(item, now)) return false; stabAsked = 0; activateAbility(); return true;                                  // (with all that may stand in its way: frozen by now, dead, the match over)
+}
+function startBackstab(item, now, found = false) {                                // found: a click, and there is a back
+  const model = meleeModels[selectedMeleeIdx];
+  lastMelee = now + STAB.misses - item.cooldown;                                 // (the next blow when this one is over)
+  playSoundEvent('melee_blade', { volume: 1, minGap: 80 });
+  beginSwingAnim(model, MELEE_SWING.stab, STAB.misses / .95, 1, STAB.misses); meleeSwingType = 'stab';
+  if (model) { model._swingAs = 'stab'; model._onSwing?.({ revving: false, sawDry: false }); }
+  backstab = { item, at: found ? now : now + STAB.out, until: now + STAB.until, done: new Set(), id: `melee_${myId}_${now}` };
+  window.PVP_BLACKOUT?.slash(item.baseId || item.id); window.PVP_TROWEL?.struck(item.baseId || item.id, item.range);
+  updateBackstab();
+}
+function updateBackstab() {
+  const s = backstab, now = Date.now(); if (!s) { askedStab(now); return; }
+  if (isDead || activeSlot !== 'melee' || equippedMeleeItem()?.id !== s.item.id || now > s.until) { backstab = null; return; }
+  if (now < s.at) return;
+  const model = meleeModels[selectedMeleeIdx]; let inBack = false;
+  for (const { pid, mesh } of meleeFoes(s.item.range)) {
+    if (s.done.has(pid)) continue; s.done.add(pid);
+    const at = mesh.position.clone(), back = isKnifeBackstabTarget(mesh); at.y += (back ? 1.25 : 1) * (mesh._bodyScale || 1); inBack ||= back;
+    playSoundEvent('melee_impact', { material: 'blade', volume: back ? 1.15 : .95, minGap: 40 });
+    strikeFoe({ pid, mesh, at }, s.id, back ? 'knife_instakill' : (s.item.baseId || s.item.id) === 'knife' ? 'knife' : s.item.id);
+  }
+  if (!inBack || !model || model._swingAs === 'backstab') return;
+  // it stays in: the same stab goes on, only longer
+  const gone = Math.min(1, meleeSwingT) * meleeSwingDur; model._swingAs = 'backstab'; meleeSwingDur = STAB.hits; meleeSwingT = Math.min(.9, gone / STAB.hits); lastMelee += STAB.hits - STAB.misses; flashScreen('rgba(255,0,0,0.22)', 220);
 }
 // The part of a melee swing that finds and hurts the target. Returns where it landed, or null for a miss (which leaves no flash).
 function meleeStrikeScan(item, soundId, sawDry, now) {
@@ -580,12 +621,8 @@ function meleeStrikeScan(item, soundId, sawDry, now) {
   else playSoundEvent('chainsaw_hit', { volume: 1.35, minGap: 80 });
 
   const heavy = spent('heavy');
-  let weaponId = soundId === 'knife' ? 'knife' : item.id;
-  if ((soundId === 'knife' || spent('instakill')) && isKnifeBackstabTarget(mesh)) {
-    weaponId = 'knife_instakill';
-    if (soundId !== 'knife') spend();
-    flashScreen('rgba(255,0,0,0.35)', 250);
-  } else if (heavy) {                                       // twice the damage: it lands twice
+  const weaponId = soundId === 'knife' ? 'knife' : item.id;
+  if (heavy) {                                       // twice the damage: it lands twice
     spend();
     for (const n of ['a', 'b']) strikeFoe(foe, `melee_${myId}_${now}_${n}`, item.id);
     return hitPos;

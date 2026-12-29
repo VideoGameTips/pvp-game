@@ -208,6 +208,11 @@ const SHOT_RECIPES = {
     s.tone(0, d * .7, f1, f2, .9, 'sine'); s.noise(0, .012, .9, 'bandpass', 1300, .8, .0003, .8); s.noise(.002, d * .55, .9, 'lowpass', 620, .9, .001, 1.3);
     s.sweep(.02, d * 1.1, .5, 'bandpass', 2400, 800, .9, 1.4);
   },
+  anti: (s, { d, f1, f2, p }) => {   // the air goes in, for a blink, and then all of it comes out at once: harder and shorter than powder
+    for (let i = 0; i < 4; i++) s.noise(i * .009, .017, .14 + .15 * i, 'bandpass', 900 * 1.6 ** i, .9, .013, 0);
+    s.noise(.037, .005, 1.5, 'highpass', 2600, .6, .0001, 0); s.noise(.038, .05, 1.2, 'bandpass', 1500, .6, .0003, 1.8); s.sweep(.038, .24, 1.25, 'lowpass', 7200, 240, .7, 1.5); s.tone(.038, d, f1, f2, .95, 'sine');
+    s.noise(.06, .55, .3, 'lowpass', 300, .8, .01, 1.5); if (p.action) s.action(.1, p.action, 1);
+  },
   chip: (s, { d, f1, f2 }) => {   // 8-bit: a square wave falling off a cliff, and a burst of noise
     s.tone(0, d, f1, f2, 1, 'square');
     s.wash(0, d * .4, .3, .9);
@@ -770,10 +775,6 @@ const OBJECT_SFX = {
     s.noise(0, .04, .5, 'highpass', 3500, .6, .0003, 1.4);
     for (let i = 0; i < 10; i++) s.tone(.02 + Math.random() * .25, .08, 2500 + Math.random() * 3500, 2500 + Math.random() * 3500, .06, 'sine');
   },
-  flicks: s => {   // a butterfly knife's pins, clacking as the handles go round
-    for (let i = 0; i < 6; i++)
-      s.clack(i * .085 + Math.random() * .02, .35, 2200 + Math.random() * 800, .02);
-  },
   ignite: s => {   // a blade of light running out: a rising hum and a crackle
     s.tone(0, .35, 90, 180, .24, 'sawtooth');
     s.tone(0, .4, 180, 360, .14, 'sine');
@@ -1095,6 +1096,20 @@ const EVENT_SOUNDS = {
     s.sweep(.008, .26, 1.2, 'lowpass', 6200, 620, .7, 1.4); s.sweep(.03, .34, .5, 'bandpass', 2600, 700, .8, 1.3); s.noise(.12, .7, .14, 'bandpass', 2100, .5, .1, 1.4);
     for (let i = 0; i < 30; i++) { const at = .3 + .85 * r(), k = r(); s.noise(at, .018 + .035 * k, (.12 + .34 * k) * (1.25 - at), 'lowpass', 420 + 900 * r(), .9, .0008, 1.6); s.noise(at, .006, (.1 + .2 * k) * (1.25 - at), 'bandpass', 1800 + 1600 * r(), .8, .0003, 1); }
   } },
+  // the balisong (balisong.js): a handle strikes the blade or the other handle; the whole of it goes through the air
+  bali_snap: { db: -22, make: s => { s.clack(0, .9, 2500 + Math.random() * 500, .022); s.noise(.001, .012, .5, 'bandpass', 5200, 1.2, .0002, 1.6); s.noise(.016, .010, .22, 'bandpass', 3400, 1.4, .0003, 1.8); } },
+  bali_air: { db: -31, make: s => { s.noise(0, .13, .5, 'bandpass', 1500, .8, .045, 1.2); s.noise(.01, .10, .3, 'highpass', 3600, .6, .04, 1.4); } },
+  // antimatter (negative.js): everything is drawn in, higher and higher, and then there is a crack. anti_end: somebody is taken out by it, and it thunders. And the rifle that comes apart and shuts again
+  anti_hit: { db: -18, on: 'boom', room: .2, make: s => {
+    for (let i = 0; i < 9; i++) s.noise(i * .024, .036, .05 + .5 * (i / 8) ** 2, 'bandpass', 400 * 1.37 ** i, 1, .028, 0);
+    s.noise(.25, .005, 1.4, 'highpass', 2600, .6, .0001, 0); s.noise(.251, .06, 1.1, 'bandpass', 1300, .7, .0003, 1.8); s.tone(.251, .17, 185, 46, .8, 'sine'); s.noise(.256, .4, .24, 'lowpass', 520, .7, .004, 1.5);
+  } },
+  anti_end: { db: -11, on: 'boom', room: .3, make: s => {
+    for (let i = 0; i < 17; i++) s.noise(i * .033, .05, .03 + .6 * (i / 16) ** 2.2, 'bandpass', 210 * 1.24 ** i, .9, .04, 0);
+    const t = .575; s.noise(t, .006, 1.7, 'highpass', 2400, .6, .0001, 0); s.noise(t + .001, .1, 1.35, 'lowpass', 900, .8, .0005, 1.3); s.sweep(t, .5, 1.25, 'lowpass', 8200, 180, .7, 1.3); s.tone(t, .45, 120, 30, 1, 'sine'); s.noise(t + .1, 1.4, .36, 'lowpass', 250, .7, .12, 1.2); s.noise(t + .02, .5, .16, 'highpass', 3800, .5, .01, 1.7);
+  } },
+  anti_open: { db: -23, make: s => { for (let i = 0; i < 6; i++) s.clack(.02 + i * .052, .42 + .06 * i, 760 + 170 * i, .04); s.noise(0, .42, .1, 'bandpass', 3400, .5, .2, 1.1); } },
+  anti_shut: { db: -23, make: s => { for (let i = 0; i < 5; i++) s.clack(i * .03, .7 - .05 * i, 1400 - 180 * i, .045); } },
   balloon: { db: -25, make: s => {         // one bursts (party-decor.js)
     s.noise(0, .03, .9, 'highpass', 1400, .7, .0003, 1.6);
     s.tone(0, .05, 560, 170, .5, 'triangle');

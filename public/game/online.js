@@ -510,7 +510,7 @@ socket.on('playerHit', data => {
       // falls here; the credit comes with the server's playerDied, which names the killer.
       hitBot.dead = true;
       if (players[data.targetId]) players[data.targetId].dead = true;
-      if (finisherChoiceOf(data.shooterId) || _hasSkinFinisher(data.skin)) triggerFinisher(data.targetId, data.weapon, data.shooterId, data.skin);
+      if (finisherChoiceOf(data.shooterId) || _hasSkinFinisher(data.skin) || data.weapon === 'knife_instakill') triggerFinisher(data.targetId, data.weapon, data.shooterId, data.skin);
       dropBody(data.targetId);
     } else if (hitBot.hp <= 0) {
       hitBot.dead = true;
@@ -621,7 +621,7 @@ socket.on('playerDied', data => {
   }
   if (remoteMeshes[data.targetId]) {
     if (data.killerId === myId && data.targetId !== myId) triggerFinisher(data.targetId, data.weapon || currentEquippedId(),myId,data.skin);
-    else if (data.killerId && data.killerId !== myId && data.targetId !== myId && (finisherChoiceOf(data.killerId) || _hasSkinFinisher(data.skin))) triggerFinisher(data.targetId, data.weapon, data.killerId, data.skin);
+    else if (data.killerId && data.killerId !== myId && data.targetId !== myId && (finisherChoiceOf(data.killerId) || _hasSkinFinisher(data.skin) || data.weapon === 'knife_instakill')) triggerFinisher(data.targetId, data.weapon, data.killerId, data.skin);
     dropBody(data.targetId);   // falls, then hides (#34)
   }
   const bot = resolveBot(data.targetId);

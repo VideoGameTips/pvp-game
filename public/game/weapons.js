@@ -365,7 +365,7 @@ const WEAPONS = [
     ability: { name: 'Target Link', cd: 13000, desc: '3 s · enhanced bullet tracking', type: 'buff', duration: 3000, spreadMult: 0.3, trackingBoost: true },
   },
   {
-    id: 'amr', archived: true, activeReload: true, name: 'Anti-Material Rifle', type: 'Heavy Sniper', slot: 'primary',
+    id: 'amr', archived: true, activeReload: true, name: 'Anti-Materiel Rifle', type: 'Heavy Sniper', slot: 'primary',
     pierce: { extra: 2, keep: 0.8 },   // 🎯 goes through 2 more enemies, each taking 80% of the last one's damage (client: the bullet loop; published as a trait)
     mag: 3, reserve: 12, damage: 180, fireRate: 1600, reloadTime: 3400,
     auto: false, pellets: 1, spread: 0, adsZoom: 14, bulletSpeed: 260, bulletSpeedMult: 10, noReload: false,
@@ -688,7 +688,7 @@ const WEAPONS = [
     ability: { name: 'Precision Fire', cd: 10000, desc: '5 s · perfect accuracy · +30% dmg', type: 'buff', duration: 5000, spreadMult: 0, dmgMult: 1.3 },
   },
   {
-    id: 'barrett', activeReload: true, name: 'Barrett M82', type: 'Admin · Anti-Material', slot: 'primary',
+    id: 'barrett', activeReload: true, name: 'Barrett M82', type: 'Admin · Anti-Materiel', slot: 'primary',
     pierce: { extra: 2, keep: 0.8 },   // 🎯 goes through 2 more enemies, each taking 80% of the last one's damage (client: the bullet loop; published as a trait)
     mag: 5, reserve: 15, damage: 250, fireRate: 1100, reloadTime: 3200,
     auto: false, pellets: 1, spread: 0, adsZoom: 12, bulletSpeed: 320, bulletSpeedMult: 10, noReload: false,

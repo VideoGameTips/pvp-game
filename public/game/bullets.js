@@ -920,10 +920,11 @@ function _voidHit(pos, onTarget) {
   PVP_SPECKS.add('ring', { at: pos, turn, size: R * 2.5, color: 0xeef4ff, alpha: .9, life, grow: .04, glow: true });
   for (let i = 0; i < (onTarget ? 9 : 4); i++) { way.randomDirection().multiplyScalar(R * (2.2 + Math.random() * 1.6)); PVP_SPECKS.add('chip', { at: pos.clone().add(way), v: way.clone().multiplyScalar(-1 / life), size: .03, life, hold: .9 }); }
 }
-function skinHitFX(kind, pos, onTarget) {
+function skinHitFX(kind, pos, onTarget, normal = null, b = null) {            // normal: of the wall it struck; b: the round
   const S = HIT_STYLES[kind];
   if (!S || !pos) return;
   if (onTarget) { const t = performance.now(); if (t - _hackFxAt < 60 && _hackFxPos.distanceToSquared(pos) < 0.25) return; _hackFxAt = t; _hackFxPos.copy(pos); }   // a hit reaches here from the round and from the damage number: one burst
+  if (S.hits) { S.hits(pos, onTarget, normal, b); if (onTarget) flashScreen(S.screen, 110); return; }      // (one that brings its own: negative.js)
   if (S.void) { _voidHit(pos, onTarget); if (onTarget) { try { flashScreen(S.screen, 130); } catch (e) {} } return; }
   PVP_SPECKS.add('puff', { at: pos, size: onTarget ? .22 : .1, color: onTarget ? S.hit : S.miss, alpha: onTarget ? .95 : .55, life: onTarget ? .19 : .12, grow: 4, glow: true });
   if (onTarget) { try { flashScreen(S.screen, 110); } catch (e) {} }
@@ -1011,13 +1012,14 @@ function makeBulletMesh(color, size, weaponId, own, lookArg) {
   if (kind === 'legend_arrow') return _buildLegendArrow(color, r);
   if (kind === 'water_balloon' && window.PVP_WATER) return PVP_WATER.round(r, own);
   if (kind === 'melon' && window.PVP_MELON) return PVP_MELON.round(r);
+  if (kind === 'antimatter' && window.PVP_NEGATIVE) return PVP_NEGATIVE.round(r);
   if (kind === 'iceball') return window.PVP_ICE?.ball(r, color) || _shotLook('ice', color, r * .5);
   if (kind === 'toy_brick') color = [0xd62b2b, 0x1f63c9, 0xf6c71d, 0x2e9e46][Math.floor(Math.random() * 4)];
   if (kind === 'bolt' && weaponId === 'harpoon_gun' && !look) color = 0xf5801a;                       // the harpoon's arrows have the orange vanes of the ones on the rack
   if (SHOT_LOOKS[kind]) return _shotLook(kind, color, r);
   // 'bullet' — a metal round: the cartridge itself, trailing its afterburn (see _bulletFor).
   const tint = color || 0xff8a1e;
-  const rifle = /\bAR\b|Rifle|Sniper|Marksman|LMG|\bMG\b|Gatling|Anti-Material|Chain Gun|Mounted|Battle|Heavy/i.test((weapon && weapon.type) || '');
+  const rifle = /\bAR\b|Rifle|Sniper|Marksman|LMG|\bMG\b|Gatling|Anti-Materiel|Chain Gun|Mounted|Battle|Heavy/i.test((weapon && weapon.type) || '');
   if (window.PVP_COMBAT_FX && window.PVP_COMBAT_FX.tracer === 'streak' && window.PVP_COMBAT_FX.buildStreak) return window.PVP_COMBAT_FX.buildStreak(tint, r, rifle);   // the thin warm-white tracer (combat-visuals.js); 'classic' keeps the cartridge below
   const p = _bulletFor(tint, r, rifle);
   const g = new THREE.Group();

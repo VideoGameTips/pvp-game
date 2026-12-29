@@ -208,6 +208,7 @@ function finishBody(targetId, weaponId, killerId, skinId) {
   if (kind && _playSkinFinisher(kind, targetId, killerId)) return;                  // killed with a skin that has a hit look (yours, or the id the server passed on for somebody else's): its own end, whatever finisher was picked
   const chosen = finisherChoiceOf(killerId);                   // the finisher its killer picked, if they picked one
   if (chosen && playChosenFinisher(targetId, chosen, killerId)) return;
+  if (weaponId === 'knife_instakill') { const mesh = remoteMeshes[targetId], own = _ownBody(mesh, 'backstab'); if (own === true) { FINISHER_MOVES.backstab(mesh, targetId, 0xff5a4a, killerId); _sayFinisher('STABBED IN THE BACK', targetId, 0xff5a4a); } if (own) return; }
   if (!mine) return;                                            // someone else's kill with no finisher chosen: nothing of ours to play
   if (ragdollDeath(targetId, weaponId)) return;
   const now = performance.now(), mesh = remoteMeshes[targetId];
@@ -237,6 +238,17 @@ function previewFinisher(id) {
 
 // ── The ten that can be picked ──
 const FINISHER_MOVES = {
+  // The end of a backstab (startBackstab, game/strikes.js), for whoever watches: with the knife in it the body stands on its toes, chest out and head back; then the knife is gone, and it goes down on its face
+  backstab(mesh, id, c, killerId) {
+    const away = _fromKiller(mesh, killerId), IN = .42, FALL = .36, LIES = 1.2, all = IN + FALL + LIES, turn = Math.atan2(away.x, away.z), R = mesh._rig; let down = false; if (remoteMeshes[killerId]?._rig) remoteMeshes[killerId]._rig.stab = STAB_ARM.secs; if (killerId !== myId) playSoundEvent('melee_impact', { material: 'blade', position: mesh.position, volume: .8, minGap: 40 }); const arms = [R?.armL, R?.armR].filter(Boolean).map(o => [o, o.rotation.x, o.rotation.z]), head = R?.head, nod = head?.rotation.x || 0;
+    _finisherDrive(mesh, id, all * 1000, (t, dt, st) => {
+      const s = t * all, up = Math.min(1, s / .09), f = Math.max(0, Math.min(1, (s - IN) / FALL)), lean = -.27 * up * (1 - f) + (Math.PI / 2 - .04) * f * f, shake = s < IN ? .010 * Math.sin(s * 90) * (1 - s / IN) : 0;
+      mesh.rotation.set(lean + shake, turn, 0, 'YXZ'); mesh.position.copy(st.p).addScaledVector(away, .10 * up + .16 * f); mesh.position.y = st.p.y + .07 * up * (1 - f) + .15 * f * f + (s > IN + FALL ? .05 * Math.max(0, Math.sin((s - IN - FALL) * 20)) * Math.exp(-(s - IN - FALL) * 14) : 0);
+      for (const [i, [o, x, z]] of arms.entries()) { o.rotation.x = x + 1.05 * up * (1 - f) - 1.9 * f; o.rotation.z = z + (i ? -1 : 1) * .60 * up * (1 - f); }
+      if (head) head.rotation.x = nod - .45 * up * (1 - f);
+      if (f >= 1 && !down) { down = true; playSoundEvent('melee_impact', { material: 'generic', position: mesh.position, volume: .55, minGap: 60 }); }
+    }, null, () => { for (const [o, x, z] of arms) { o.rotation.x = x; o.rotation.z = z; } if (head) head.rotation.x = nod; });
+  },
   moonwalk(mesh, id, c) {
     const fwd = new THREE.Vector3(Math.sin(mesh.rotation.y), 0, Math.cos(mesh.rotation.y));
     _finisherDrive(mesh, id, 2100, (t, dt, st) => {

@@ -715,6 +715,7 @@ function updateBullets(dt) {
       }
     }
     if (b._cork) _corkStep(b, dt); else b.mesh.position.addScaledVector(b.dir, b.speed * dt);   // (the Corkscrew goes round its line instead of along it)
+    if (b.mesh._negative) PVP_NEGATIVE.flies(b, _bulletPrevTrail.set(px0, py0, pz0), b.mesh.position);
     if (!b.isOwn && b.mesh.visible && !b._lingerMs) { const past = _trailWay.subVectors(b.mesh.position, camera.position).dot(b.dir); if (past > 0 && _trailWay.lengthSq() - past * past < .16) b.mesh.visible = false; }      // it went by your ear: from that close its tail would fill the screen
     if (b.mesh._growTrail) b.mesh._growTrail.scale.y = 0.08 + 0.92 * Math.min(1, (now - b.createdAt) / 90);
     if (b.mesh._donutTrail) _emitDonutTrail(b.mesh._donutTrail.tint, b.mesh._donutTrail.r, _bulletPrevTrail.set(px0, py0, pz0), b.mesh.position);
@@ -901,7 +902,7 @@ function updateBullets(dt) {
             }
           }
           if(b.mesh._apexTrail)_emitApexTrail(_bulletPrevTrail.set(px0,py0,pz0),wallHitPt);
-          if (b.skinLook && b.skinLook.hit && wallHitPt.distanceToSquared(camera.position) < 3600) skinHitFX(b.skinLook.hit, wallHitPt.clone(), false);   // their Hacker rounds puff on the wall too (close enough to see)
+          if (b.skinLook && b.skinLook.hit && wallHitPt.distanceToSquared(camera.position) < 3600) skinHitFX(b.skinLook.hit, wallHitPt.clone(), false, wallHitNormal, b);   // their Hacker rounds puff on the wall too (close enough to see)
           roundBursts(b, wallHitPt);
           if (b.weaponId === 'flare' && !b.botId) flareLands(b, wallHitPt.clone().addScaledVector(wallHitNormal, .3));              // somebody else's: you see what burns you
           if (b._booms) {
@@ -990,7 +991,7 @@ function updateBullets(dt) {
         }
         if (!b._booms)
           spawnImpactMark(wallHitPt, wallHitNormal, b);
-        if (b.skinLook && b.skinLook.hit) skinHitFX(b.skinLook.hit, wallHitPt.clone(), false);
+        if (b.skinLook && b.skinLook.hit) skinHitFX(b.skinLook.hit, wallHitPt.clone(), false, wallHitNormal, b);
         if (b.plantsSpear) landThrownSpear(b, wallHitPt, wallHitNormal);                      // it stays where it struck
         // ── Check if a destructible (glass, light, reactor) was hit ──
         const destDmg = getClientWeaponDamage(b.weaponId) || 25;
@@ -1102,7 +1103,7 @@ function updateBullets(dt) {
         }
         if (b.weaponId === 'storm_bloom') pulseStormBloom(b,bestHit.pid,_bpos);
         if (b.weaponId === 'thorncaster') _thornHit(bestHit.pid, bestHit.mesh, _bpos, b.dir);                // (THORNBURST: the thorn stays in them, and the fourth sets them all off)
-        if (b.skinLook && b.skinLook.hit) skinHitFX(b.skinLook.hit, _bpos.clone(), true);                  // the skin's own hit: the Hacker Pistol's flash and code
+        if (b.skinLook && b.skinLook.hit) skinHitFX(b.skinLook.hit, _bpos.clone(), true, null, b);                  // the skin's own hit: the Hacker Pistol's flash and code
         // Firework Launcher: also spawn burn zone on direct hit
         if (b.weaponId === 'firework_launcher') {
           spawnBurnZone(_bpos.clone(), 3, 3, 10000);

@@ -27,7 +27,7 @@
     // ── p01 ── retired things: the roulette, the dice and the gun game still deal them
     'Plasma Carbine': '等离子卡宾枪', 'Arc Rifle': '电弧步枪', 'Gravity Launcher': '重力发射器', 'Potato Cannon': '土豆炮', 'Sticker Blaster': '贴纸枪', 'Arc Torrent': '电弧洪流',
     'Firework Launcher': '烟花发射器', 'Switchblade Gun': '弹簧刀枪', 'Flechette Rifle': '飞镖步枪', 'Burst Cannon': '连发炮', 'Coilgun': '线圈枪', 'Smart SMG': '智能冲锋枪',
-    'Anti-Material Rifle': '反器材步枪', 'Shockwave Launcher': '冲击波发射器', 'Storm Cannon': '风暴炮', 'Prism Launcher': '棱镜发射器', 'Foam Cannon': '泡沫炮', 'Airburst Projector': '气爆枪',
+    'Anti-Materiel Rifle': '反器材步枪', 'Shockwave Launcher': '冲击波发射器', 'Storm Cannon': '风暴炮', 'Prism Launcher': '棱镜发射器', 'Foam Cannon': '泡沫炮', 'Airburst Projector': '气爆枪',
     'Glassmaker': '玻璃枪', 'Seismic Hammer': '地震锤', 'Painter Beam': '颜料光束', 'Portal Launcher': '传送门发射器', 'Gravity Paint': '重力颜料枪', 'Traffic Controller': '交通指挥枪',
     'Pinball Launcher': '弹珠发射器', 'Machine Revolver': '连发左轮', 'Boomstick': '轰天棍', 'Signal Pistol': '讯号手枪', 'Throwing Axes': '飞斧', 'Boomerang': '回力镖',
     'Event Horizon Rifle': '黑洞步枪', 'Storm Core': '风暴核心', 'Absolute Zero Projector': '绝对零度枪', 'Solar Lance': '太阳长枪', 'Quantum Repeater': '量子连发枪',
@@ -83,7 +83,7 @@
     'FFA Legend {what}': '混战传奇 {what}', 'Daggers': '匕首',
     'The Broken Promise': '破碎的诺言', 'Iron Tempest': '钢铁风暴', 'Blackbox': '黑匣子', 'Zero Recoil': '零后坐力', 'NULLSPACE': '虚空', 'LEVIATHAN': '海怪', 'CROWN OF THORNS': '荆棘王冠', 'Sixth Dimension': '第六维', 'Relic Six': '六发古董',
     'Observatory': '天文台', 'TRIDENT PROTOCOL': '三叉戟协议', 'PARADOX ENGINE': '悖论引擎', 'MEGALODON': '巨齿鲨', 'Stealth Cipher': '隐形密码', 'Stealth Longwatch': '隐形守望', 'Blaster': '激光枪', 'Factory Override': '工厂失控',
-    'Nuke Launcher': '核弹发射器', 'Hacker Launcher': '黑客发射器', 'Water Balloon Launcher': '水球发射器', 'Watermelon Cannon': '西瓜炮', 'Paradox': '悖论', 'The Iron Express': '钢铁快车', 'Blackout': '暗夜', 'Crimson Protocol': '深红协议', 'Money Gun': '撒钱枪',
+    'Nuke Launcher': '核弹发射器', 'Hacker Launcher': '黑客发射器', 'Water Balloon Launcher': '水球发射器', 'Watermelon Cannon': '西瓜炮', 'Anti-Matter Rifle': '反物质步枪', 'Paradox': '悖论', 'The Iron Express': '钢铁快车', 'Blackout': '暗夜', 'Crimson Protocol': '深红协议', 'Money Gun': '撒钱枪',
     'Light 50': '轻型 50', 'Lest We Forget': '永不忘记', 'Hacker Pistol': '黑客手枪', 'Electron': '电子', 'Shatterpoint': '一碰就碎', 'Overclocked': '超频', 'The Iron Judge': '铁面判官', 'Broadside': '侧舷炮', 'Double Trouble': '双倍麻烦',
     'Classic Shorty': '老款短管', 'Orbital Strike': '轨道打击', 'Redline': '红线转速', 'Hacker AK': '黑客 AK', 'Midas Revolver': '点金左轮', 'Frost Pistol': '冰霜手枪', 'Sheriff': '警长', 'Final Notice': '最后通知', 'Crimson Vector': '深红 Vector',
     'Industrial Revolution': '工业革命', 'Sandstorm': '沙尘暴', 'Emoticon AK': '表情 AK', 'Iron Maiden': '铁娘子', '8-Bit SR-X': '像素 SR-X', '8-Bit AK-20': '像素 AK-20', '8-Bit SG-8': '像素 SG-8', '8-Bit Revolver': '像素左轮',

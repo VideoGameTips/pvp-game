@@ -384,10 +384,9 @@ const MELEE_ABILITIES = {
     spawnHitParticle(underfoot(1.3));
     startUseAnim('melee', item, 'eat');                    // lifted to the mouth, bitten down
   },
-  melee_instakill(item) {
-    if ((item.baseId || item.id) === 'knife') { cancelInspect(); tryMelee(); return; }
-    meleeAbilityBuff = { type: 'instakill', usesLeft: 1 };
-    startUseAnim('melee', item, 'stab');
+  melee_instakill(item, ab, now) {                            // the backstab: strikes.js
+    if (window.PVP_BACKROOMS?.active) return false; if (!mayStab(item, now)) { stabAsked = now; return false; }
+    cancelInspect(); startBackstab(item, now); return true;
   },
   melee_revup: revUp,
   melee_parry(item, ab, now) {

@@ -1,42 +1,37 @@
-const assert=require('node:assert/strict');
-const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
-(async()=>{
-  const browser=await chromium.launch({headless:true});
-  try{
-    const page=await browser.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
-    await require('./open-game')(page);
-    await page.waitForFunction(()=>myId&&typeof meleeStrikeScan==='function');
-    await page.evaluate(()=>{requestAnimationFrame=()=>0;});await page.waitForTimeout(100);
-    const result=await page.evaluate(()=>{
-      const check=(ok,msg)=>{if(!ok)throw Error(msg);},hits=[],emit=emitHit,socketEmit=socket.emit,walls=wallColliders.splice(0);
-      emitHit=(pid,id,weapon)=>hits.push({pid,weapon});socket.emit=()=>socket;
-      try{
-        for(const mesh of Object.values(remoteMeshes))mesh.visible=false;
-        gameStarted=true;inLobby=false;isDead=false;countdownActive=false;match={type:'elim'};players[myId].team='ally';
-        selectedMeleeIdx=MELEE_ITEMS.findIndex(m=>m.id==='knife');activeSlot='melee';equipReadyAt=0;
-        const item=equippedMeleeItem(),enemy=new THREE.Group();scene.add(enemy);remoteMeshes.knife_target=enemy;players.knife_target={id:'knife_target',team:'enemy',hp:300,dead:false};
-        function pose(x,z,yaw){camera.position.set(x,1.65,z);euler.set(0,yaw,0,'YXZ');camera.quaternion.setFromEuler(euler);hits.length=0;lastMelee=-100000;meleeAbilityBuff=null;abilityCDs[item.id]=0;}
-        for(const angle of [0,Math.PI/2,Math.PI,-Math.PI/2]){
-          enemy.rotation.y=angle;
-          pose(Math.sin(angle)*1.2,Math.cos(angle)*1.2,angle);tryMelee();
-          check(hits.length===1&&hits[0].weapon==='knife','Front stab misclassified at '+angle);
-          pose(-Math.sin(angle)*1.2,-Math.cos(angle)*1.2,angle+Math.PI);tryMelee();
-          check(hits.length===1&&hits[0].weapon==='knife_instakill','Rear stab misclassified at '+angle);
-        }
-        enemy.rotation.y=0;pose(0,1.2,0);
-        const position=camera.position.clone(),quaternion=camera.quaternion.clone();activateMeleeAbility();
-        check(hits.length===1&&hits[0].weapon==='knife','Ability did not use a normal frontal stab');
-        check(meleeSwingType==='stab'&&meleeSwingT===0,'No forward stab animation');
-        check(camera.position.equals(position)&&camera.quaternion.equals(quaternion),'Ability moved/auto-aimed the player');
-        check(!autoLunge&&!scytheDash&&!meleeAbilityBuff,'Ability left movement or stored kill buffs');
-        check(typeof startBackstabGlide==='undefined'&&typeof updateBackstabGlide==='undefined','Glide code remains');
-        pose(0,5,0);activateMeleeAbility();check(hits.length===0&&camera.position.z===5,'Ability lunged to a distant enemy');
-        pose(0,1.2,0);wallColliders.push(new THREE.Box3(new THREE.Vector3(-2,0,.4),new THREE.Vector3(2,3,.6)));tryMelee();check(!hits.length,'Knife stabbed through a wall');
-        wallColliders.length=0;pose(0,-1.2,Math.PI);
-        meleeStrikeScan({...item,id:'test_knife_skin',baseId:'knife'},'knife',false,Date.now());check(hits[0]?.weapon==='knife_instakill','Skinned knife lost backstab');
-        return {frontDamage:getClientWeaponDamage('knife'),backDamage:getClientWeaponDamage('knife_instakill'),fourFacingDirections:true,noGlide:true,noAutoAim:true,noExtendedReach:true,wallBlocked:true,skinCompatible:true};
-      }finally{emitHit=emit;socket.emit=socketEmit;wallColliders.length=0;wallColliders.push(...walls);}
-    });
-    assert.deepEqual(errors,[]);console.log('PASS',result);
-  }finally{await browser.close();}
-})().catch(e=>{console.error(e);process.exitCode=1;});
+#!/usr/bin/env node
+// The knives (game/strikes.js). A click cuts: 80, from wherever; but with a back before it, it is a backstab. The ability is the same stab: out for a blink, it takes whoever comes within its reach by then, all of them, each once;
+// in the back it is the end of them (999), anywhere else it is the blade's own damage. It moves and turns nobody, reaches no further than a cut, and stops at a wall. It can be had again after 1.25 s, and a stab that could not be
+// made costs nothing. Whoever is stabbed in the back stands stiff for a moment and goes down on their face. The admins' karambit does the same. ~5 s.
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+(async () => {
+  const browser = await chromium.launch({ headless: true }), issues = [];
+  try {
+    const page = await browser.newPage(); page.on('pageerror', e => issues.push('error on the page: ' + e.message)); await require('./open-game')(page); await page.evaluate(() => needPack('skins')); await page.waitForFunction(() => myId && typeof startBackstab === 'function' && typeof FINISHER_MOVES === 'object', null, { timeout: 30_000 });
+    issues.push(...await page.evaluate(() => {
+      const issues = [], is = (ok, what) => { if (!ok) issues.push(what); }, hits = [], V = (x, y, z) => new THREE.Vector3(x, y, z), real = Date.now.bind(Date); let now = real(); Date.now = () => now; runFrame = () => {}; playSoundEvent = () => {}; emitHit = (pid, id, weapon) => { hits.push([pid, weapon]); }; const emit = socket.emit; socket.emit = () => socket; wallColliders.length = 0;
+      for (const id in remoteMeshes) { scene.remove(remoteMeshes[id]); delete remoteMeshes[id]; } gameBots.splice(0); gameStarted = true; inLobby = false; isDead = false; countdownActive = false; match = { type: 'elim' }; players[myId].team = 'ally'; activeSlot = 'melee'; equipReadyAt = 0;
+      const foe = id => { const mesh = remoteMeshes[id] = new THREE.Group(); scene.add(mesh); players[id] = { id, team: 'enemy', hp: 300, dead: false }; return mesh; }, a = foe('a'), b = foe('b'); b.position.set(40, 0, 40);
+      const take = id => { selectedMeleeIdx = MELEE_ITEMS.findIndex(m => m.id === id); for (const m of meleeModels) m.visible = false; const m = meleeModels[selectedMeleeIdx]; m.visible = true; return m; }, stand = (x, z, yaw) => { camera.position.set(x, 1.65, z); euler.set(0, yaw, 0, 'YXZ'); camera.quaternion.setFromEuler(euler); camera.updateMatrixWorld(true); }, ready = () => { hits.length = 0; now += 9000; meleeSwingT = 1; backstab = null; meleeAbilityBuff = null; }, after = ms => { for (let i = 0; i < ms; i += 20) { now += 20; updateMeleeSwing(.02); updateBackstab(); } }, got = () => hits.map(h => h.join(' ')).join(', '), E = () => activateMeleeAbility();
+      let g = take('knife'); const front = () => stand(0, 1.2, 0), behind = () => stand(0, -1.2, Math.PI);
+      for (const turn of [0, 1.57, 3.14, -1.57]) { a.rotation.y = turn; stand(Math.sin(turn) * 1.2, Math.cos(turn) * 1.2, turn); ready(); tryMelee(); is(got() === 'a knife' && !g._swingAs, `a click from the front (turned ${turn}): ${got()}, ${g._swingAs}`); stand(-Math.sin(turn) * 1.2, -Math.cos(turn) * 1.2, turn + Math.PI); ready(); tryMelee(); is(got() === 'a knife_instakill' && g._swingAs === 'backstab' && near(meleeSwingDur, 680), `a click from behind (turned ${turn}): ${got()}, ${g._swingAs}, ${meleeSwingDur} ms`); after(400); hits.length = 0; tryMelee(); is(!hits.length, 'the next blow comes while the knife is still in'); after(320); is(!g._swingAs && meleeSwingT >= 1, 'the backstab does not end'); tryMelee(); is(hits.length === 1, 'after it no blow can be struck'); }
+      function near(x, y) { return Math.abs(x - y) < 1; }
+      a.rotation.y = 0; front(); ready(); const at = camera.position.clone(), way = camera.quaternion.clone(); E(); is(!hits.length, 'the stab hits before it is out'); after(700); is(got() === 'a knife' && !g._swingAs, `the ability from the front: ${got()}`); is(camera.position.equals(at) && camera.quaternion.equals(way) && !autoLunge && !scytheDash && !meleeAbilityBuff, 'the ability moves or turns the player, or keeps something for later');
+      behind(); ready(); E(); after(100); is(got() === 'a knife_instakill' && g._swingAs === 'backstab', `the ability from behind: ${got()}, ${g._swingAs}`); after(700); hits.length = 0; E(); after(400); is(!hits.length, 'the ability is there again before its time'); after(300); E(); after(400); is(hits.length === 1, 'after a second and a quarter it is not there again');
+      // it stays out for a blink, and takes them all
+      stand(0, -6, Math.PI); ready(); E(); after(160); is(!hits.length, 'it reaches somebody six metres away'); stand(0, -1.2, Math.PI); after(60); is(got() === 'a knife_instakill', `who comes within its reach while it is out: ${got() || 'nothing'}`); stand(0, -6, Math.PI); ready(); E(); after(340); stand(0, -1.2, Math.PI); after(100); is(!hits.length, 'it is still out after a third of a second'); b.position.set(.5, 0, .1); b.rotation.y = 0; behind(); ready(); E(); after(400); is(hits.length === 2 && hits.every(h => h[1] === 'knife_instakill') && new Set(hits.map(h => h[0])).size === 2, `two backs before it: ${got()}`); b.rotation.y = Math.PI; ready(); E(); after(400); is(got().includes('a knife_instakill') && got().includes('b knife') && hits.length === 2, `one back and one front: ${got()}`); b.position.set(40, 0, 40);
+      // in the middle of a cut: it comes right after it, before the next one, and only once
+      a.rotation.y = 0; front(); ready(); tryMelee(); after(100); hits.length = 0; E(); is(!hits.length && !backstab && stabAsked, 'a stab in the middle of a cut'); after(260); tryMelee(); is(!backstab, 'it does not wait for the cut to end'); after(40); tryMelee(); is(backstab && !stabAsked, 'asked for in the middle of a cut, it does not come after it'); after(500); is(got() === 'a knife', `asked for once, it hits: ${got()}`); ready(); lastMelee = now; E(); after(300); lastMelee = now + 5000; after(500); is(!stabAsked, 'it is still waiting after a second'); ready(); tryMelee(); after(100); hits.length = 0; E(); { const lies = window.PVP_RAGDOLL; window.PVP_RAGDOLL = { controlling: true }; after(400); is(!hits.length && !backstab, 'thrown to the ground in the meantime, it stabs all the same'); window.PVP_RAGDOLL = lies; } stabAsked = 0; ready();
+      // walls, and a stab that cannot be made
+      wallColliders.push(new THREE.Box3(V(-2, 0, -.6), V(2, 3, -.4))); behind(); ready(); tryMelee(); E(); after(400); is(!hits.length, 'it goes through a wall: ' + got()); wallColliders.length = 0; ready(); lastMelee = now - 100; E(); is(!backstab && !(abilityCDs.knife > now - 1000), 'a stab that could not be made costs its time'); stabAsked = 0; ready(); equipReadyAt = 9e15; E(); is(!backstab, 'it stabs before it is drawn'); equipReadyAt = stabAsked = 0;
+      is(getClientWeaponDamage('knife') === 80 && getClientWeaponDamage('knife_instakill') === 999, 'other numbers'); g = take('karambit'); behind(); ready(); E(); after(120); is(got() === 'a knife_instakill', `the karambit from behind: ${got()}`); front(); ready(); E(); after(400); is(got() === 'a karambit', `the karambit from the front: ${got()}`);
+      // every knife and every skin of it stabs ahead: at the end of the thrust it is farther forward and nearer to the middle than at rest, and it comes back to where it was
+      const mine = meleeModels[selectedMeleeIdx = MELEE_ITEMS.findIndex(m => m.id === 'knife')]; for (const skin of [null, ...MELEE_MODEL_SKINS.filter(s => s.melee === 'knife')]) { const m = skin ? skin.build() : mine, name = skin?.id || 'the plain knife'; if (skin) { meleeModels[selectedMeleeIdx] = m; camera.add(m); } m._park = null; m.position.copy(MELEE_REST_POS); m.rotation.set(0, 0, 0); m.visible = true; const middle = () => { m.updateWorldMatrix(true, true); const box = new THREE.Box3(); m.traverse(o => { if (o.isMesh && o.visible && !o.userData.vmHand && !o.userData.eqFx && !o.userData.noWorld) box.expandByObject(o); }); return camera.worldToLocal(box.getCenter(V(0, 0, 0))); }; behind(); ready(); m._calm?.(); meleeSwingT = 1; const rest = middle(); E(); after(140); const out = middle(); is(m._swingAs === 'backstab' && out.z < rest.z - .12 && Math.abs(out.x) < Math.abs(rest.x) + .05, `${name} does not stab ahead: from ${rest.toArray().map(v => v.toFixed(2))} to ${out.toArray().map(v => v.toFixed(2))}, ${m._swingAs}`); after(700); for (let i = 0; i < 120; i++) m._tick?.(1 / 60, i / 60, false); is(middle().distanceTo(rest) < .02 && !m._swingAs, `${name} does not come back: ${middle().distanceTo(rest).toFixed(2)}`); if (skin) camera.remove(m); m.visible = false; } meleeModels[selectedMeleeIdx] = mine;
+      // whoever has had it in the back, and the arm of whoever did it, for the others
+      const clock = performance.now.bind(performance); let ahead = 0; performance.now = () => clock() + ahead; const body = remoteMeshes.c = makePlayerMesh('C', true, 'enemy', 'default', {}); body.position.set(0, 0, 0); body.rotation.y = .3; body.visible = true; scene.add(body); players.c = { id: 'c', name: 'C', isBot: true, dead: true, team: 'enemy' }; behind(); const was = body.rotation.y; finishBody('c', 'knife_instakill', myId, null); const go = s => { ahead += s * 1000; updateFinishers(.016); }; go(.25); const stiff = body.rotation.x; is(body._finisher?.id === 'backstab' && stiff < -.1 && body.position.y > .02, `stabbed, the body does not stand stiff: ${stiff.toFixed(2)}`); go(.7); is(body.rotation.x > 1.4 && Math.cos(body.rotation.y) > .9, `it does not go down on its face: ${body.rotation.x.toFixed(2)}`); go(2); is(!body.visible && Math.abs(body.rotation.y - was) < 1e-6 && Math.abs(body.rotation.x) < 1e-6, 'the body is not given back as it was'); performance.now = clock;
+      { const by = remoteMeshes.d = makePlayerMesh('D', true, 'enemy', 'default', {}); scene.add(by); players.d = { id: 'd', name: 'D', dead: false }; armRemoteMesh(by, 'knife'); const hand = () => { animateCharacterMesh(by, .016); by.updateMatrixWorld(true); return by.worldToLocal(by._rig.handR.getWorldPosition(V(0, 0, 0))).z; }; for (let i = 0; i < 40; i++) hand(); const calm = hand(); body.visible = true; players.c.dead = true; finishBody('c', 'knife_instakill', 'd', null); let far = 0; for (let i = 0; i < 20; i++) far = Math.max(far, hand()); is(far > calm + .15, `nobody sees the arm stab: ${calm.toFixed(2)} to ${far.toFixed(2)}`); for (let i = 0; i < 40; i++) hand(); is(Math.abs(hand() - calm) < .03, 'the arm stays out'); }
+      Date.now = real; socket.emit = emit; return issues;
+    }));
+  } finally { await browser.close(); }
+  if (issues.length) { console.error('FAIL\n' + issues.map(i => '  · ' + i).join('\n')); process.exit(1); }
+  console.log('The knives: OK. A click cuts, a back before it is stabbed; the stab takes all it can reach for a blink, 999 in the back and 80 anywhere else, and whoever has it in the back stands stiff and goes down.');
+})().catch(e => { console.error('FAIL', e.message); process.exit(1); });
