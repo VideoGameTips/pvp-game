@@ -5,17 +5,39 @@
 #pk-gap { display: block; height: 20px; margin-top: 3px; font-size: 15px; font-weight: 800; color: #7dffa8; text-shadow: 0 1px 3px rgba(12,18,34,.8); font-variant-numeric: tabular-nums; }
 #pk-gap.behind { color: #ffb35c; }
 #pk-line { position: relative; height: 6px; margin: 6px 8px 0; border-radius: 3px; background: rgba(12,18,34,.55); box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); }
-#pk-line i { position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px; border-radius: 50%; border: 2px solid #fff; box-sizing: border-box; background: #ffc21f; }
-#pk-line #pk-them { background: #ff4a55; width: 11px; height: 11px; margin: -5.5px; }
+#pk-line i { position: absolute; top: 50%; width: 11px; height: 11px; margin: -5.5px; border-radius: 50%; border: 2px solid #fff; box-sizing: border-box; }
+#pk-line i.you { z-index: 1; width: 14px; height: 14px; margin: -7px; }
+#pk-note { position: absolute; top: 64%; left: 50%; transform: translateX(-50%); max-width: 84vw; padding: 7px 16px; border-radius: 10px; background: rgba(12,18,34,.72); font-size: 18px; font-weight: 800; white-space: pre; }
+#pk-note:empty { display: none; }
+/* the score against real people */
+#pk-score { position: absolute; top: 14px; left: 14px; min-width: 128px; text-align: left; font-size: 14px; font-weight: 800; }
+#pk-score small { display: block; margin: 0 0 4px 2px; font-size: 12px; color: #c7d3ee; text-shadow: 0 1px 3px rgba(12,18,34,.9); }
+#pk-score div { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 4px; padding: 5px 9px; border-radius: 8px; background: rgba(12,18,34,.72); box-shadow: inset 4px 0 0 var(--c); }
+#pk-score span { max-width: 120px; padding-left: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#pk-score u { display: flex; gap: 4px; text-decoration: none; }
+#pk-score u i { width: 10px; height: 10px; border-radius: 3px; background: rgba(255,255,255,.18); }
+#pk-score u i.on { background: var(--c); }
+/* somebody else runs here too: a race? */
+#pk-ask { position: fixed; z-index: 40; bottom: 66px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 16px; border-radius: 12px; background: rgba(12,18,34,.88); box-shadow: 0 0 0 2px #ffc21f; color: #fff; font-size: 16px; font-weight: 800; white-space: nowrap; }
+#pk-ask[hidden], #pk-ask [hidden] { display: none; }
 #pk-speed { position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%); width: 190px; height: 8px; border-radius: 4px; background: rgba(12,18,34,.5); overflow: visible; }
 #pk-speed i { display: block; height: 100%; border-radius: 4px; background: #cfe3ff; }
 #pk-speed.full i { background: #ffc21f; box-shadow: 0 0 14px #ffc21f; }
 #pk-speed span { position: absolute; left: 0; right: 0; top: -21px; font-size: 14px; font-weight: 800; text-shadow: 0 1px 3px rgba(12,18,34,.9); }
-#pk-count { position: absolute; top: 34%; left: 0; right: 0; font-size: 130px; font-weight: 900; line-height: 1; text-shadow: 0 6px 0 rgba(12,18,34,.5); }
-#pk-end { position: absolute; top: 24%; left: 50%; transform: translateX(-50%); width: min(360px, 84vw); padding: 22px 20px 20px; border-radius: 16px; background: rgba(12,18,34,.86); box-shadow: 0 0 0 2px rgba(255,255,255,.14); pointer-events: auto; }
+#pk-count { position: absolute; top: 34%; left: 0; right: 0; font-size: min(130px, 27vh); font-weight: 900; line-height: 1; text-shadow: 0 6px 0 rgba(12,18,34,.5); }
+#pk-end { position: absolute; top: 24%; left: 50%; transform: translateX(-50%); width: min(400px, 86vw); padding: 22px 20px 20px; border-radius: 16px; background: rgba(12,18,34,.86); box-shadow: 0 0 0 2px rgba(255,255,255,.14); pointer-events: auto; }
 #pk-end[hidden] { display: none; }
 #pk-end small { display: block; font-size: 17px; font-weight: 800; color: #ffc21f; }
 #pk-end b { display: block; font-size: 58px; line-height: 1.1; font-weight: 900; font-variant-numeric: tabular-nums; }
-#pk-end p { margin: 4px 0 16px; font-size: 15px; color: #c7d3ee; }
+#pk-end b.name { font-size: 40px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#pk-end div { display: flex; gap: 10px; justify-content: center; margin-top: 16px; }
+#pk-end div button { font-size: 16px; white-space: nowrap; }
+#pk-end div[hidden] { display: none; }
+#pk-end p { margin: 4px 0 0; font-size: 15px; color: #c7d3ee; }
 /* nothing to shoot with, nothing to be shot by: the arena's own display is away */
 body.parkour :is(#health-bar, #ammo, #ammo-hint, #kills, #weapon-selector, #ability-hud, #spawn-shield, #crosshair, #edge-warning, #btn-fire, #btn-ads, #btn-reload-mobile, #btn-ability, #btn-prev-weapon, #btn-next-weapon) { display: none !important; }
+/* with a thumb: only two buttons are needed here, so they are large and where the thumb is */
+body.parkour #btn-crouch { display: none !important; }
+body.parkour.touch-ui #btn-jump { right: 24px; bottom: 30px; width: 86px; height: 86px; }
+body.parkour.touch-ui #btn-slide { right: 122px; bottom: 22px; width: 74px; height: 74px; }
+@media (max-width: 600px) { body.touch-ui #pk-speed { bottom: 136px; width: 150px; } body.touch-ui #pk-ask { bottom: 176px; } #pk-note { font-size: 16px; white-space: normal; width: max-content; } #pk-score { top: 96px; } }

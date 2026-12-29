@@ -8,6 +8,7 @@ const createRadiation = require('./radiation-authority');
 const createFlames = require('./flame-authority');
 const createFieldUtilities = require('./field-utilities-server');
 const createFriendRooms = require('./friend-rooms');
+const createRaceQueue = require('./race-queue');
 const WRAP_BOX = require('./public/wrap-box');
 const BLACKOUT = require('./public/blackout-collection');
 
@@ -2617,6 +2618,7 @@ const MODE_TEAM_SIZES = {
   'roulette':    { ally: 1, enemy: 5 },
   'rocket_rumble': { ally: 1, enemy: 5 },
   'zombies':     { ally: 1, enemy: 0 },
+  'parkour':     { ally: 1, enemy: 1 },
 };
 
 function flushPvpSolo(socketId) {
@@ -3137,7 +3139,7 @@ setInterval(() => {
   const rooms = new Map();             // the name of a match -> who is in it (a Map: that name comes from a client)
   for (const p of Object.values(players)) { if (!rooms.has(p.matchId)) rooms.set(p.matchId, []); rooms.get(p.matchId).push(p); }
   for (const room of rooms.values()) {
-    const at = room.map(p => ({ x: p.x, y: p.y, z: p.z, rotY: p.rotY, rotX: p.rotX, at: p.at, wall: p.wall || undefined,
+    const at = room.map(p => ({ x: p.x, y: p.y, z: p.z, rotY: p.rotY, rotX: p.rotX, at: p.at, wall: p.wall || undefined, does: p.does || undefined,
       emote: !p.dead && Date.now() < p.emoteUntil ? p.emote : null }));
     for (const me of room) {
       if (me.isBot) continue;
@@ -3170,6 +3172,12 @@ const FRIENDS = createFriendRooms({ io, players, addressOf, triesOf, countTry,
       { duel: true, pickedMap: map || randomMapFor(mode), ...extra });
   },
 });
+
+// ── Races between two who ran the parkour course alone (race-queue.js) ─────
+const RACES = createRaceQueue({ io, players, start(ids) {
+  startLobbyMatch({ id: `race-${++_lobbySeq}`, mode: 'parkour', createdAt: Date.now(), players: ids.map((socketId, i) => ({ socketId, team: i ? 'enemy' : 'ally', ready: true, fillBots: false, map: 'parkour' })) },
+    { race: true, pickedMap: 'parkour' });
+} });
 
 // ── Socket connections ─────────────────────────────────────────────────────
 const radiation=createRadiation({players,emit:emitToMatch,credit:creditFfaDamage,blocked:blocksFriendlyFire,hub:HUB_MATCH,
@@ -3233,6 +3241,7 @@ io.on('connection', (socket) => {
   // Tell others in the lobby that a new player arrived
   emitToMatch('lobby', 'playerJoined', shown(players[socket.id]));
   FRIENDS.attach(socket);
+  RACES.attach(socket);
 
   // The in-game name is the account's, proven with the credentials the client already holds — it
   // used to be any string the client sent, so one account on two devices (or anyone with a console)
@@ -3511,7 +3520,7 @@ io.on('connection', (socket) => {
     if(Date.now()<(p._fieldRootUntil||0))return;
     if (!data || ![data.x, data.y, data.z, data.rotY, data.rotX].every(near)) return;
     p.x = data.x; p.y = data.y; p.z = data.z;
-    p.rotY = data.rotY; p.rotX = data.rotX; p.wall = [1, 2, 3, 4].includes(data.wall) ? data.wall : 0;      // (running along a wall, and which way it faces)
+    p.rotY = data.rotY; p.rotX = data.rotX; p.wall = [1, 2, 3, 4].includes(data.wall) ? data.wall : 0; p.does = [1, 2, 3, 4].includes(data.does) ? data.does : 0;      // (running along a wall, and which way it faces; a parkour move)
     p.at = Date.now();   // when this position was true — clients interpolate on this, not on when the broadcast happened to fire
     const emoteDurations = { wave: 3500, nod: 3000, shake: 3000, salute: 2500, point: 3500, shrug: 3500, clap: 3500, sit: 20000, lie_down: 20000,
       cheer: 4000, laugh: 4000, thumbs_up: 3000, take_l: 6000,
@@ -4554,6 +4563,7 @@ io.on('connection', (socket) => {
     endDuelInvitesOf(socket.id, 'gone');
     forgetDuelNos(socket.id);
     FRIENDS.gone(socket.id);
+    RACES.gone(socket.id);
     delete players[socket.id];
     clearEmptyStructureRoom(leavingMatch);
     broadcastAdminMatchTime(leavingMatch);

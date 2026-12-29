@@ -46,6 +46,7 @@ const matchFrom = data => ({
 });
 socket.on('lobbyStart', data => {
   if (data.room) { withPack('friends', () => PVP_FRIENDS.begin(data)); return; }
+  if (data.race) { withPack('mode_parkour', () => PVP_PARKOUR.net.meet(data)); return; }      // (two who ran alone: parkour-online.js)
   // Server says: time to start the match. Set up pvpMatch + spawn flow.
   hideStagingLobby();
   stagingLobbyMode = null;
@@ -889,7 +890,7 @@ socket.on('posUpdate', positions => {
       players[pid].x = pos.x; players[pid].y = pos.y; players[pid].z = pos.z;
       players[pid].rotY = pos.rotY; players[pid].rotX = pos.rotX;
       if (players[pid].emote !== pos.emote) { players[pid]._emoteStarted = Date.now(); if (pos.emote) fetchEmotes(); }
-      players[pid].emote = EMOTES_ARCHIVED ? null : (pos.emote || null);
+      players[pid].emote = EMOTES_ARCHIVED ? null : (pos.emote || null); players[pid].does = pos.does || 0;
     }
     const mesh = remoteMeshes[pid];
     if (!mesh) continue;
@@ -900,7 +901,7 @@ socket.on('posUpdate', positions => {
 setInterval(()=>{
   if (!myId || isDead) return;
   socket.emit('move',{ x:camera.position.x, y:camera.position.y, z:camera.position.z, rotY:euler.y, rotX:euler.x,
-    emote: SOCIAL_VIEW.mode === 'emote' ? SOCIAL_VIEW.emote : null, wall: wallRunSide() });
+    emote: SOCIAL_VIEW.mode === 'emote' ? SOCIAL_VIEW.emote : null, wall: wallRunSide(), does: modeRules().does?.() });
 },NET_SEND_MS);
 
 // Auto-fire now polls every render frame inside loop() — see the 'auto-fire'

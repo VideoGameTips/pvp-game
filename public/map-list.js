@@ -92,7 +92,7 @@ const MODE_MAPS = {
   battlefield: { name: 'Battlefield', files: ['map-kit.js', 'theme-kit.js', 'battlefield-map.js'] },
   range: { files: ['map-kit.js', 'theme-kit.js', 'mode-maps.js'] },
   obby: { files: ['decor-kit.js', 'obby.js'] },
-  parkour: { files: ['decor-kit.js', 'parkour-map.js'] },
+  parkour: { files: ['parkour-kit.js', 'parkour-town.js', 'parkour-map.js'] },
   m4_tower: { files: ['map-kit.js', 'theme-kit.js', 'mode-maps.js'] },
   m4_tower_big: { files: ['map-kit.js', 'theme-kit.js', 'mode-maps.js'] },
   m4_tower_super: { files: ['map-kit.js', 'theme-kit.js', 'mode-maps.js'] },

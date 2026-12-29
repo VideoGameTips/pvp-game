@@ -225,6 +225,7 @@
   for (const x of [-4.2, 4.2]) { solid(x - .3, 2 * H, -16.3, x + .3, 2 * H + 4.6, -15.7, 0x2a1f4a); trim(x, 2 * H + 2.3, -15.66, .22, 4.4, .06, 0xffc21f, true); }
   solid(-4.5, 2 * H + 4.6, -16.4, 4.5, 2 * H + 5.4, -15.6, 0x2a1f4a);
   for (let i = 0; i < 5; i++) { const w = deco(new THREE.ConeGeometry(.5, .9, 3), bright(0xffc21f), 0, 2 * H + .03, -9.6 - i * 1.15); w.rotation.set(-Math.PI / 2, 0, 0); w.scale.z = .04; w.userData.mapGlow = true; }      // (arrows on the floor)
+  { const view = new THREE.MeshBasicMaterial({ color: 0x3a2f5a }), m = deco(new THREE.PlaneGeometry(7.8, 4.6), view, 0, 2 * H + 2.3, -16.1); m.receiveShadow = false; m.userData.mapGlow = true; new THREE.TextureLoader().load(MAP_PREVIEW_DIR + 'parkour.jpg', t => { t.colorSpace = THREE.SRGBColorSpace; view.map = t; view.color.setHex(0xffffff); view.needsUpdate = true; }); }      // (what is behind it)
   panel(8.6, 1.7, 0, 2 * H + 6.4, -15.98, 0, board('PARKOUR', 'race over the rooftops · no guns', '', '#ffc21f'), 96);
   service(2, 0, -15, 'Race over the rooftops', () => go('parkour'), 4);
 

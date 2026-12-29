@@ -37,7 +37,7 @@
     zombies: { game: 'zombies', name: 'ZOMBIE TOWER', about: 'Zombies and giant bosses', quick: { mode: 'zombies' },
       modes: ['zombies', 'laststand', 'infection', 'boss', 'boss_core', 'boss_arsenal', 'underworld', 'backrooms'] },
     party: { game: 'party', name: 'PARTY BRAWL', about: 'Pies, rockets, dice', quick: { mode: 'piefight', first: 'party_cup' },
-      modes: ['party_cup', 'piefight', 'gungame', 'rocket_rumble', 'roulette', 'juggernaut', 'dice_duel', 'oitc', 'sniper_only', 'speedrun', 'parkour', 'obby', 'wave_dash'] },
+      modes: ['party_cup', 'parkour', 'piefight', 'gungame', 'rocket_rumble', 'roulette', 'juggernaut', 'dice_duel', 'oitc', 'sniper_only', 'speedrun', 'obby', 'wave_dash'] },
     practice: { game: 'arena', name: 'PRACTICE', about: 'Try any gun', quick: { mode: 'range', first: 'range' },
       modes: ['range', 'aim_trainer', 'battle_simulator', 'lobby13'] },
   };

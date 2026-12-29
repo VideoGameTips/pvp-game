@@ -11,10 +11,10 @@
   'use strict';
   const C = window.PVP_PARKOUR;
   const RUN = { from: 6.4, full: 10.6, best: 11.4, gain: 2.1 }, AIR_CAP = 12.5;      // m/s: the first step, the full run, the most there is; how fast you get there; the most in the air
-  const REACH = 2.7, HARD = 18.5, FLOOR = 6;                                              // how far above your feet you can hold on; a landing faster than that wants a roll; so far below the next roof you are lost
-  const M = window.PVP_PARKOUR.me = { speed: RUN.from, move: null, clock: 0, going: false, at: -1, fell: 0, air: false, duck: -9, roll: 0, stumble: 0, side: 1, falls: 0, bumped: 0, done: null, splits: [], bars: new Map(), kicked: null, t: 0, phase: 'wait', wait: 3, best: Number(localStorage.getItem('pvp_parkour_best') || 0) };
+  const REACH = 2.7, HARD = 18.5, FLOOR = 6, SOON = .14;                                              // how far above your feet you can hold on; a landing faster than that wants a roll; so far below the next roof you are lost; seconds that a key may come too early or too late
+  const M = window.PVP_PARKOUR.me = { speed: RUN.from, move: null, clock: 0, going: false, at: -1, fell: 0, air: false, duck: -9, askJump: -9, askSlide: -9, stood: -9, slid: -9, roll: 0, stumble: 0, side: 1, falls: 0, bumped: 0, done: null, splits: [], bars: new Map(), kicked: null, t: 0, phase: 'wait', wait: 3, best: Number(localStorage.getItem('pvp_parkour_best') || 0), track: [] };
   const ease = u => u * u * (3 - 2 * u), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-  const sound = (id, volume, pitch = 1) => playSoundEvent(id, { volume, pitch, minGap: 60 });
+  const sound = (what, ...how) => C.sound?.(what, ...how);      // (parkour-sounds.js)
 
   // ── what is ahead ──
   // Is there room for a body at (x, z) between these two heights?
@@ -50,7 +50,7 @@
   const halt = () => { slamState = null; playerYVel = airTime = 0; _extVel.x = _extVel.z = 0; window._blastCarry = false; window._slideUntil = 0; window._wallRun = null; };
   const faster = by => { M.speed = Math.min(RUN.best, M.speed + by); };
   const put = (x, feet, z) => camera.position.set(x, feet + (window._crouchEye || PLAYER_EYE_HEIGHT), z);
-  function begin(kind, more) { halt(); M.move = { kind, t: 0, x: camera.position.x, y: playerFeetY(), z: camera.position.z, ...more }; M.last = kind; (M.count ||= {})[kind] = (M.count[kind] || 0) + 1; }
+  function begin(kind, more) { halt(); M.move = { kind, t: 0, x: camera.position.x, y: playerFeetY(), z: camera.position.z, ...more }; M.last = kind; (M.count ||= {})[kind] = (M.count[kind] || 0) + 1; sound(kind); }
   function launch(up) { halt(); slamState = { vel: up, type: 'jump' }; window._climbArmed = true; wallKickUsed = false; window._wallRunSpent = false; }
 
   const STEP = {
@@ -75,8 +75,8 @@
     over() { playerYVel = -1.2; faster(.4); },
     onto() { M.speed = Math.max(RUN.from, M.speed * .94); },
     up() { M.speed = Math.max(RUN.from, M.speed * .72); },
-    swing() { launch(8.4); M.speed = Math.max(9.2, Math.min(RUN.best, M.speed + .5)); sound('whoosh', .4); },
-    wire() { launch(4.6); M.speed = RUN.best; },
+    swing() { launch(8.4); M.speed = Math.max(9.2, Math.min(RUN.best, M.speed + .5)); sound('off'); },
+    wire() { launch(4.6); M.speed = RUN.best; sound('off'); },
   };
   function finishMove() { const m = M.move; M.move = null; LEAVE[m.kind](m); window._launchFeet = null; M.air = true; M.fell = 0; }
 
@@ -92,6 +92,8 @@
     lastPlayerPos.copy(camera.position);
   }
 
+  // A springboard always throws you; a steam vent only while it blows. (By the clock of the race: it is the same for everybody, and in every run.)
+  const blows = b => !b.steam || (M.clock + b.steam.from) % b.steam.period < b.steam.on;
   // Is there something here to take hold of? True if a move has begun.
   function takeHold(dir) {
     const p = camera.position, feet = playerFeetY(), air = !isPlayerGrounded(), up = slamState ? slamState.vel : playerYVel, sliding = window._slideUntil && Date.now() < window._slideUntil;
@@ -103,17 +105,17 @@
         if (h >= .66 && h <= 1.5 && up < 7 && room(a.s + .5, top + .05, top + 1.25)) {
           if (a.e - a.s <= 2.7 && room(a.e + .12, top - .25, top + 1.25)) begin('over', { dx: dir.x, dz: dir.z, top, far: a.e + .12, dur: Math.max(.24, (a.e + .12) / Math.max(v, 6.4)), hand: { x: inX, y: top, z: inZ }, side: M.side = -M.side });
           else begin('onto', { dx: dir.x, dz: dir.z, top, far: a.s + .5, dur: .2 + .09 * h, hand: { x: inX, y: top, z: inZ }, side: M.side = -M.side });
-          sound('footstep', .7, .8); return true;
+          return true;
         }
         if (h > 1.5 && h <= REACH && air && a.s < .34 && room(a.s + .55, top + .05, top + 1.25)) {
           begin('up', { dx: dir.x, dz: dir.z, top, near: Math.max(0, a.s - .01), far: a.s + .55, dur: .28 + .16 * h, hand: { x: inX - dir.x * .06, y: top, z: inZ - dir.z * .06 } });
-          sound('footstep', .8, .65); return true;
+          return true;
         }
       }
     }
     if (!air) {
-      for (const b of C.boards) if (Math.abs(p.x - b.x) < b.half && Math.abs(p.z - b.z) < 1 && Math.abs(feet - b.y) < .5 && dir.x * b.dx + dir.z * b.dz > .3) {
-        const push = Math.max(b.push, 10.2 - M.speed); launch(b.up); _extVel.x = b.dx * push; _extVel.z = b.dz * push;      /* (whoever comes slowly gets across as well) */ window._blastCarry = true; M.air = true; M.last = 'board'; (M.count ||= {}).board = (M.count.board || 0) + 1; sound('whoosh', .5, 1.2); return false;
+      for (const b of C.boards) if (Math.abs(p.x - b.x) < b.half && Math.abs(p.z - b.z) < 1 && Math.abs(feet - b.y) < .5 && dir.x * b.dx + dir.z * b.dz > .3 && blows(b)) {
+        const push = Math.max(b.push, b.least - M.speed); launch(b.up); _extVel.x = b.dx * push; _extVel.z = b.dz * push;      /* (whoever comes slowly gets across as well) */ window._blastCarry = true; M.air = true; M.thrown = !!b.steam; M.last = 'board'; (M.count ||= {}).board = (M.count.board || 0) + 1; sound('board'); return false;
       }
       return false;
     }
@@ -121,13 +123,13 @@
       const onX = b.axis === 'x', at = onX ? b.z : b.x, mine = onX ? p.z : p.x, sign = Math.sign(onX ? playerVelocity.z : playerVelocity.x), gap = (at - mine) * sign, dy = b.y - p.y;
       if (!sign || gap < -.15 || gap > .95 || dy < -.15 || dy > 1.25 || Math.abs(onX ? p.x - b.x : p.z - b.z) > b.half + .1 || M.t - (M.bars.get(b) ?? -9) < .8) continue;
       M.bars.set(b, M.t); const R = 1.2;
-      begin('swing', { bar: b, at, sign, R, ey: p.y, a0: -Math.asin(clamp(gap / R, 0, .85)), a1: 1.05, dur: .46 * Math.sqrt(10 / clamp(M.speed, 7, 12)) }); sound('footstep', .6, 1.5); return true;
+      begin('swing', { bar: b, at, sign, R, ey: p.y, a0: -Math.asin(clamp(gap / R, 0, .85)), a1: 1.05, dur: .46 * Math.sqrt(10 / clamp(M.speed, 7, 12)) }); return true;
     }
     for (const w of C.zips) {
       w.A ||= new THREE.Vector3(...w.a); w.B ||= new THREE.Vector3(...w.b); w.long ||= w.A.distanceTo(w.B); w.way ||= w.B.clone().sub(w.A).normalize();
       const hand = new THREE.Vector3(p.x, p.y + .45, p.z), s = clamp(hand.clone().sub(w.A).dot(w.way), 0, w.long), off = w.A.clone().addScaledVector(w.way, s).distanceTo(hand);
       if (off > .95 || s > w.long * .8 || M.t - (M.wired ?? -9) < 1 || playerVelocity.x * w.way.x + playerVelocity.z * w.way.z < 1) continue;
-      M.wired = M.t; begin('wire', { a: w.A, way: w.way, long: w.long, s, v: Math.max(8, M.speed) }); sound('slide', .6, 1.6); return true;
+      M.wired = M.t; begin('wire', { a: w.A, way: w.way, long: w.long, s, v: Math.max(8, M.speed) }); return true;
     }
     return false;
   }
@@ -154,25 +156,29 @@
   function moves(dt, dir) {
     M.t += dt; if (!M.going || isDead) return false;
     if (M.phase === 'wait') { halt(); put(C.start.x, C.start.y, C.start.z); lastPlayerPos.copy(camera.position); playerVelocity.set(0, 0, 0); return true; }      // (3, 2, 1: you may look round)
-    const duck = !!(keys['ShiftLeft'] || keys['ShiftRight'] || keys['ControlLeft'] || keys['KeyC'] || window._mobileCrouch || window._mobileSlide); if (duck) M.duck = M.t;
+    const duck = !!(keys['ShiftLeft'] || keys['ShiftRight'] || keys['ControlLeft'] || keys['KeyC'] || window._mobileCrouch || window._mobileSlide), jump = !!(keys['Space'] || window._mobileJump);
+    if (duck) { M.duck = M.t; if (!M.ducks) M.askSlide = M.t; } M.ducks = duck; if (jump && !M.jumps) M.askJump = M.t; M.jumps = jump;
     if (M.move) { carry(dt); M.space = !!keys['Space']; return true; }
     const air = !isPlayerGrounded(), up = slamState ? slamState.vel : playerYVel;
-    if (M.air && !air) landed(M.fell);
+    if (M.air && !air) { landed(M.fell); if (M.t - M.askJump < SOON) doJump(false); else if (M.t - M.askSlide < SOON * 2 && M.fell > -HARD) { window._mobileSlide = true; window._mobileSlideAt = Date.now(); } }      // (asked for a moment too early: it counts)
+    const slides = !!window._slideUntil && Date.now() < window._slideUntil; if (slides && !M.slides && M.t - M.slid > 1) M.slid = M.t;
+    if (M.slides && !slides && !air && M.t - M.slid < .4 && dir.lengthSq() > .01) { window._mobileSlide = true; window._mobileSlideAt = Date.now(); }      // (late: the head was not down yet when it came to the edge. Down you go)
+    M.slides = slides; if (!air) M.stood = M.t; else if (M.askJump === M.t && M.t - M.stood < SOON && !slamState && playerYVel <= 0) { launch(JUMP_VEL); M.stood = -9; sound('late'); }      // (or a moment too late, over the edge already)
     M.air = air; M.fell = air ? up : 0;
     if (air && wallKickUsed) {                                              // from wall to wall: a kick off the other one is a new kick
       const n = wallKickNormal(camera.position, playerFeetY());
       if (!M.kicked) M.kicked = n || { x: 0, z: 0 }; else if (n && (n.x !== M.kicked.x || n.z !== M.kicked.z)) { wallKickUsed = false; window._climbArmed = true; M.kicked = null; }
     } else if (!air) M.kicked = null;
     flow(dt, dir, air);
-    if (air) holdTheLeap(dir);
+    if (!air) M.thrown = false; else if (!M.thrown) holdTheLeap(dir);
     const held = takeHold(dir); M.space = !!keys['Space'];
     if (held) carry(dt);
     return held;
   }
   function landed(v) {
-    C.dip?.(Math.min(3.4, -v * .15)); if (v > -HARD) return;
-    if (M.t - M.duck < .5) { M.roll = .5; M.speed = Math.max(M.speed, 9.4); M.last = 'roll'; (M.count ||= {}).roll = (M.count.roll || 0) + 1; sound('slide', .5, 1.3); }
-    else { M.stumble = .55; M.speed = 3.6; flashScreen('rgba(255,120,60,.18)', 220); sound('footstep', 1, .5); }
+    C.dip?.(Math.min(3.4, -v * .15)); if (v > -HARD) { if (v < -8) sound('land', -v); return; }
+    if (M.t - M.duck < .5) { M.roll = .5; M.speed = Math.max(M.speed, 9.4); M.last = 'roll'; (M.count ||= {}).roll = (M.count.roll || 0) + 1; sound('roll'); }
+    else { M.stumble = .55; M.speed = 3.6; flashScreen('rgba(255,120,60,.18)', 220); sound('stumble'); }
   }
 
   // ── the race ──
@@ -181,37 +187,49 @@
     halt(); M.move = null; M.speed = RUN.from; M.air = false; M.fell = M.stumble = M.roll = 0; M.bars.clear(); M.wired = -9; window._crouchEye = PLAYER_EYE_HEIGHT;
     put(s.x, s.y, s.z); euler.set(0, s.yaw, 0); camera.quaternion.setFromEuler(euler); lastPlayerPos.copy(camera.position); playerVelocity.set(0, 0, 0);
   }
-  function fall() { M.falls++; flashScreen('rgba(20,24,40,.85)', 260); sound('whoosh', .5, .7); backTo(spot()); C.backOnLine?.(); }
-  function restart() { Object.assign(M, { clock: 0, at: -1, falls: 0, done: null, splits: [], count: {}, side: 1, phase: 'wait', wait: 3, after: 0 }); backTo(C.start); C.backOnLine?.(); }
-  function go() { M.phase = 'run'; M.wait = 0; sound('radar_ping', .8, 1.6); }
-  C.again = () => { if (M.phase === 'over' && M.after > .5) restart(); };
-  // The end: your time, against the other one's and against your own best.
+  function fall() { M.falls++; flashScreen('rgba(20,24,40,.85)', 260); sound('fall'); backTo(spot()); C.backOnLine?.(); }
+  function restart() { Object.assign(M, { clock: 0, at: -1, falls: 0, done: null, splits: [], count: {}, side: 1, phase: 'wait', wait: 3, after: 0, track: [] }); C.pick = whoIsNext(); backTo(C.start); C.backOnLine?.(); C.lampsOff?.(); }
+  function go() { M.phase = 'run'; M.wait = 0; sound('go'); }
+  C.again = () => { if (M.phase === 'over' && M.after > .5 && !C.net?.on) restart(); };
+
+  // Alone you run against the slowest of the three you have not beaten yet, and after them against the best run of your own.
+  const OWN = 'pvp_parkour_ghost', secondsOf = run => run.track.length / 15;
+  const DOES = ['ground', 'air', 'slide', 'over', 'up', 'swing', 'wire', 'wall1', 'wall2', 'wall3', 'wall4'];
+  const doing = () => M.move ? M.move.kind === 'onto' ? 'over' : M.move.kind : window._wallRun ? 'wall' + wallRunSide() : window._slideUntil && Date.now() < window._slideUntil ? 'slide' : M.air ? 'air' : 'ground';
+  C.own = (() => { try { const track = JSON.parse(localStorage.getItem(OWN)); return Array.isArray(track) && track.length > 60 && track.every(q => Array.isArray(q) && q.length === 5 && q.every(Number.isFinite)) ? { name: 'YOUR BEST', track } : null; } catch (e) { return null; } })();
+  function whoIsNext() { if (C.fixed != null) return C.fixed; const runs = C.rivals || [], i = runs.findIndex(run => !M.best || M.best > secondsOf(run)); return i >= 0 ? i : C.own ? runs.length : runs.length - 1; }
+  C.against = () => (C.rivals || [])[C.pick || 0] || C.own || null;
+  function keepTrack() { const p = camera.position; while (M.track.length <= M.clock * 15) M.track.push([Math.round(p.x * 100), Math.round(playerFeetY() * 100), Math.round(p.z * 100), Math.round(Math.atan2(Math.sin(euler.y), Math.cos(euler.y)) * 100), DOES.indexOf(doing())]); }
+  // The end of a run alone: your time, against the other one's and against your own best.
   C.result = el => {
-    const run = C.rivals?.[C.pick || 0], theirs = run ? run.track.length / 15 : Infinity, won = M.done <= theirs, record = !M.best || M.done < M.best, [small, big, about, again] = el.children;
-    small.textContent = run ? (won ? 'YOU WIN' : run.name + ' WINS') : 'FINISH'; big.textContent = M.done.toFixed(2);
-    about.textContent = (record ? 'Your best time!' : 'Your best: ' + M.best.toFixed(2)) + (run ? ' · ' + run.name + ' ' + theirs.toFixed(2) : ''); again.textContent = 'AGAIN (SPACE)';
-    if (record) { M.best = M.done; try { localStorage.setItem('pvp_parkour_best', M.done.toFixed(2)); } catch (e) {} }
+    const run = C.against(), theirs = run ? secondsOf(run) : Infinity, won = M.done <= theirs, record = !M.best || M.done < M.best, [small, big, about] = el.children, was = M.best;
+    if (record) { M.best = M.done; C.own = { name: 'YOUR BEST', track: M.track }; try { localStorage.setItem('pvp_parkour_best', M.done.toFixed(2)); localStorage.setItem(OWN, JSON.stringify(M.track)); } catch (e) {} }
+    const next = (C.rivals || [])[whoIsNext()]; small.textContent = !run ? 'FINISH' : won ? 'YOU WIN' : run === C.own || run.name === 'YOUR BEST' ? 'FINISH' : run.name + ' WINS'; big.textContent = M.done.toFixed(2);
+    const T = I18N.t; about.textContent = [record ? T(was ? 'Your best time!' : 'Your first time!') : T('Your best: {b}', { b: M.best.toFixed(2) }), run && run.name !== 'YOUR BEST' ? run.name + ' ' + theirs.toFixed(2) : '', won && next && next !== run ? T('NEXT: {name}', { name: next.name }) : ''].filter(Boolean).join(' · ');
   };
   function tick(dt) {
-    C.follow?.(dt); C.hud?.();
+    C.net?.tick(dt); if (!match || match.over) return;
+    C.follow?.(dt); C.hud?.(); C.hear?.();
     if (isDead || !M.going) return;
-    if (M.phase === 'wait') { const was = Math.ceil(M.wait); M.wait -= dt; if (M.wait <= 0) go(); else if (Math.ceil(M.wait) !== was || was === 3 && M.wait + dt === 3) sound('radar_ping', .5, .8); return; }
-    if (M.phase === 'over') { M.after += dt; if (keys['Space'] && M.after > .8) restart(); return; }
-    M.clock += dt; M.roll = Math.max(0, M.roll - dt); M.stumble = Math.max(0, M.stumble - dt);
+    if (M.phase === 'wait') { const was = Math.ceil(M.wait); M.wait -= dt; if (M.wait <= 0) go(); else if (was <= 3 && Math.ceil(M.wait) !== was || was > 3 && Math.ceil(M.wait) === 3) sound('count'); return; }
+    if (M.phase === 'over') { M.after += dt; if (keys['Space'] && M.after > .8) C.again(); else if (playerFeetY() < spot().y - 14) backTo(spot()); return; }      // (you may walk about)
+    M.clock += dt; keepTrack(); M.roll = Math.max(0, M.roll - dt); M.stumble = Math.max(0, M.stumble - dt);
     const p = camera.position, feet = playerFeetY(), next = C.checkpoints[M.at + 1];
-    if (next && p.x > next.x0 - .3 && p.x < next.x1 + .3 && p.z > next.z0 - .3 && p.z < next.z1 + .3 && Math.abs(feet - next.y) < 3) { M.at++; M.splits.push(M.clock); sound('radar_ping', .5, 1.2); }
+    if (next && p.x > next.x0 - .3 && p.x < next.x1 + .3 && p.z > next.z0 - .3 && p.z < next.z1 + .3 && Math.abs(feet - next.y) < 3) { M.at++; M.splits.push(M.clock); C.lampOn?.(M.at); if (next.train) C.town.trainIn(next.train); sound('check'); if (M.at === C.checkpoints.length - 1) sound('cheer', new THREE.Vector3(C.finish.x0 + 8, C.finish.y + 2, C.finish.z - 8)); }
     const floor = Math.min(spot().y, C.checkpoints[M.at + 1]?.y ?? C.finish.y); if (feet < floor - FLOOR) { fall(); return; }
     for (const b of C.movers) {                                             // what swings across: it sweeps you off
       const beat = M.clock * Math.PI * 2 / b.period + b.from, a = b.swing * Math.sin(beat), z = b.z + Math.sin(a) * b.rope, y = b.y + (1 - Math.cos(a)) * b.rope; b.at = { x: b.x, y, z };
-      if (!M.move && Math.hypot(p.x - b.x, p.z - z) < b.r + PLAYER_RADIUS && Math.abs(p.y - .6 - y) < b.r + .8) { const push = Math.sign(Math.cos(beat)) || 1; _extVel.z = push * 11; window._blastCarry = true; if (!slamState) slamState = { vel: 5, type: 'jump' }; M.speed = RUN.from; sound('footstep', 1, .4); }
+      if (!M.move && Math.hypot(p.x - b.x, p.z - z) < b.r + PLAYER_RADIUS && Math.abs(p.y - .6 - y) < b.r + .8) { const push = Math.sign(Math.cos(beat)) || 1; _extVel.z = push * 11; window._blastCarry = true; if (!slamState) slamState = { vel: 5, type: 'jump' }; M.speed = RUN.from; sound('hit'); }
     }
-    const f = C.finish; if (M.at === C.checkpoints.length - 1 && p.z < f.z && p.x > f.x0 && p.x < f.x1 && Math.abs(feet - f.y) < 3) { M.done = M.clock; M.phase = 'over'; M.after = 0; sound('radar_ping', .8, 1.9); }
+    for (const b of C.boards) if (b.steam) { const on = blows(b); if (on && !b.steam.was) sound('steam', b.at ||= new THREE.Vector3(b.x, b.y, b.z)); b.steam.was = on; }
+    const f = C.finish; if (M.at === C.checkpoints.length - 1 && p.z < f.z && p.x > f.x0 && p.x < f.x1 && Math.abs(feet - f.y) < 3) { M.done = M.clock; M.phase = 'over'; M.after = 0; C.confetti?.(); sound('end'); if (C.net?.on) C.net.finished(M.done); }
   }
 
+  const TELLS = { swing: 1, wire: 1, up: 2, over: 3, onto: 3 };                       // (what the others' pages show your body doing)
   MODE_RULES.parkour = {
-    practice: true, noFight: true, holds: () => ({ melee: 'fists' }), wallRun: { from: 5.5, keep: 4.2, near: .75 },
-    enter: () => restart(), init() { restart(); }, start() { restart(); M.going = true; grantSpawnShield(0); },
-    pace, moves, tick, back: () => ({ ms: 400, place: () => backTo(spot()) }), clean() { M.going = false; C.hudOff?.(); },
+    get practice() { return !(C.net?.on && match?.over); }, noFight: true, holds: () => ({ melee: 'fists' }), wallRun: { from: 5.5, keep: 4.2, near: .75 },
+    enter: () => restart(), init() { restart(); }, start() { M.going = true; grantSpawnShield(0); if (mpMatch()) C.net.begin(); else { restart(); C.net?.look(true); } },
+    pace, moves, tick, does: () => TELLS[M.move?.kind] || (M.roll > 0 ? 4 : 0), back: () => ({ ms: 400, place: () => backTo(spot()) }), clean() { M.going = false; C.net?.end(); C.hudOff?.(); C.sunDown?.(); C.silence?.(); },
   };
-  Object.assign(C, { RUN, moves, tick, restart, backTo, free, ahead, go });
+  Object.assign(C, { RUN, DOES, blows, moves, tick, restart, backTo, free, ahead, go });
 })();
