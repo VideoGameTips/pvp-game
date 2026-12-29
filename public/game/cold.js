@@ -53,7 +53,7 @@ function iceTouches(b) {
 function iceBursts(b, at, normal = null, struck = null) {
   const spec = projectileWeaponSpec(b.weaponId), I = spec.iceBall, floor = iceFloor(at); if (b.visualOnly) return;
   if (!b.isOwn) { iceGone.set(b.id, { b, at }); if (iceGone.size > 40) iceGone.delete(iceGone.keys().next().value); }
-  if (window.PVP_BATTLE_SIM?.active) { _gravPop(at, I.radius, 0xbfeaff, 380); return; }      // (the simulator does the sums itself, and draws little)
+  if (window.PVP_BATTLE_SIM?.active) { window.PVP_ARCS?.shell(at, I.radius, { color: 0xbfeaff, life: .38, always: true }); return; }      // (the simulator does the sums itself, and draws little)
   iceGoesOff(b, at, normal, I, floor);
   if (b.isOwn) {
     socket.emit('iceBurst', { id: b.id, x: at.x, y: at.y, z: at.z, n: normal ? [normal.x, normal.y, normal.z] : undefined });

@@ -22,11 +22,13 @@
     get quality() { return S.quality; },
     set(key, value) { S[key] = value; save(); },
     reset() { Object.assign(S, DEF); save(); },
+    // Guns whose rounds burn: every one of them is seen, thicker, longer and with a light of its own.
+    hot: id => /^(minigun|chain_gun|mg42)$/.test(id),
     // Should this round be DRAWN? (The round itself always flies: this only decides whether it has a mesh you can see.) A fast gun is thinned out so a Minigun does not
     // put dozens of glowing objects in the air a second: your own at most one in ~45 ms, other people's one in ~70 ms, twice as sparse on low quality.
     tracerVisible(weaponId, isOwn, who) {
       if (S.tracer === 'off') return false;
-      const now = performance.now(), key = (who || (isOwn ? 'me' : '?')) + '|' + weaponId, gap = (isOwn ? 45 : 70) * (S.quality === 'low' ? 2 : 1);
+      const now = performance.now(), key = (who || (isOwn ? 'me' : '?')) + '|' + weaponId, gap = (isOwn ? FX.hot(weaponId) ? 25 : 45 : 70) * (S.quality === 'low' ? 2 : 1);
       if (lastTracer[key] && now - lastTracer[key] < gap) return false;
       lastTracer[key] = now;
       return true;
@@ -35,11 +37,11 @@
 
   // ── the thin tracer: a streak with a bright white-yellow core and fading edges, shared geometry and materials (built once per size) ──
   const streaks = new Map();
-  FX.buildStreak = function (color, r, rifle) {
-    const key = (rifle ? 'r' : 'p') + '|' + r.toFixed(3);
+  FX.buildStreak = function (color, r, rifle, hot = false) {
+    const key = (hot ? 'h' : rifle ? 'r' : 'p') + '|' + r.toFixed(3);
     let P = streaks.get(key);
     if (!P) {
-      const len = rifle ? 7.5 : 5.5, R = Math.min(0.018, Math.max(0.007, r * 0.22));
+      const len = hot ? 10 : rifle ? 7.5 : 5.5, R = hot ? 0.062 : Math.min(0.018, Math.max(0.007, r * 0.22)), burns = hot;
       const mk = (radius, l, hot) => {
         const g = new THREE.CylinderGeometry(radius, 0.0015, l, 6, 6, true);
         g.translate(0, -l / 2, 0);                                   // the head at the origin, the streak running back from it
@@ -47,17 +49,19 @@
         for (let i = 0; i < pos.count; i++) {
           const t = Math.max(0, Math.min(1, 1 + pos.getY(i) / l));   // 0 at the tail, 1 at the head
           const k = Math.pow(t, 1.5), h = Math.max(0, (t - 0.6) / 0.4);
-          col[i * 3] = k * (1.0); col[i * 3 + 1] = k * (hot ? 0.98 : 0.86 + 0.1 * h); col[i * 3 + 2] = k * (hot ? 0.88 : 0.52 + 0.3 * h);
+          col[i * 3] = k * (1.0); col[i * 3 + 1] = k * (hot ? 0.98 : burns ? 0.5 + 0.35 * h : 0.86 + 0.1 * h); col[i * 3 + 2] = k * (hot ? 0.88 : burns ? 0.1 + 0.3 * h : 0.52 + 0.3 * h);
         }
         g.setAttribute('color', new THREE.BufferAttribute(col, 3));
         return g;
       };
       const mat = () => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
       P = { outer: mk(R, len, false), core: mk(R * 0.4, len * 0.7, true), outerM: mat(), coreM: mat() };
+      if (hot) P.glow = [[0xff8a26, .8, .82], [0xffe2a0, .95, .34], [0xffffff, 1, .15]].map(([tint, light, size]) => [_soft(tint, light), size]);
       streaks.set(key, P);
     }
     const g = new THREE.Group();
     g.add(new THREE.Mesh(P.outer, P.outerM), new THREE.Mesh(P.core, P.coreM));
+    for (const [mat, size] of P.glow || []) { const light = new THREE.Sprite(mat); light.scale.setScalar(size); g.add(light); }
     g._alignToDir = true;
     return g;
   };

@@ -239,9 +239,19 @@ function bounceSlingshot(b, surfaceNormal, collider, point) {
 function spawnImpactMark(pos, normal, b) {
   if (isIcicle(b)) { PVP_ICE.mark(pos, normal); return; }
   if (PVP_SPLATS.leave(b, pos, normal)) return;                      // (paint and cream: specks.js)
+  if (projectileKind(b.weaponId) === 'energy_beam') { laserBurn(pos, normal, b.color || 0x00e5ff); return; }
   const size = Math.max(0.05, Math.min(0.26, (WEAPONS.find(x => x.id === b.weaponId)?.bulletSize || 0.041) * 2.2));
   PVP_SPECKS.add('hole', { at: pos.clone().addScaledVector(normal, 0.012), turn: new THREE.Quaternion().setFromUnitVectors(_UNIT_Z, normal), size, life: 12, hold: 0.82 });
   spawnImpactDebris(pos, normal, b.weaponId);
+}
+// Where a laser strikes: a point too bright to look at, molten drops, and a spot on the wall that is white, then orange, then soot.
+function laserBurn(pos, normal, color) {
+  const add = PVP_SPECKS.add, turn = new THREE.Quaternion().setFromUnitVectors(_UNIT_Z, normal), off = k => pos.clone().addScaledVector(normal, k), some = (a, b) => a + Math.random() * (b - a);
+  add('burnt', { at: off(.012), turn, size: .21, life: 12, hold: .7, alpha: .92 });
+  for (const [size, tint, life, hold] of [[.21, 0xff5a14, 1.9, .2], [.12, 0xffb04a, 1.1, .25], [.075, 0xfff6da, .5, .4]]) add('lit', { at: off(.018), turn, size, color: tint, life, hold, glow: true });
+  add('lit', { at: off(.02), turn, size: 1.25, color, alpha: .8, life: .24, glow: true }); add('glint', { at: off(.1), size: .62, color: 0xe6ffff, life: .11, hold: .4, glow: true });
+  add('puff', { at: off(.06), v: normal.clone().multiplyScalar(.5).setY(.7), size: .07, grow: 3.4, life: .8, color: 0x9aa4ac, alpha: .3 });
+  for (let i = 0; i < 16; i++) window.PVP_SPARKS?.add({ at: off(.04), v: normal.clone().multiplyScalar(some(1.5, 6)).add(new THREE.Vector3(some(-4, 4), some(-2, 5), some(-4, 4))), life: some(.2, .75), tail: .05, thick: .016, drag: 2.2, fall: 13, hot: 0xffffff, cold: i % 3 ? 0xff9a2e : color, pop: i % 5 ? 0 : .08 });
 }
 // What flies off where a round lands: sparks, or drops of what it is made of.
 const isIcicle = b => !!window.PVP_ICE && !b.skinLook?.hit && projectileKind(b.weaponId) === 'ice';      // (the Freeze Gun's)
@@ -354,38 +364,18 @@ function interceptConeRockets(dt) {
     }
   }
 }
-// 🌩️ STORM BLOOM: every pellet goes off where it lands, in a tiny green and purple burst (radius 0.4 m, twice a paintball's blob). The burst catches whoever the pellet itself
-// did not hit, for one pellet's damage. Only the shooter's own pellets hurt; everybody else's just flash.
-const STORM_BLOOM_PULSE = { radius: .4, body: .35, color: '#52f29a', color2: '#7b2fd1' };
-const _bloomPool = [];
-let _bloomBurstTex = null;
-function _getBloomBurstTexture() {                                                     // a spiky purple pop with a green heart: drawn solid, so it reads against a white floor
-  if (_bloomBurstTex) return _bloomBurstTex;
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const x = c.getContext('2d');
-  const star = (points, outer, inner, fill, turn) => {
-    x.beginPath();
-    for (let i = 0; i < points * 2; i++) { const r = i % 2 ? inner : outer, a = turn + i * Math.PI / points; x[i ? 'lineTo' : 'moveTo'](64 + Math.cos(a) * r, 64 + Math.sin(a) * r); }
-    x.closePath(); x.fillStyle = fill; x.fill();
-  };
-  star(9, 62, 34, STORM_BLOOM_PULSE.color2, 0);
-  star(7, 44, 24, STORM_BLOOM_PULSE.color, .35);
-  x.beginPath(); x.arc(64, 64, 13, 0, Math.PI * 2); x.fillStyle = '#e6ffd6'; x.fill();
-  _bloomBurstTex = new THREE.CanvasTexture(c);
-  return _bloomBurstTex;
-}
+// 🌩️ STORM BLOOM: every pellet goes off where it lands: a small lightning that runs along the wall (radius 0.4 m, twice a paintball's blob). The burst catches whoever the pellet
+// itself did not hit, for one pellet's damage. Only the shooter's own pellets hurt; everybody else's just flash.
+const STORM_BLOOM_PULSE = { radius: .4, body: .35, colors: [0x9a5cff, 0x6f7bff, 0xc58bff] };
+let _bloomLast = 0, _bloomNth = 0;
 function pulseStormBloom(bullet, directId, at) {
   const spec = STORM_BLOOM_PULSE;
   if (bullet.burst) return;
   bullet.burst = true;
   const from = at.clone().addScaledVector(bullet.dir, -.05);                            // a hair back off the surface, so the wall it burst on does not hide it from itself
-  if (!window.PVP_BATTLE_SIM?.lowEffects) {
-    const sprite = _fxSprite(_bloomPool, 60, _getBloomBurstTexture());
-    // pulled a little toward the eye, so the floor or body it burst on does not swallow half of it
-    sprite.visible = true; sprite.position.copy(from).addScaledVector(camera.position.clone().sub(from).normalize(), spec.radius * .6); sprite.scale.setScalar(.3);
-    sprite.material.blending = THREE.NormalBlending; sprite.material.color.setHex(0xffffff); sprite.material.opacity = 1; sprite.material.rotation = Math.random() * Math.PI * 2; sprite.userData.fxAge = 0;
-    _muzzleFx.push({ sprite, kind: 'burst', age: 0, life: .45, v: new THREE.Vector3(), size0: .3, size1: spec.radius * 2.2, op: 1 });
-  }
+  // Twenty of them land at once: every one has its bolts, every fourth the burning gas as well, so that the whole shot is one storm on the wall and not twenty balls.
+  const now = performance.now(); if (now - _bloomLast > 90) _bloomNth = 0; _bloomLast = now;
+  window.PVP_ARCS?.zap(from, .62, spec.colors[_bloomNth % 3], bullet.dir, { gas: _bloomNth % 5 === 0, bolts: _bloomNth < 10 ? 2 : 1, reach: _bloomNth < 5 ? 2.1 : 1 }); _bloomNth++;
   if (!bullet.isOwn || inLobby) return;
   const damage = Math.max(1, Math.round(getClientWeaponDamage('storm_bloom') * falloffMultiplier('storm_bloom', camera.position.distanceTo(at))));
   for (const [id, mesh] of Object.entries(remoteMeshes)) {
@@ -433,7 +423,7 @@ function _thornHit(pid, tmesh, at, dir) {
   _thornClear(pid);                                                                // the fourth: all of them go off
   const hp = at.clone();
   for (let k = 0; k < 14; k++) _spawnFinisherSpark(hp, k % 3 ? 0xa6e85a : 0xece6b8, { size: 0.05, life: 420, vel: new THREE.Vector3((Math.random() - 0.5) * 7, Math.random() * 4 + 1, (Math.random() - 0.5) * 7) });
-  _gravPop(hp, 1.3, 0xa6e85a, 280);
+  window.PVP_ARCS?.shell(hp, 1.3, { color: 0xa6e85a, life: .3 }); window.PVP_ARCS?.star(hp, 5, .9, { color: 0xc6ff7a, thick: .03, life: .16 });
   playSoundEvent('explosion', { position: hp, volume: 0.35, minGap: 60 });
   flashAbilityName('THORNBURST! +' + spec.bonus);
   const dummy = TRAINING_DUMMIES.find(d => d.id === pid);
@@ -464,23 +454,19 @@ function _gravPull(b, dt) {
     bot.kbVZ = Math.max(-7, Math.min(7, (bot.kbVZ || 0) + dz / d * acc * dt));
   }
 }
-const _GRAV_FX = [], _GRAV_POP_GEO = new THREE.SphereGeometry(1, 14, 10);
-function _gravPop(pos, r, color, ms) {
-  const m = new THREE.Mesh(_GRAV_POP_GEO, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
-  m.position.copy(pos); m.scale.setScalar(0.2); scene.add(m);
-  _GRAV_FX.push({ m, born: Date.now(), ms, r });
-}
-function _updateGravFx(now) {
-  for (let i = _GRAV_FX.length - 1; i >= 0; i--) {
-    const f = _GRAV_FX[i], u = (now - f.born) / f.ms;
-    if (u >= 1) { scene.remove(f.m); f.m.material.dispose(); _GRAV_FX.splice(i, 1); continue; }
-    f.m.scale.setScalar(Math.max(0.05, f.r * (1 - Math.pow(1 - u, 2)))); f.m.material.opacity = 0.55 * (1 - u);
-  }
+// Its wave: pressed air with a violet rim, and a smaller one behind it; dust is swept away over the ground, and what it tore loose crackles.
+function _gravWave(pos, r) {
+  const A = window.PVP_ARCS; if (!A) return;
+  A.shell(pos, r, { color: 0xa77bff, life: .5 }); setTimeout(() => A.shell(pos, r * .62, { color: 0xd9c6ff, life: .34 }), 60);
+  A.star(pos, 7, r * .6, { color: 0xb48cff, thick: .06, life: .24, jag: .22 });
+  PVP_SPECKS.add('glint', { at: pos, size: r * .55, life: .11, color: 0xf0e6ff, glow: true, hold: .4 }); PVP_SPECKS.add('puff', { at: pos, size: r * .5, grow: 1.5, life: .26, color: 0x8a5cff, alpha: .5, glow: true });
+  for (let i = 0; i < 4; i++) { const a = i * 1.57 + Math.random(); PVP_BLAST.gas(pos, { x: Math.cos(a) * 2.4, y: .6 + Math.random(), z: Math.sin(a) * 2.4 }, r * .42, .34 + Math.random() * .14, -1000, [0x7b4dff, 0xeadfff, 0x9d7dff, 2], { drag: 2, rise: .1 }); }
+  for (let i = 0; i < 26; i++) { const a = Math.random() * 6.283, e = Math.random() * 2.4 - 1.1, v = 7 + Math.random() * 9; PVP_SPARKS.add({ at: pos, v: { x: Math.cos(a) * Math.cos(e) * v, y: Math.sin(e) * v, z: Math.sin(a) * Math.cos(e) * v }, life: .3 + Math.random() * .4, tail: .06, thick: .02, drag: 3.4, fall: 5, hot: 0xffffff, cold: 0x9a6bff }); }
 }
 function _gravBoom(b, pos) {                                                       // a sphere goes off: everybody sees it, only the one who fired it hurts anyone
   const G = projectileWeaponSpec(b.weaponId)?.gravSphere; if (!G) return;
   window.PVP_TROWEL?.blast(pos, G.boomR);
-  _gravPop(pos, G.boomR, 0xa77bff, 420); _gravPop(pos, G.boomR * 0.45, 0xf1eaff, 240);
+  _gravWave(pos, G.boomR);
   spawnAbilityAOEFX(pos.clone().setY(0.2), G.boomR, 0xa77bff);
   playSoundEvent('explosion', { position: pos, volume: 0.6, minGap: 40 });
   if (!b.isOwn) return;
@@ -495,50 +481,11 @@ function _gravBoom(b, pos) {                                                    
     spawnHitParticle(at);
   }
 }
-// ⚡ The Energy Rifle's afterglow: behind the bolt a thick ribbon of light is laid down and stays for afterTrailMs (0.8 s), shrinking and fading as it goes. It is cut in
-// short capsules, one per frame, from where the bolt was to where it is; a rebound ends one run and starts another at the wall.
-const _TRAIL = { segs: [], sets: new Map(), glowGeo: new THREE.CylinderGeometry(1, 1, 1, 10, 1, true), coreGeo: new THREE.CylinderGeometry(1, 1, 1, 8, 1, true) };
-const _TRAIL_MAX = 220;
-function _trailInit(color) {                                    // the ten fade steps for a colour (made once for each)
-  let L = _TRAIL.sets.get(color); if (L) return L;
-  L = [];
-  for (let i = 0; i < 10; i++) {
-    const k = 1 - i / 10, f = Math.pow(k, 1.4);
-    L.push({
-      glow: _energyGlow(color, 0.85 * f),
-      core: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: f, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }),
-    });
-  }
-  _TRAIL.sets.set(color, L);
-  return L;
-}
-const _TRAIL_Y = new THREE.Vector3(0, 1, 0), _TRAIL_D = new THREE.Vector3();
+// ⚡ The Energy Rifle's afterglow (and, thinner, the Corkscrew's): behind the bolt a band of light is laid down and stays for afterTrailMs, thinning out as it goes. It is cut in
+// short pieces, one per frame, from where the bolt was to where it is; a rebound ends one run and starts another at the wall.
 function _trailSeg(b, a, c) {
-  const spec = projectileWeaponSpec(b.weaponId); if (!spec || !spec.afterTrailMs) return;
-  const dx = c.x - a.x, dy = c.y - a.y, dz = c.z - a.z, len = Math.sqrt(dx * dx + dy * dy + dz * dz);
-  if (len < 0.02) return;
-  const L = _trailInit(spec.bulletColor || 0x00e5ff), k = spec.trailScale || 1;
-  const group = new THREE.Group();
-  const glow = new THREE.Mesh(_TRAIL.glowGeo, L[0].glow), core = new THREE.Mesh(_TRAIL.coreGeo, L[0].core);
-  group.add(glow); group.add(core);
-  group.position.set((a.x + c.x) / 2, (a.y + c.y) / 2, (a.z + c.z) / 2);
-  group.quaternion.setFromUnitVectors(_TRAIL_Y, _TRAIL_D.set(dx / len, dy / len, dz / len));
-  group.scale.set(1, len * 1.15, 1);                                               // (a little overlap, so a turn does not leave a gap)
-  glow.scale.set(0.62 * k, 1, 0.62 * k); core.scale.set(0.14 * k, 1, 0.14 * k);
-  scene.add(group);
-  _TRAIL.segs.push({ group, glow, core, born: Date.now(), ms: spec.afterTrailMs, L, k });
-  if (_TRAIL.segs.length > _TRAIL_MAX) { const old = _TRAIL.segs.shift(); scene.remove(old.group); }
-}
-function _updateTrails(now) {
-  const segs = _TRAIL.segs;
-  for (let i = segs.length - 1; i >= 0; i--) {
-    const s = segs[i], u = (now - s.born) / s.ms;
-    if (u >= 1) { scene.remove(s.group); segs.splice(i, 1); continue; }
-    const lv = s.L[Math.max(0, Math.min(9, Math.floor(u * 10)))];
-    s.glow.material = lv.glow; s.core.material = lv.core;
-    const r = (1 - 0.7 * u) * s.k;                                                 // it thins as it fades
-    s.glow.scale.set(0.62 * r, 1, 0.62 * r); s.core.scale.set(0.14 * r, 1, 0.14 * r);
-  }
+  const { afterTrailMs, bulletColor = 0x00e5ff, trailScale = 1 } = projectileWeaponSpec(b.weaponId) || {}, wet = b.weaponId === 'paintball';      // (a paintball's is a smear in its own colour, with nothing white in it)
+  if (afterTrailMs && a.distanceTo(c) > .02) window.PVP_ARCS?.beam(a, c, { color: wet && b.color || bulletColor, life: afterTrailMs / 1000, thick: .34 * trailScale, plain: wet });
 }
 // ⚡ The Energy Rifle's bolt is wide: whoever is within its radius of the path it swept this frame takes the hit, once per pass (a rebound starts a new pass),
 // unless a wall stands between. The bolt itself flies on, through them.
@@ -678,7 +625,7 @@ function _queueEcho(origin, dir, id, isOwn, speed, color, size, weaponId, opts, 
 }
 function updateBullets(dt) {
   const now = Date.now();
-  _updateTrails(now); _updateGravFx(now); _updateThorns(now); _updateRifts(now); _hwachaTick();
+  _updateThorns(now); _updateRifts(now); _hwachaTick();
   _updateSprays(dt);
   _updateApexTrails(dt);
   _updateLegendEmbers(dt);
@@ -739,11 +686,13 @@ function updateBullets(dt) {
     }
 
     if (b.ballLightning) {
+      if (now >= (b._crackleAt || 0)) { b._crackleAt = now + 55; window.PVP_ARCS?.star(_bpos, 2, 1.15, { color: Math.random() < .5 ? 0x9fe8ff : 0xb08cff, thick: .035, life: .13, jag: .24 }); }
       const pulseDue = !b._nextAuraAt || now >= b._nextAuraAt;
       const auraR = b.auraRadius || 3;
       if (pulseDue) {
         b._nextAuraAt = now + (b.auraCooldown || 1000);
         spawnAbilityAOEFX(_bpos.clone(), auraR, 0x9fe8ff);
+        window.PVP_ARCS?.shell(_bpos, auraR, { color: 0x8fdcff, life: .45 }); window.PVP_ARCS?.star(_bpos, 8, auraR * .85, { color: 0x9fe8ff, thick: .05, life: .22 });
         playSoundEvent('emp_zap', { position: _bpos, volume: 0.45, minGap: 180 });
       }
       if (b.isOwn) {
