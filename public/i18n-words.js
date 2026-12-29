@@ -31,7 +31,7 @@ I18N.add({
   'MEDKIT CANCELLED': '医疗包取消了', 'MEDKIT': '医疗包', 'MEDKIT COMPLETE': '血回好了', 'GRAPPLE': '抓钩', 'No hook point': '没有能钩的地方',
   'Hooked target': '钩住一个人', 'AIR BLASTER': '气浪枪', 'Too far or not lined up': '太远了，或者没对准', 'WHOOSH': '呼——', 'PEARL LOST': '珍珠没了',
   'It fell into the void': '掉进虚空里了', 'HOLLOW PURPLE': '虚式·茈', 'HACKED': '被黑了', 'THE ACE OF SPADES': '黑桃 A', 'WEBBED': '被网住了',
-  'GLITCHED OUT': '出错消失', 'GILDED': '变成金的', 'ERASED': '被擦掉了', 'SHATTERED': '碎了', 'FED TO THE GARDEN': '喂给花园了',
+  'GLITCHED OUT': '出错消失', 'GILDED': '变成金的', 'ERASED': '被擦掉了', 'ANNIHILATED': '湮灭了', 'SHATTERED': '碎了', 'FED TO THE GARDEN': '喂给花园了',
   'FOLDED': '被折起来了', 'REALITY NOT FOUND': '找不到现实', 'MINI TURRET': '小炮台', 'NO BAIT LEFT': '诱饵用完了', 'You get them back when you respawn': '复活以后就又有了',
   'BAIT SET': '诱饵放好了', 'fake gunfire': '假枪声', 'fake footsteps': '假脚步声', 'SHIELD HP': '盾的血', 'HEALING': '回血中',
   'You are out': '你出局了', '{n} still in it': '还剩 {n} 人', 'Watching {name}': '正在看 {name}',

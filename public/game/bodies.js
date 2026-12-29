@@ -306,7 +306,7 @@ function gunFromAfar(mesh, far) {
 function ownPaint(src) {
   const undressed = new Map();
   if (src._skinClones) for (const [orig, c] of src._skinClones) if (orig !== c) undressed.set(c, orig);
-  const plain = m => { const painted = src._glassWrapOriginals?.get(m) || m; return (undressed.get(painted) || painted).clone(); };
+  const plain = m => { const painted = src._glassWrapOriginals?.get(m) || m; const own = undressed.get(painted) || painted; return (own._seen || own).clone(); };      // (_seen: paint that looks different in somebody else's hands, looks-skins.js)
   return o => Array.isArray(o.material) ? o.material.map(plain) : plain(o.material);
 }
 

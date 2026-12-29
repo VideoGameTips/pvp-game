@@ -205,6 +205,9 @@ const MODEL_SKINS = [
   { id: 'grenade_launcher_watermelon', weapon: 'grenade_launcher', name: 'Watermelon Cannon', rarity: 'rare', raw: true, noMech: true,
     sw: ['#1d5526', '#86b551', '#e8303c'], build: () => buildWatermelonCannon(), look: { projectile: 'melon', bulletColor: 0xff6b74 },
     blurb: 'A hollow melon roped to a fruit crate. It throws whole ones: flesh, rind, seeds, and eight big slices that go splat once more. The drum shows how many are left.' },
+  { id: 'srx_antimatter', weapon: 'srx', name: 'Anti-Matter Rifle', rarity: 'mythic', raw: true, noMech: true, noMagic: true, ownInspect: true,
+    sw: ['#e9e7e2', '#2f69ba', '#b79cff'], build: () => buildAntimatterRifle(), look: { projectile: 'antimatter', bulletColor: 0xcdb8ff, hit: 'antimatter' },
+    blurb: 'It looks like the AMR, until you load it. What it is loaded with must never touch anything, so the rifle hangs in pieces, and all of it is its own negative. What it hits is turned round, falls in on itself, and is gone.' },
   { id: 'm1_garand_paradox', weapon: 'lever', name: 'Paradox', rarity: 'mythic', raw: true, stockHandling: true, noMagic: true,
     sw: ['#ece6f4','#321b57','#c5cbe3'], ownInspect: true, build: () => buildParadoxGarand(),
     blurb: 'A split receiver, interlaced barrels, and a twelve-faced chamber. The eight cartridges in its prism track your actual ammo.' },
@@ -571,7 +574,7 @@ const GEN3_MODEL_SKIN_IDS = new Set(['ak20_glitched_reality', 'javelin_origami_e
 const GEN3_MELEE_MODEL_SKIN_IDS = new Set(['katana_lightsaber','riot_shield_refrigerator','spear_hollow_king','katana_fractured_reality', 'scythe_bloodstorm','scythe_deaths_head','chain_hammer_bonebreaker','katana_glass_fang','katana_school_supplies','sledge_bonk_stick','riot_shield_nope']);   // Gen 3 holds melee skins too
 const GEN3_SUPPORT_MODEL_SKIN_IDS=new Set(['frag_tactical_quack','moon_mine_tactical_potato','freeze_ray_refrigerator','medkit_band_aid']);
 // 🗳️ SKIN VOTE (game): the once-free skins Andy brought back come from the Gen 3 case (no skin is free)
-GEN3_MODEL_SKIN_IDS.add('grenade_launcher_watermelon');
+GEN3_MODEL_SKIN_IDS.add('grenade_launcher_watermelon').add('srx_antimatter');
 for (const id of ['ak20_emoticon','ak20_hacker','grenade_launcher_hacker','paintball_blackout','pistol_blaster','pistol_hacker','pistol_stealth_cipher','revolver_sheriff','rpg_nuke','rpg_water_balloon','srx_stealth_longwatch']) GEN3_MODEL_SKIN_IDS.add(id);
 for (const id of ['combat_axe_hacker','fists_one_fist','fists_limitless','riot_shield_bin_lid','spear_trident']) GEN3_MELEE_MODEL_SKIN_IDS.add(id);
 for (const id of ['frag_hacker','grapple_fishing_rod','medkit_laptop','medkit_tablet','medkit_pizza']) GEN3_SUPPORT_MODEL_SKIN_IDS.add(id);

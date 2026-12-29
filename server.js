@@ -612,7 +612,7 @@ GEN3_LEGENDARY_SKIN_IDS.push('p90_dragonling','srx_observatory','minigun_carniva
 const GEN3_RARE_SKIN_IDS = ['lever_remembrance', 'grenade_launcher_watermelon'];
 const GEN3_EPIC_SKIN_IDS = ['revolver_deadeye','m1_garand_thunderclap','katana_glass_fang'];
 const GEN3_MYTHIC_SKIN_IDS = ['javelin_origami_emperor', 'sg8_abyssal_sovereign', 'm1_garand_clockwork_requiem', 'minigun_hungry_garden','amr_event_horizon', 'm1_garand_paradox', 'srx_dead_frequency', 'hand_cannon_hourglass', 'rpg_false_sun',
-  'p90_nullspace', 'rpg_leviathan', 'revolver_crown_of_thorns', 'lever_afterimage', 'spear_hollow_king', 'srx_glass_cathedral', 'srx_railbreaker'];
+  'p90_nullspace', 'rpg_leviathan', 'revolver_crown_of_thorns', 'lever_afterimage', 'spear_hollow_king', 'srx_glass_cathedral', 'srx_railbreaker', 'srx_antimatter'];
 const GEN3_GOOD_SKIN_IDS = [
   'ak20_carrot47','srx_french_warfare','flamethrower_moms_hair_dryer','railgun_aa_battery',
   'crossbow_office_supplies','rpg_plunger_launcher','revolver_finger_guns','boombow_coat_hanger',
