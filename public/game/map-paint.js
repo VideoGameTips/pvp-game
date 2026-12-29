@@ -549,7 +549,7 @@ function playerHeadroomEye(px = camera.position.x, pz = camera.position.z) {
 // forward along it: you run on the wall. Gravity all but lets go of you (a slow sink), the camera rolls hard AWAY from the wall, and you keep your speed -- which bleeds off a little
 // every second -- for at most 4 seconds. It ends when the time is up, your speed falls under 6.5 m/s, the wall ends, you let go of forward, or you jump: a wall jump kicks you off the
 // wall with your speed. One run per jump (a wall jump gives you another, on a different wall). Run on the left wall and the view rolls right and the other way round (flip WALLRUN_TILT_AWAY).
-const WALLRUN_MIN_SPEED = 10, WALLRUN_KEEP_SPEED = 6.5, WALLRUN_MAX_S = 4, WALLRUN_ROLL = 0.30, WALLRUN_SINK = -0.35, WALLRUN_DECAY = 0.5, WALLRUN_TILT_AWAY = true;
+const WALLRUN_MIN_SPEED = 10, WALLRUN_KEEP_SPEED = 6.5, WALLRUN_MAX_S = 4, WALLRUN_ROLL = 0.44, WALLRUN_SINK = -0.35, WALLRUN_DECAY = 0.5, WALLRUN_TILT_AWAY = true;
 window._wallRun = null; window._wallRunSpent = false; window._wallRunLast = null;
 function wallRunSurface() {                                   // the tall wall beside the body: { nx, nz, gap } (the normal points from the wall to you), or null
   const x = camera.position.x, z = camera.position.z, feet = playerFeetY();
@@ -614,6 +614,7 @@ function wallRunStep(dt, dir) {                                // called every a
   return true;
 }
 function tx_dot(dir, w) { return dir.x * w.tx + dir.z * w.tz; }
+const wallRunSide = () => { const w = window._wallRun; return w ? WALL_SIDES.findIndex(s => s && s.nx === w.nx && s.nz === w.nz) : 0; };      // (0: on no wall)
 function wallRunRoll() {                                       // the view rolls hard AWAY from the wall (set WALLRUN_TILT_AWAY false to lean into it)
   const w = window._wallRun; if (!w || isDead) return 0;
   return (WALLRUN_TILT_AWAY ? 1 : -1) * w.side * WALLRUN_ROLL * Math.min(1, w.t / 0.15);

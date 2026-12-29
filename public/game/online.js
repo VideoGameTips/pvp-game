@@ -819,7 +819,7 @@ function netPushSnapshot(pid, pos, arrival) {
     if (_netOffset === null || sample < _netOffset) _netOffset = sample;
     else _netOffset += (sample - _netOffset) * 0.01;                 // drift back up slowly so a better route can't lock in forever
   }
-  snaps.push({ at, x: pos.x, y: pos.y, z: pos.z, rotY: pos.rotY });
+  snaps.push({ at, x: pos.x, y: pos.y, z: pos.z, rotY: pos.rotY, wall: pos.wall });
   if (snaps.length > NET_SNAP_KEEP) snaps.shift();
 }
 function netAngleLerp(a, b, t) {
@@ -837,12 +837,12 @@ function updateRemoteInterp() {
     if (!snaps || !snaps.length || p.isBot && gameBots.some(b => b.id === pid)) continue;
     const mesh = remoteMeshes[pid];
     if (mesh?._ragdoll || mesh?._finisher) continue;      // a ragdoll or a finisher is moving this body
-    let x, y, z, rot;
+    let x, y, z, rot, wall;
     const first = snaps[0], last = snaps[snaps.length - 1];
-    if (renderAt <= first.at) { x = first.x; y = first.y; z = first.z; rot = first.rotY; }
+    if (renderAt <= first.at) { x = first.x; y = first.y; z = first.z; rot = first.rotY; wall = first.wall; }
     else if (renderAt >= last.at) {
       // Out of keyframes: carry on at the last observed velocity for a moment, then hold.
-      x = last.x; y = last.y; z = last.z; rot = last.rotY;
+      x = last.x; y = last.y; z = last.z; rot = last.rotY; wall = last.wall;
       const prev = snaps[snaps.length - 2];
       if (prev && Math.hypot(last.x - prev.x, last.z - prev.z) < NET_SNAP_DIST) {
         const span = Math.max(1, last.at - prev.at), ahead = Math.min(NET_EXTRAP_MS, renderAt - last.at);
@@ -853,7 +853,7 @@ function updateRemoteInterp() {
     } else {
       let i = snaps.length - 2;
       while (i > 0 && snaps[i].at > renderAt) i--;
-      const a = snaps[i], b = snaps[i + 1];
+      const a = snaps[i], b = snaps[i + 1]; wall = a.wall;
       if (Math.hypot(b.x - a.x, b.z - a.z) > NET_SNAP_DIST) { x = b.x; y = b.y; z = b.z; rot = b.rotY; }   // teleport: don't slide across the map
       else {
         const t = (renderAt - a.at) / Math.max(1, b.at - a.at);
@@ -863,6 +863,7 @@ function updateRemoteInterp() {
       }
     }
     mesh.position.x = x; mesh.position.z = z;
+    mesh._onWall = WALL_SIDES[wall] || null;                  // running along a wall: people-moves.js lays them out sideways
     mesh._netEyeY = y;
     if (typeof y === 'number') {
       const groundY = (typeof botGroundYAt === 'function') ? botGroundYAt(x, z, mesh.position.y || 0, 0.9, 2.4) : 0;
@@ -895,7 +896,7 @@ socket.on('posUpdate', positions => {
 setInterval(()=>{
   if (!myId || isDead) return;
   socket.emit('move',{ x:camera.position.x, y:camera.position.y, z:camera.position.z, rotY:euler.y, rotX:euler.x,
-    emote: SOCIAL_VIEW.mode === 'emote' ? SOCIAL_VIEW.emote : null });
+    emote: SOCIAL_VIEW.mode === 'emote' ? SOCIAL_VIEW.emote : null, wall: wallRunSide() });
 },NET_SEND_MS);
 
 // Auto-fire now polls every render frame inside loop() — see the 'auto-fire'

@@ -956,19 +956,11 @@ function updateBullets(dt) {
         // ── Swept sphere-segment test (CCD) ──────────────────────────────
         // Returns t ∈ [0,1] of closest approach on segment to sphere center,
         // then tests distance. Falls back to point-test if bullet didn't move.
-        // 🛹 Both heights are published every frame by animateCharacterMesh from
-        // the pose it just applied, so the spheres sit where the body is drawn.
-        // The fallbacks are the old standing numbers, for a mesh that has not
-        // been animated yet.
-        const _rg = mesh._rig;
+        // The spheres sit where the body is drawn: bodySpot (people-moves.js).
         const bsc = mesh._bodyScale || 1;     // 🛡️ the juggernaut's spheres are as big as he is
         const hm = mesh._hitMul || 1;
         const headR = 0.28 * bsc * hm + bulletR, bodyR = 0.65 * bsc * hm + bulletR;
-        const headOff = ((_rg && _rg.hitHeadOff !== undefined) ? _rg.hitHeadOff : 1.65) * bsc;
-        const bodyOff = ((_rg && _rg.hitBodyOff !== undefined) ? _rg.hitBodyOff : 1.0) * bsc;
-        const headZ = (_rg?.hitHeadZ || 0) * bsc, bodyZ = (_rg?.hitBodyZ || 0) * bsc;
-        const hx = mesh.position.x+Math.sin(mesh.rotation.y)*headZ, hz = mesh.position.z+Math.cos(mesh.rotation.y)*headZ;
-        const bx = mesh.position.x+Math.sin(mesh.rotation.y)*bodyZ, bz = mesh.position.z+Math.cos(mesh.rotation.y)*bodyZ;
+        const H = bodySpot(mesh, true, _bulletHead), C = bodySpot(mesh, false, _bulletChest);
 
         // Where along this frame's flight (0 to 1) the round goes INTO a sphere, not where it passes closest to its middle: for a giant (the
         // Warden) those are metres apart, and a wall between them must not win over a hit that happened first. `off`: how far it passed from the middle.
@@ -977,7 +969,7 @@ function updateBullets(dt) {
           const dx = px0 + t * sx - x, dy = py0 + t * sy - y, dz = pz0 + t * sz - z, d2 = dx * dx + dy * dy + dz * dz;
           return d2 < r * r ? { t: segLenSq > 0.0001 ? Math.max(0, t - Math.sqrt(r * r - d2) / Math.sqrt(segLenSq)) : 1, off: Math.sqrt(d2) } : null;
         };
-        const head = into(hx, mesh.position.y + headOff, hz, headR), hit = head || into(bx, mesh.position.y + bodyOff, bz, bodyR);
+        const head = into(H.x, H.y, H.z, headR), hit = head || into(C.x, C.y, C.z, bodyR);
         if (hit && (!bestHit || hit.t < bestHit.t))
           bestHit = { pid, mesh, t: hit.t, pos: new THREE.Vector3(px0 + hit.t * sx, py0 + hit.t * sy, pz0 + hit.t * sz), headshot: !!head, miss: head ? head.off : null };
       }

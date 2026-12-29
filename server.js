@@ -3137,7 +3137,7 @@ setInterval(() => {
   const rooms = new Map();             // the name of a match -> who is in it (a Map: that name comes from a client)
   for (const p of Object.values(players)) { if (!rooms.has(p.matchId)) rooms.set(p.matchId, []); rooms.get(p.matchId).push(p); }
   for (const room of rooms.values()) {
-    const at = room.map(p => ({ x: p.x, y: p.y, z: p.z, rotY: p.rotY, rotX: p.rotX, at: p.at,
+    const at = room.map(p => ({ x: p.x, y: p.y, z: p.z, rotY: p.rotY, rotX: p.rotX, at: p.at, wall: p.wall || undefined,
       emote: !p.dead && Date.now() < p.emoteUntil ? p.emote : null }));
     for (const me of room) {
       if (me.isBot) continue;
@@ -3511,7 +3511,7 @@ io.on('connection', (socket) => {
     if(Date.now()<(p._fieldRootUntil||0))return;
     if (!data || ![data.x, data.y, data.z, data.rotY, data.rotX].every(near)) return;
     p.x = data.x; p.y = data.y; p.z = data.z;
-    p.rotY = data.rotY; p.rotX = data.rotX;
+    p.rotY = data.rotY; p.rotX = data.rotX; p.wall = [1, 2, 3, 4].includes(data.wall) ? data.wall : 0;      // (running along a wall, and which way it faces)
     p.at = Date.now();   // when this position was true — clients interpolate on this, not on when the broadcast happened to fire
     const emoteDurations = { wave: 3500, nod: 3000, shake: 3000, salute: 2500, point: 3500, shrug: 3500, clap: 3500, sit: 20000, lie_down: 20000,
       cheer: 4000, laugh: 4000, thumbs_up: 3000, take_l: 6000,

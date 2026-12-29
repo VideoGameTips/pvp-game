@@ -131,7 +131,44 @@ const BODY_AT_REST = {
   prevX: null, prevZ: null, prevY: null, speedSmooth: 0, blend: 0, rw: 0, gaitDir: 1, fwd: 1, hipYaw: 0,      // walking: how fast, how much of a walk, of a run, which way
   crouch: 0, ck: 0, slide: 0, slideRising: false, jump: 0, jumpPeak: 0, land: 0, vy: 0, airAge: 0, claw: 0,
   aim: 0, aimHold: 0, up: 0, reloadK: 0, breathe: 0, kick: 0, hitK: 0, hitT: 0, hitFx: 0, hitFz: 0,
+  wallK: 0,                                                                                                  // running along a wall: how far over
 };
+
+// ── Along a wall ──
+// Somebody who runs on a wall lies out sideways from it: the feet on the bricks, the head over the lane, the legs running. mesh._onWall says which wall (the way it
+// faces: { nx, nz }), or nothing. The whole body hangs on one node for that (the one an emote turns), so mesh.rotation.y stays the way they look.
+const WALL_LIE = 1.22, WALL_IN_S = 0.16, WALL_OUT_S = 0.20;        // 70 degrees over; there and back in so many seconds
+const WALL_SIDES = [null, { nx: 1, nz: 0 }, { nx: -1, nz: 0 }, { nx: 0, nz: 1 }, { nx: 0, nz: -1 }];      // (which way the wall faces, as a number: that is what goes over the wire)
+const WALL_FEET = 1.02, WALL_GAP = 0.40;                          // the feet are that high above where they would stand, so that the head stays as high as the eyes; how far the wall is from the middle of them
+const _wallUp = new THREE.Vector3(0, 1, 0), _wallN = new THREE.Vector3(), _wallWay = new THREE.Vector3(), _wallLook = new THREE.Vector3(), _wallAxis = new THREE.Vector3(), _wallLie = new THREE.Quaternion(), _wallTurn = new THREE.Quaternion(), _straight = new THREE.Quaternion();
+function bodyRoot(mesh) {                       // everything of the body on one node, so that it can be turned as a whole and nothing comes off
+  if (!mesh._emoteRoot) {
+    const root = new THREE.Group();
+    for (const child of [...mesh.children]) if (child !== mesh._teamArrow) root.add(child);
+    mesh.add(root); mesh._emoteRoot = root;
+  }
+  return mesh._emoteRoot;
+}
+// Turns the body over (r.wallK of the way) and says how the look goes on, seen from the body as it lies: { pitch (+ down), yaw }. vx, vz: which way it is going.
+function lieOnWall(mesh, dt, vx, vz, aimPitch) {
+  const r = mesh._rig, on = mesh._onWall;
+  if (on && !(r.wall && r.wall.nx === on.nx && r.wall.nz === on.nz)) { const s = Math.sin(mesh.rotation.y), c = Math.cos(mesh.rotation.y); r.wall = { nx: on.nx, nz: on.nz, way: Math.sign(vz * on.nx - vx * on.nz || c * on.nx - s * on.nz) || 1 }; }      // (which way along it: the way they are going)
+  r.wallK = on ? Math.min(1, r.wallK + dt / WALL_IN_S) : Math.max(0, r.wallK - dt / WALL_OUT_S);
+  if (!r.wallK) { if (r.wall) { r.wall = null; mesh._emoteRoot?.position.set(0, 0, 0); mesh._emoteRoot?.quaternion.identity(); } return null; }
+  const s = Math.sin(mesh.rotation.y), c = Math.cos(mesh.rotation.y), k = r.wallK * r.wallK * (3 - 2 * r.wallK), { nx, nz, way } = r.wall, root = bodyRoot(mesh);
+  _wallN.set(nx * c - nz * s, 0, nx * s + nz * c);                                                           // the wall's normal and the way along it, seen from the mesh
+  const tx = -nz * way, tz = nx * way; _wallWay.set(tx * c - tz * s, 0, tx * s + tz * c);
+  _wallTurn.setFromAxisAngle(_wallUp, Math.atan2(_wallWay.x, _wallWay.z)); _wallLie.setFromAxisAngle(_wallAxis.crossVectors(_wallUp, _wallN), WALL_LIE).multiply(_wallTurn);
+  root.quaternion.copy(_straight).slerp(_wallLie, k); root.position.copy(_wallN).multiplyScalar(-WALL_GAP * k); root.position.y = WALL_FEET * k;
+  _wallLook.set(0, -Math.sin(aimPitch), Math.cos(aimPitch)).applyQuaternion(_wallTurn.copy(root.quaternion).invert());
+  return { k, side: Math.sign(_wallAxis.dot(_wallWay)), pitch: Math.atan2(-_wallLook.y, Math.hypot(_wallLook.x, _wallLook.z)), yaw: Math.atan2(_wallLook.x, _wallLook.z) };
+}
+// Where a bullet meets somebody: the middle of the head or of the chest, where the body was drawn last (crouched, sliding, lying along a wall).
+function bodySpot(mesh, head, out) {
+  const r = mesh._rig || {}, k = mesh._bodyScale || 1, s = Math.sin(mesh.rotation.y), c = Math.cos(mesh.rotation.y);
+  const x = (head ? r.hitHeadX : r.hitBodyX) || 0, up = head ? r.hitHeadOff ?? 1.65 : r.hitBodyOff ?? 1, z = (head ? r.hitHeadZ : r.hitBodyZ) || 0;
+  return out.set(mesh.position.x + (c * x + s * z) * k, mesh.position.y + up * k, mesh.position.z + (c * z - s * x) * k);
+}
 
 // Which people move their limbs this frame: everybody near and in front of you does; somebody far off, or behind you, every third frame.
 // Gives the time since they last did, or 0 for not now. (Where they stand is not decided here, so nobody jumps.)
@@ -165,12 +202,13 @@ function animateCharacterMesh(mesh, dt, crouchTo = 0, slideTo = 0, jumpTo = 0, a
   r.prevX = at.x; r.prevZ = at.z;
   const speed = ease('speedSmooth', dt > 0 ? dist / dt : 0, 12), moving = speed > 0.6, run = _in01((speed - 3.5) / 7.5);
   const rw = ease('rw', _in01((speed - 4.2) / 2.2), 8);                                  // a trot up to about 4 m/s, a sprint from 6.5 (the ordinary pace in a match is 7.3)
-  const s = Math.sin(mesh.rotation.y), c = Math.cos(mesh.rotation.y), along = dist > 0 ? (dx * s + dz * c) / dist : 0;
+  const wall = mesh._onWall || r.wall ? lieOnWall(mesh, dt, dx, dz, aimPitch) : null, off = wall ? 1 - wall.k : 1;      // (off: how little of them is on a wall)
+  const s = Math.sin(mesh.rotation.y), c = Math.cos(mesh.rotation.y), along = wall ? 1 : dist > 0 ? (dx * s + dz * c) / dist : 0;
   if (Math.abs(along) > 0.35) r.gaitDir = along > 0 ? 1 : -1;                            // (going backwards the legs run backwards; a sidestep keeps whichever it was)
   // The legs turn over by distance, so the feet do not skate, and the hips turn towards where the body is going.
-  r.phase += dist * (Math.PI * 2 / _mix(_mix(GAIT_WALK.stride, GAIT_RUN.stride, rw), CROUCH_WALK.stride, r.ck)) * r.gaitStride * r.gaitDir;
+  r.phase += (wall ? Math.min(dist, 9 * dt) : dist) * (Math.PI * 2 / _mix(_mix(GAIT_WALK.stride, GAIT_RUN.stride, rw), CROUCH_WALK.stride, r.ck)) * r.gaitStride * r.gaitDir;
   ease('fwd', r.gaitDir > 0 ? 1 : 0, 6);                                                 // (backing away, nobody throws their chest forward)
-  const aside = moving && dist > 0 ? Math.atan2((dx * c - dz * s) * r.gaitDir, (dx * s + dz * c) * r.gaitDir) : 0;
+  const aside = !wall && moving && dist > 0 ? Math.atan2((dx * c - dz * s) * r.gaitDir, (dx * s + dz * c) * r.gaitDir) : 0;
   ease('hipYaw', Math.max(-1, Math.min(1, aside)), 9);
   if (!moving) { r.gaitDir = 1; r.phase += (Math.round(r.phase / Math.PI) * Math.PI - r.phase) * Math.min(1, dt * 8); }
   const blend = ease('blend', moving ? 1 : 0, 6), stride = (r.phase + r.gaitOffset) / (Math.PI * 2), swing = 0.5 + 0.5 * r.gaitAmp;
@@ -180,10 +218,11 @@ function animateCharacterMesh(mesh, dt, crouchTo = 0, slideTo = 0, jumpTo = 0, a
   const crouch = ease('crouch', Math.max(base, low ? (moving ? 0.42 + run * 0.12 : 0.24) : moving ? 0.26 + run * 0.14 : 0.10), 8);
   if (slideTo !== r.slide) { r.slideRising = slideTo > r.slide; r.slide = r.slideRising ? Math.min(slideTo, r.slide + dt / SLIDE_IN_S) : Math.max(slideTo, r.slide - dt / SLIDE_OUT_S); }
   const ckTo = _in01(base / 0.58), ck = r.ck = ckTo > r.ck ? Math.min(ckTo, r.ck + dt / CROUCH_S) : Math.max(ckTo, r.ck - dt / CROUCH_S);
-  const sl = _in01(r.slide), jumpIn = _in01(jumpTo || 0), jump = ease('jump', jumpIn, 22), jj = jump * (1 - r.slide * 0.35);
+  const sl = _in01(r.slide), jumpIn = _in01(jumpTo || 0) * off, jump = ease('jump', jumpIn, 22), jj = jump * (1 - r.slide * 0.35);
   ease('vy', dt > 0 && r.prevY !== null ? Math.max(-14, Math.min(14, (at.y - r.prevY) / dt)) : 0, 14); r.prevY = at.y;
   r.airAge = jumpIn > 0.5 ? r.airAge + dt : jump > 0.05 ? r.airAge : 0;
   if (jumpIn > r.jumpPeak) r.jumpPeak = jumpIn;
+  if (wall) r.jumpPeak = 0;                                                               // (stepping onto a wall is no landing)
   if (jumpIn < 0.06) { if (r.jumpPeak > 0.12) r.land = r.jumpPeak; r.jumpPeak = 0; }     // (a longer drop lands harder)
   r.land = Math.max(0, r.land - dt * 3.4);
   const landing = _in01(r.land * 1.5) * (1 - jump) * (1 - sl);
@@ -204,7 +243,7 @@ function animateCharacterMesh(mesh, dt, crouchTo = 0, slideTo = 0, jumpTo = 0, a
   const gait = (key, i) => blend > 0.001 ? _mix(gaitKey(GAIT_WALK[key], stride + i * 0.5), gaitKey(GAIT_RUN[key], stride + i * 0.5), rw) * blend : 0;
 
   // ── Aiming, reloading, breathing ──
-  const aim = ease('aim', Math.max(-0.95, Math.min(0.95, aimPitch || 0)), 10);
+  const aim = ease('aim', Math.max(-0.95, Math.min(0.95, (wall ? wall.pitch : aimPitch) || 0)), 10);
   r.aimHold = Math.max(0, r.aimHold - dt);
   const rk = ease('reloadK', reloadT >= 0 ? Math.min(1, 1.6 * Math.sin(Math.PI * Math.min(1, reloadT))) : 0, 14);      // (there quickly, stays while the magazine is changed, back quickly)
   r.breathe += dt * (1.05 + run * 0.9);
@@ -228,6 +267,7 @@ function animateCharacterMesh(mesh, dt, crouchTo = 0, slideTo = 0, jumpTo = 0, a
     joltL = 0.18 * e * Math.sin(t * 44 + 1); joltR = 0.18 * e * Math.sin(t * 41 + 2.4); r.hitK *= Math.exp(-dt * 7);
   } else if (r.hitK) r.hitK = r.hitT = 0;
   if (r.zombie) { tz += Math.sin(stride * Math.PI * 2) * 0.08 * blend * (1 - rw); hz += r.gaitOffset > Math.PI ? 0.16 : -0.16; tx += 0.10 * rw; }       // a dead one rolls from side to side with its head on one shoulder, and a fast one throws itself forward
+  if (wall) { const turn = Math.max(-1, Math.min(1, wall.yaw)); ty += turn * 0.55; hy += turn * 0.45; hz -= wall.side * wall.k * 0.50; }                        // (lying sideways, the chest and the head turn to where they look, and the head stays half upright)
   torso.rotation.set(tx, ty, tz); head.rotation.set(hx, hy, hz); r.pelvis.rotation.set(0, 0, 0);
   torso.scale.set(1 + br * 0.016, 1 + br * 0.011, 1 + br * 0.028);                                     // (a ribcage expands up and forward, not sideways)
 
@@ -285,7 +325,8 @@ function animateCharacterMesh(mesh, dt, crouchTo = 0, slideTo = 0, jumpTo = 0, a
   const lean = tx * Math.max(ck, sl, blend * (1 - ck) * (1 - sl)) * (1 - jump), cos = Math.cos(lean), sin = Math.sin(lean), waist = BODY.waist, leant = y => waist + (y - waist) * cos + bob;
   neck.rotation.x = aim * 0.18 + lean;
   r.hitHeadOff = leant(BODY.headY); r.hitHeadZ = (BODY.headY - waist) * sin;
-  r.hitBodyOff = leant(1.02); r.hitBodyZ = (1.02 - waist) * sin;
+  r.hitBodyOff = leant(1.02); r.hitBodyZ = (1.02 - waist) * sin; r.hitHeadX = r.hitBodyX = 0;
+  if (wall) for (const part of ['Head', 'Body']) { _wallLook.set(0, r[`hit${part}Off`], r[`hit${part}Z`]).applyQuaternion(mesh._emoteRoot.quaternion).add(mesh._emoteRoot.position); r[`hit${part}X`] = _wallLook.x; r[`hit${part}Off`] = _wallLook.y; r[`hit${part}Z`] = _wallLook.z; }
   // Everything on the body moves with it, so whatever is added later (an arrow, a crown) is picked up on the way.
   for (const list of mesh._emoteRoot ? [mesh._emoteRoot.children, mesh.children] : [mesh.children]) for (const child of list) {
     if (child.isSprite || child === mesh._emoteRoot) continue;
