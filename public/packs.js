@@ -15,7 +15,7 @@ const IN_HAND = ['wrap-drawings.js', 'equipment-models.js', 'reloads.js', 'sheet
   'field-utility-rules.js', 'field-utilities.js', 'ragdoll.js', 'ice.js', 'sparks.js', 'firecracker.js', 'blast-kinds.js', 'water.js', 'melon.js', 'negative.js'];
 const PACKS = {
   guns: IN_HAND,                                                                                                               // looks.js: right after the first screen
-  skins: [...IN_HAND, 'looks-skins.js', 'looks-melee-skins.js', 'finishers.js', 'arsenal-remodels.js', 'impossible-round4.js', 'impossible-round5.js', 'hungry-garden.js', 'impossible-skins.js',
+  skins: [...IN_HAND, 'looks-skins.js', 'looks-melee-skins.js', 'balisong.js', 'finishers.js', 'arsenal-remodels.js', 'impossible-round4.js', 'impossible-round5.js', 'hungry-garden.js', 'impossible-skins.js',
     'chronos-engine.js', 'clockwork-requiem.js', 'stealth-series.js', 'emotes.js', 'finisher-packs.js'],                                    // looks.js: and these after them
   // what one kind of match needs (MATCH_PACKS, below)
   war: ['vehicle-hud.css', 'vehicle-models.js', 'aircraft-models.js', 'emplacement-models.js', 'artillery-cannon.js',

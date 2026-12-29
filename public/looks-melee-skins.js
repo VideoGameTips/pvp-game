@@ -582,45 +582,6 @@ function _eqCrystalMats() {
   ];
 }
 
-function buildButterflyKnife() {
-  // 🦋 Knife -> butterfly knife. Two handles on pins either side of the blade;
-  // drawn, they flip round it, one chasing the other, and close as the grip.
-  const g = new THREE.Group();
-  const steel = new THREE.MeshPhongMaterial({ color: 0xc8d0d8, shininess: 220, specular: 0xffffff });
-  const edge  = new THREE.MeshPhongMaterial({ color: 0xf0f4f8, shininess: 240, specular: 0xffffff });
-  const hand  = new THREE.MeshPhongMaterial({ color: 0x2a2f3a, shininess: 120, specular: 0x8a9ab8 });
-  const cut   = new THREE.MeshBasicMaterial({ color: 0x0c0e12 });
-  const gold  = new THREE.MeshPhongMaterial({ color: 0xd8aa3a, shininess: 190, specular: 0xfff0b0 });
-  const P = _mPivot(g, 0, 0.030, -0.030);      // the pin
-  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.022, 0.110), steel);
-  blade.position.set(0, 0, -0.060); P.add(blade);
-  const bevel = new THREE.Mesh(new THREE.BoxGeometry(0.0045, 0.006, 0.100), edge);
-  bevel.position.set(0, -0.008, -0.062); P.add(bevel);
-  const tip = new THREE.Mesh(new THREE.CylinderGeometry(0, 0.011, 0.032, 3), steel);
-  tip.rotation.x = -Math.PI / 2; tip.position.set(0, 0.000, -0.131); P.add(tip);
-  const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.024, 8), gold);
-  pin.rotation.z = Math.PI / 2; P.add(pin);
-  const handle = (x, latch) => {
-    const H = new THREE.Group(); H.position.set(x, 0, 0); P.add(H);
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.018, 0.124), hand);
-    bar.position.set(0, 0, 0.064); H.add(bar);
-    for (let i = 0; i < 3; i++) {                     // skeletonised cut-outs
-      const c = new THREE.Mesh(new THREE.BoxGeometry(0.0065, 0.008, 0.020), cut);
-      c.position.set(0, 0, 0.034 + i * 0.030); H.add(c);
-    }
-    const capM = new THREE.Mesh(new THREE.BoxGeometry(0.007, 0.020, 0.008), gold);
-    capM.position.set(0, 0, 0.126); H.add(capM);
-    if (latch) {
-      const l = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.006, 0.024), gold);
-      l.position.set(-0.004, -0.010, 0.120); l.rotation.x = 0.3; H.add(l);
-    }
-    return H;
-  };
-  g._bali = [handle(0.006, false), handle(-0.006, true)];
-  g._greebled = true; g._handDetailed = true;
-  g.position.set(0.10, -0.12, -0.20); return g;
-}
-
 function buildLaserKatana() {
   // ⚔️ Katana -> laser katana. A wrapped hilt and a glowing tsuba; drawn, the
   // blade runs out of the hilt, overshoots a hair, and hums.

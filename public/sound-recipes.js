@@ -775,10 +775,6 @@ const OBJECT_SFX = {
     s.noise(0, .04, .5, 'highpass', 3500, .6, .0003, 1.4);
     for (let i = 0; i < 10; i++) s.tone(.02 + Math.random() * .25, .08, 2500 + Math.random() * 3500, 2500 + Math.random() * 3500, .06, 'sine');
   },
-  flicks: s => {   // a butterfly knife's pins, clacking as the handles go round
-    for (let i = 0; i < 6; i++)
-      s.clack(i * .085 + Math.random() * .02, .35, 2200 + Math.random() * 800, .02);
-  },
   ignite: s => {   // a blade of light running out: a rising hum and a crackle
     s.tone(0, .35, 90, 180, .24, 'sawtooth');
     s.tone(0, .4, 180, 360, .14, 'sine');
@@ -1100,6 +1096,9 @@ const EVENT_SOUNDS = {
     s.sweep(.008, .26, 1.2, 'lowpass', 6200, 620, .7, 1.4); s.sweep(.03, .34, .5, 'bandpass', 2600, 700, .8, 1.3); s.noise(.12, .7, .14, 'bandpass', 2100, .5, .1, 1.4);
     for (let i = 0; i < 30; i++) { const at = .3 + .85 * r(), k = r(); s.noise(at, .018 + .035 * k, (.12 + .34 * k) * (1.25 - at), 'lowpass', 420 + 900 * r(), .9, .0008, 1.6); s.noise(at, .006, (.1 + .2 * k) * (1.25 - at), 'bandpass', 1800 + 1600 * r(), .8, .0003, 1); }
   } },
+  // the balisong (balisong.js): a handle strikes the blade or the other handle; the whole of it goes through the air
+  bali_snap: { db: -22, make: s => { s.clack(0, .9, 2500 + Math.random() * 500, .022); s.noise(.001, .012, .5, 'bandpass', 5200, 1.2, .0002, 1.6); s.noise(.016, .010, .22, 'bandpass', 3400, 1.4, .0003, 1.8); } },
+  bali_air: { db: -31, make: s => { s.noise(0, .13, .5, 'bandpass', 1500, .8, .045, 1.2); s.noise(.01, .10, .3, 'highpass', 3600, .6, .04, 1.4); } },
   // antimatter (negative.js): everything is drawn in, higher and higher, and then there is a crack. anti_end: somebody is taken out by it, and it thunders. And the rifle that comes apart and shuts again
   anti_hit: { db: -18, on: 'boom', room: .2, make: s => {
     for (let i = 0; i < 9; i++) s.noise(i * .024, .036, .05 + .5 * (i / 8) ** 2, 'bandpass', 400 * 1.37 ** i, 1, .028, 0);

@@ -341,11 +341,9 @@ function _beginEquip(model, spec, melee, support = false) {
   const action = spec.profile === 'slide' ? mech && mech.slide : spec.profile === 'rack' || spec.profile === 'bolt' ? mech && mech.knob : null;
   const piecesRoot = type === 'ready' ? model : model._heldItem || model;
   // A whole-object move acts on the one part the model names for it -- the
-  // pivot it is tossed about, the blade that ignites, the two handles of a
-  // butterfly knife. Everything else acts on every piece.
-  // A butterfly knife also moves as a whole while its handles flip -- the
-  // wrist rolls it and tips it about -- so its pivot comes along too.
-  const targets = type === 'balisong' ? [...(model._bali || []), ...(model._pivot ? [model._pivot] : [])]
+  // pivot it is tossed about, the blade that ignites. Everything else acts on every piece.
+  // (The butterfly knife does all of it itself: balisong.js.)
+  const targets = type === 'balisong' ? model._bali || []
                 : type === 'flip'     ? (model._pivot ? [model._pivot] : model._akimbo ? model._akimbo.holders : [])   // (a pair: each hand tosses its own gun)
                 : type === 'ignite'   ? (model._blade ? [model._blade] : [])
                 : type === 'ready' ? model.children.filter(c => c !== model._flash && !c.userData.legendFx && !c.userData.eqFx)
@@ -585,29 +583,7 @@ function _equipStep(e, t) {
         c.position.z -= arc * 0.03;
         c.quaternion.multiply(_eqTurn(_EQ_X, -k * Math.PI * 4));
         break; }
-      case 'balisong': {
-        if (c === e.model._pivot) {
-          // The knife itself, in the hand: the wrist rolls it one way and back,
-          // tips the point up as the handles come round, and swings it a little
-          // side to side. All of it dies away to nothing by the end, so it is
-          // back in the hand exactly where it rests.
-          const env = Math.pow(1 - t, 1.5);
-          const roll  = Math.sin(t * Math.PI * 3.0) * 0.95 * env;
-          const yaw   = Math.sin(t * Math.PI * 2.0 + 0.6) * 0.55 * env;
-          const pitch = Math.sin(t * Math.PI * 4.0) * 0.40 * env;
-          c.position.x += Math.sin(t * Math.PI * 3.0) * 0.022 * env;
-          c.position.y += Math.abs(Math.sin(t * Math.PI * 3.0)) * 0.028 * env;
-          c.quaternion.multiply(_eqTip(pitch, yaw, roll));
-          break;
-        }
-        // The two handles flip round the blade on their pins, the second
-        // chasing the first the other way, until they close behind it as the
-        // grip. Each ends a whole number of turns round, which is open.
-        const lag = p.i ? 0.14 : 0;
-        const k = _eqOut(_eqClamp((t - lag) / (1 - lag)));
-        const ang = (1 - k) * Math.PI + k * Math.PI * 4 * (p.i ? -1 : 1);
-        c.quaternion.multiply(_eqTurn(_EQ_X, ang));
-        break; }
+      case 'balisong': if (!p.i) e.model._draw?.(t); break;       // hand, fingers and handles, all of it: balisong.js
       case 'ignite': {
         // The blade runs out of the hilt, overshoots a hair, settles, and
         // then hums -- a flicker in its width.

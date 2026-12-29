@@ -439,7 +439,7 @@ I18N.add({
   "The inverted crown folds into a single point on a thrust and lifts off the shaft during inspect.": "倒过来的皇冠，刺出去时合成一个尖，检视时从杆子上飘起来。",
   "A real trident: a long centre point and two curved prongs with barbs. Slightly damp. Thrown, it stays a trident, in the air and where it lands.": "真的三叉戟：中间一根长尖，两边两根带倒刺的弯尖。有点潮。扔出去，飞的时候和落地后都还是三叉戟。",
   "The normal fist, but only the one. The other one stayed home.": "普通的拳头，不过只有一只。另一只在家休息。",
-  "Drawn, the handles flip round the blade and close as the grip.": "拿出来时，刀柄绕着刀刃翻过来，合成握把。",
+  "A real balisong: two handles on two pins, and a hand that lets go of them and catches them again. After every cut it goes round, up into the air, and home. Look at it for all it can do.": "真的蝴蝶刀：两片刀柄各绕一根轴转，手指会松开，再接住。每砍一刀，它都会转起来，抛到空中，再回到手里。检视它，能看到一整套花式。",
   "Drawn, the blade runs out of the hilt and hums.": "拿出来时，光刃从刀柄里伸出来，嗡嗡响。",
   "Drawn, it is tossed up, turns end over end twice, and caught.": "拿出来时往上一抛，翻两圈，再接住。",
   "A void-black axe with a lit green edge and 1s and 0s running across the blade. Every hit flashes and spills code, the damage number scrambles before it settles, and what it kills glitches into an ERROR and is gone.": "漆黑的斧头，刃口发绿光，刀面上跑着 1 和 0。每打一下都会闪，溅出代码，伤害数字先乱跳再停住，打倒的目标变成 ERROR 就没了。",

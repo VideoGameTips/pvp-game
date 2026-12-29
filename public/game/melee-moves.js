@@ -385,7 +385,7 @@ const MELEE_ABILITIES = {
     startUseAnim('melee', item, 'eat');                    // lifted to the mouth, bitten down
   },
   melee_instakill(item) {
-    if ((item.baseId || item.id) === 'knife') { cancelInspect(); tryMelee(); return; }
+    if ((item.baseId || item.id) === 'knife') { const m = meleeModels[selectedMeleeIdx]; cancelInspect(); if (m) m._stabs = true; tryMelee(); if (m) m._stabs = false; return; }      // (a balisong stabs then, instead of cutting: balisong.js)
     meleeAbilityBuff = { type: 'instakill', usesLeft: 1 };
     startUseAnim('melee', item, 'stab');
   },
