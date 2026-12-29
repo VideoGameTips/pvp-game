@@ -99,16 +99,25 @@ const SLIDE_POSES = {
   up:   [{ hip: [-0.88,  0.30], knee: [1.30, 1.35], sole: [ 0.00,  0.30], torso:  0.46, head:  0.12 },
          { hip: [-1.30, -1.55], knee: [0.38, 1.10], sole: [-0.80, -0.45], torso: -0.55, head: -0.18 }, SLIDE_FLAT],
 };
-// JUMP: a quick crouch, both arms swung up past the front to straight overhead and held there through the air with the legs straight and
-// together, then a crouch on contact and back up. `arm` is the upper arm's swing forward from hanging (-3.1 is straight up), `out` how far it
-// leans out, `lift` raises the shoulder so the hands clear the head.
+// JUMP. Nobody goes up like a pole: one leg is in front (r.lead), and every pose has two sides, that leg's and the other one's.
+//   leap  out of a run. The knee that was coming through drives up, the other leg pushes off and stays behind, the arms go against the legs; over the top both fold, and on the way down the front foot reaches for the floor
+//   hop   from standing, or going backwards. Up off the toes, both knees to the chest, the arms out to the sides on the way down
+// `arm` is the upper arm's swing from hanging (- is forward), `out` how far it leans out, `lift` raises the shoulder; `gun` is how both arms go up (-) and down with something that needs two hands. `land`: the knees take it.
 const JUMP_POSES = {
-  bend: { hip: -0.80, knee: 1.55, sole: 0.00, arm: -0.35, elbow: -0.30, out: 0.22, lift: 0.00 },
-  push: { hip: -0.10, knee: 0.18, sole: 0.20, arm: -1.90, elbow: -0.20, out: 0.22, lift: 0.07 },
-  rise: { hip:  0.00, knee: 0.00, sole: 0.12, arm: -3.06, elbow:  0.00, out: 0.21, lift: 0.17 },
-  apex: { hip:  0.00, knee: 0.00, sole: 0.12, arm: -3.10, elbow:  0.00, out: 0.21, lift: 0.17 },
-  fall: { hip: -0.10, knee: 0.20, sole: 0.08, arm: -3.00, elbow: -0.05, out: 0.21, lift: 0.17 },
-  land: { hip: -0.85, knee: 1.65, sole: 0.00, arm: -0.35, elbow: -0.35, out: 0.20, lift: 0.00 },
+  leap: {
+    push: { hip: [-1.15,  0.85], knee: [1.45, 0.10], sole: [ 0.10, 0.95], arm: [ 0.85, -1.20], elbow: [-1.10, -1.45], out: [0.20, 0.14], lift: [0.00, 0.02], torso: 0.32, gun:  0.10 },
+    rise: { hip: [-1.65,  0.88], knee: [1.45, 0.50], sole: [ 0.10, 1.25], arm: [ 0.80, -1.55], elbow: [-0.95, -1.20], out: [0.32, 0.18], lift: [0.00, 0.05], torso: 0.28, gun: -0.06 },
+    apex: { hip: [-1.42,  0.62], knee: [0.95, 1.05], sole: [-0.10, 1.35], arm: [ 0.25, -1.20], elbow: [-0.80, -1.00], out: [0.62, 0.42], lift: [0.03, 0.05], torso: 0.22, gun: -0.17 },
+    fall: { hip: [-0.98,  0.22], knee: [0.42, 0.72], sole: [-0.28, 0.75], arm: [-0.20, -0.60], elbow: [-0.60, -0.70], out: [1.02, 0.90], lift: [0.05, 0.05], torso: 0.13, gun: -0.12 },
+    land: { hip: [-1.18,  0.10], knee: [1.45, 1.15], sole: [ 0.00, 0.50], arm: [ 0.20, -0.60], elbow: [-0.70, -0.85], out: [0.42, 0.34], lift: [0.00, 0.00], torso: 0.44, gun:  0.20 },
+  },
+  hop: {
+    push: { hip: [-0.12,  0.06], knee: [0.14, 0.12], sole: [ 0.60, 0.65], arm: [-0.90, -0.90], elbow: [-0.95, -0.95], out: [0.24, 0.24], lift: [0.02, 0.02], torso: -0.03, gun: 0.10 },
+    rise: { hip: [-0.85, -0.50], knee: [1.30, 1.10], sole: [ 0.60, 0.75], arm: [-1.30, -1.30], elbow: [-1.05, -1.05], out: [0.40, 0.40], lift: [0.05, 0.05], torso: 0.05, gun: -0.06 },
+    apex: { hip: [-1.62, -1.30], knee: [1.85, 1.80], sole: [ 0.40, 0.65], arm: [-0.85, -0.85], elbow: [-0.95, -0.95], out: [0.80, 0.80], lift: [0.05, 0.05], torso: 0.26, gun: -0.17 },
+    fall: { hip: [-0.55, -0.26], knee: [0.55, 0.52], sole: [ 0.18, 0.28], arm: [-0.38, -0.38], elbow: [-0.60, -0.60], out: [1.02, 1.02], lift: [0.05, 0.05], torso: 0.07, gun: -0.12 },
+    land: { hip: [-1.10, -0.82], knee: [1.65, 1.58], sole: [ 0.00, 0.06], arm: [-0.45, -0.30], elbow: [-0.70, -0.70], out: [0.40, 0.40], lift: [0.00, 0.00], torso: 0.42, gun:  0.20 },
+  },
 };
 // A zombie's arms: straight out in front, one a little higher than the other.
 const ZOMBIE_REACH = [-1.42, -1.22];
@@ -120,18 +129,21 @@ function gaitKey(row, t) {
   const a = row[(i + n - 1) % n], b = row[i], c = row[(i + 1) % n], d = row[(i + 2) % n];
   return b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a)));
 }
-// A pose in the air for `key`: `age` seconds since the feet left the floor, `vy` how fast the body is going up.
-function airKey(key, age, vy) {
-  const P = JUMP_POSES;
-  if (age < 0.07) return _mix(P.bend[key], P.push[key], age / 0.07);
-  const to = vy >= 0 ? _mix(P.rise[key], P.apex[key], 1 - Math.min(1, vy / 4.5)) : _mix(P.apex[key], P.fall[key], Math.min(1, -vy / 6));
-  return age < 0.19 ? _mix(P.push[key], to, (age - 0.07) / 0.12) : to;
+const _gently = v => { const k = _in01(v); return k * k * (3 - 2 * k); };
+// The pose in the air (_air) and the one of the landing (_down), for the body as it is: how fast it goes up or down, how long ago it pushed off (if it did), and how much of a leap it was.
+const JUMP_PAIRS = ['hip', 'knee', 'sole', 'arm', 'elbow', 'out', 'lift'], _air = { torso: 0, gun: 0 }, _down = { torso: 0, gun: 0 }; for (const key of JUMP_PAIRS) { _air[key] = [0, 0]; _down[key] = [0, 0]; }
+function jumpPoses(r) {
+  const { leap, hop } = JUMP_POSES, up = r.vy >= 0, a = up ? 'rise' : 'apex', b = up ? 'apex' : 'fall', k = _gently(up ? 1 - r.vy / 7.5 : -r.vy / 8.5), off = r.pushed ? 1 - _gently((r.airAge - 0.06) / 0.13) : 0;
+  const now = (P, key, i) => i === undefined ? _mix(_mix(P[a][key], P[b][key], k), P.push[key], off) : _mix(_mix(P[a][key][i], P[b][key][i], k), P.push[key][i], off);
+  for (const key of ['torso', 'gun']) { _air[key] = _mix(now(hop, key), now(leap, key), r.leap); _down[key] = _mix(hop.land[key], leap.land[key], r.leap); }
+  for (const key of JUMP_PAIRS) for (let i = 0; i < 2; i++) { _air[key][i] = _mix(now(hop, key, i), now(leap, key, i), r.leap); _down[key][i] = _mix(hop.land[key][i], leap.land[key][i], r.leap); }
 }
 
 // What a body remembers from one frame to the next, at rest. (makePlayerMesh starts with it, resetDeathPose goes back to it.)
 const BODY_AT_REST = {
   prevX: null, prevZ: null, prevY: null, speedSmooth: 0, blend: 0, rw: 0, gaitDir: 1, fwd: 1, hipYaw: 0,      // walking: how fast, how much of a walk, of a run, which way
-  crouch: 0, ck: 0, slide: 0, slideRising: false, jump: 0, jumpPeak: 0, land: 0, vy: 0, airAge: 0, claw: 0,
+  crouch: 0, ck: 0, slide: 0, slideRising: false, claw: 0,
+  jump: 0, jumpPeak: 0, land: 0, vy: 0, sank: 0, airAge: 0, pushed: false, lead: 0, leap: 0,               // in the air: pushed off or only fallen, which leg is in front, how much of a leap
   aim: 0, aimHold: 0, up: 0, reloadK: 0, breathe: 0, kick: 0, hitK: 0, hitT: 0, hitFx: 0, hitFz: 0,
   wallK: 0,                                                                                                  // running along a wall: how far over
 };
@@ -172,6 +184,12 @@ function bodySpot(mesh, head, out) {
   return out.set(mesh.position.x + (c * x + s * z) * k, mesh.position.y + up * k, mesh.position.z + (c * z - s * x) * k);
 }
 
+// How somebody stood in a replay. All it kept is how high their eyes were, less the height of a standing body: so they were in the air, on the floor, or lower than that (crouched, sliding).
+function stanceAt(x, feetY, z) {
+  const floor = botGroundYAt(x, z, Math.max(0, feetY), 0.9, 2.4), low = floor - feetY > 1.05 ? 0 : _in01((floor - feetY) / 0.95);
+  return { y: floor - feetY > 1.05 ? feetY : Math.max(floor, feetY), crouch: low, slide: low > 0.78 ? 1 : 0, jump: Math.abs(feetY - floor) > 1.05 || feetY - floor > 0.15 ? 1 : 0 };
+}
+
 // Which people move their limbs this frame: everybody near and in front of you does; somebody far off, or behind you, every third frame.
 // Gives the time since they last did, or 0 for not now. (Where they stand is not decided here, so nobody jumps.)
 const _toThem = new THREE.Vector3(), _ahead = new THREE.Vector3();
@@ -208,7 +226,7 @@ function animateCharacterMesh(mesh, dt, crouchTo = 0, slideTo = 0, jumpTo = 0, a
   const s = Math.sin(mesh.rotation.y), c = Math.cos(mesh.rotation.y), along = wall ? 1 : dist > 0 ? (dx * s + dz * c) / dist : 0;
   if (Math.abs(along) > 0.35) r.gaitDir = along > 0 ? 1 : -1;                            // (going backwards the legs run backwards; a sidestep keeps whichever it was)
   // The legs turn over by distance, so the feet do not skate, and the hips turn towards where the body is going.
-  r.phase += (wall ? Math.min(dist, 9 * dt) : dist) * (Math.PI * 2 / _mix(_mix(GAIT_WALK.stride, GAIT_RUN.stride, rw), CROUCH_WALK.stride, r.ck)) * r.gaitStride * r.gaitDir;
+  r.phase += (wall ? Math.min(dist, 9 * dt) : dist * (1 - r.jump)) * (Math.PI * 2 / _mix(_mix(GAIT_WALK.stride, GAIT_RUN.stride, rw), CROUCH_WALK.stride, r.ck)) * r.gaitStride * r.gaitDir;
   ease('fwd', r.gaitDir > 0 ? 1 : 0, 6);                                                 // (backing away, nobody throws their chest forward)
   const aside = !wall && moving && dist > 0 ? Math.atan2((dx * c - dz * s) * r.gaitDir, (dx * s + dz * c) * r.gaitDir) : 0;
   ease('hipYaw', Math.max(-1, Math.min(1, aside)), 9);
@@ -220,14 +238,23 @@ function animateCharacterMesh(mesh, dt, crouchTo = 0, slideTo = 0, jumpTo = 0, a
   const crouch = ease('crouch', Math.max(base, low ? (moving ? 0.42 + run * 0.12 : 0.24) : moving ? 0.26 + run * 0.14 : 0.10), 8);
   if (slideTo !== r.slide) { r.slideRising = slideTo > r.slide; r.slide = r.slideRising ? Math.min(slideTo, r.slide + dt / SLIDE_IN_S) : Math.max(slideTo, r.slide - dt / SLIDE_OUT_S); }
   const ckTo = _in01(base / 0.58), ck = r.ck = ckTo > r.ck ? Math.min(ckTo, r.ck + dt / CROUCH_S) : Math.max(ckTo, r.ck - dt / CROUCH_S);
-  const sl = _in01(r.slide), jumpIn = _in01(jumpTo || 0) * off, jump = ease('jump', jumpIn, 22), jj = jump * (1 - r.slide * 0.35);
-  ease('vy', dt > 0 && r.prevY !== null ? Math.max(-14, Math.min(14, (at.y - r.prevY) / dt)) : 0, 14); r.prevY = at.y;
-  r.airAge = jumpIn > 0.5 ? r.airAge + dt : jump > 0.05 ? r.airAge : 0;
+  const climbs = dt > 0 && r.prevY !== null ? Math.max(-14, Math.min(14, (at.y - r.prevY) / dt)) : 0, inAir = _in01(jumpTo || 0) * off; r.prevY = at.y;
+  // Off the floor, or once more in the air (a second jump, a hop on the spot where they landed): the leg that was coming through goes in front; from standing they take turns.
+  if (inAir > 0.5 && (r.airAge === 0 || climbs > 4 && climbs - r.vy > 6 && r.airAge > 0.1)) {
+    r.pushed = climbs > 2.5; r.lead = r.airAge > 0 || !moving ? 1 - r.lead : stride - Math.floor(stride) >= 0.5 ? 0 : 1; r.airAge = r.sank = 0; if (r.pushed) r.vy = climbs;
+  }
+  ease('vy', climbs, 14); ease('leap', _in01((speed - 1.5) / 3) * r.fwd, r.jump > 0.05 ? 2 : 30);
+  r.airAge = inAir > 0.5 ? r.airAge + dt : r.jump > 0.05 ? r.airAge : 0; r.sank = Math.min(r.sank, r.vy);
+  const sl = _in01(r.slide), jumpIn = inAir * (r.pushed ? 1 : _in01(r.airAge / 0.22)), jump = ease('jump', jumpIn, 22), jj = jump * (1 - r.slide * 0.35);      // (off a kerb nobody throws their arms about: a fall takes its time to show)
   if (jumpIn > r.jumpPeak) r.jumpPeak = jumpIn;
   if (wall) r.jumpPeak = 0;                                                               // (stepping onto a wall is no landing)
-  if (jumpIn < 0.06) { if (r.jumpPeak > 0.12) r.land = r.jumpPeak; r.jumpPeak = 0; }     // (a longer drop lands harder)
-  r.land = Math.max(0, r.land - dt * 3.4);
-  const landing = _in01(r.land * 1.5) * (1 - jump) * (1 - sl);
+  if (jump > 0.97) r.phase = r.lead * Math.PI - r.gaitOffset;                             // (nothing is to be seen of the stride now: they will run on from the foot that comes down first)
+  if (jumpIn < 0.06) {                                                                    // (a longer drop lands harder)
+    if (r.jumpPeak > 0.12) r.land = r.jumpPeak * Math.max(0.35, Math.min(1, -r.sank / 12));
+    r.jumpPeak = 0;
+  }
+  r.land = Math.max(0, r.land - dt * (3.4 + 1.4 * r.blend));
+  const landing = _in01(r.land * 1.5) * (1 - jump) * (1 - sl), side = i => i === r.lead ? 0 : 1; if (jj > 0 || landing > 0) jumpPoses(r);
   const slideAt = Math.max(1, Math.min(3, sl * 3)), slideI = Math.min(1, Math.floor(slideAt) - 1), slideF = slideAt - 1 - slideI, slideSet = SLIDE_POSES[r.slideRising ? 'down' : 'up'];
   const sw = _in01(sl * 3) * (1 - jump), slideKey = (key, i) => { const a = slideSet[slideI][key], b = slideSet[slideI + 1][key]; return i === undefined ? _mix(a, b, slideF) : _mix(a[i], b[i], slideF); };
   const crouched = _in01(ck * 2 - 1), crc = _in01(ck * 2) * (1 - _in01(sl * 3)), crouchKey = (key, i) => {
@@ -235,12 +262,12 @@ function animateCharacterMesh(mesh, dt, crouchTo = 0, slideTo = 0, jumpTo = 0, a
     return i === undefined ? _mix(_mix(a, b, crouched), CROUCH_WALK[key], blend) : _mix(_mix(a[i], b[i], crouched), blend > 0.001 ? gaitKey(CROUCH_WALK[key], stride + i * 0.5) : 0, blend);
   };
   // Side `i` (0 left, 1 right) of a pose: the walk, then the crouch, the slide, the landing and the air over it, each as far as it has come.
-  const limb = (key, i, walk, slide, air = airKey) => {
+  const limb = (key, i, walk, slide) => {
     let v = walk;
     if (crc > 0) v = _mix(v, crouchKey(key, i), crc);
     if (sw > 0) v = _mix(v, slide, sw);
-    if (landing > 0) v = _mix(v, JUMP_POSES.land[key], landing);
-    return jj > 0 ? _mix(v, air(key, r.airAge, r.vy), jj) : v;
+    if (landing > 0) v = _mix(v, _down[key][side(i)], landing);
+    return jj > 0 ? _mix(v, _air[key][side(i)], jj) : v;
   };
   const gait = (key, i) => blend > 0.001 ? _mix(gaitKey(GAIT_WALK[key], stride + i * 0.5), gaitKey(GAIT_RUN[key], stride + i * 0.5), rw) * blend : 0;
 
@@ -257,6 +284,8 @@ function animateCharacterMesh(mesh, dt, crouchTo = 0, slideTo = 0, jumpTo = 0, a
   let hx = _mix(w * _mix(_mix(-0.12, -0.10, ck), 0.02, sl), _mix(GAIT_WALK.head, GAIT_RUN.head, rw), gw), tz = 0, ty = 0, hy = 0, hz = 0, arms = 0, joltL = 0, joltR = 0;
   if (crc > 0 && jump < 1) { tx = _mix(tx, crouchKey('torso'), crc * (1 - jump)); hx = _mix(hx, crouchKey('head'), crc * (1 - jump)); }
   if (sw > 0) { tx = _mix(tx, slideKey('torso'), sw); hx = _mix(hx, slideKey('head'), sw); }          // a slide lays the chest back; the eyes stay on the way ahead
+  if (landing > 0) tx = _mix(tx, _down.torso, landing);
+  if (jj > 0) tx = _mix(tx, _air.torso, jj);
   tx += aim * 0.26 + rk * 0.10 + (r.holdsGun ? idle * 0.06 * (1 - sl) * (1 - ck) * (1 - jump) : 0);
   hx = Math.max(-1, Math.min(1, hx + aim * 0.62 * (1 - sw * 0.35)));
   if (r.kick > 0.003) {                                                                                // every shot is felt: the chest rocks back, the muzzle climbs
@@ -276,11 +305,11 @@ function animateCharacterMesh(mesh, dt, crouchTo = 0, slideTo = 0, jumpTo = 0, a
   // ── Legs ──
   let plant = Infinity;
   for (let i = 0; i < 2; i++) {
-    const skew = i ? 0.015 : -0.015, S = i ? 'R' : 'L', leg = r['leg' + S];                            // (in the air they go up together, a hair apart so they read as two)
+    const S = i ? 'R' : 'L', leg = r['leg' + S];
     const drag = r.zombie && !i ? _mix(0.4, 1, rw) : 1;                                                // (a slow zombie drags one leg)
-    const hip = limb('hip', i, drag * gait('hip', i) * (0.5 + 0.5 * r.gaitAmp * (i ? r.gaitAsym : 1)), sw > 0 ? slideKey('hip', i) : 0) + skew * jj;
+    const hip = limb('hip', i, drag * gait('hip', i) * (0.5 + 0.5 * r.gaitAmp * (i ? r.gaitAsym : 1)), sw > 0 ? slideKey('hip', i) : 0);
     const knee = limb('knee', i, drag * gait('knee', i), sw > 0 ? slideKey('knee', i) : 0), sole = limb('sole', i, gait('sole', i), sw > 0 ? slideKey('sole', i) : 0);
-    leg.rotation.order = 'YXZ'; leg.rotation.set(hip, r.hipYaw * blend * (1 - sw) * (1 - jj), 0);
+    leg.rotation.order = 'YXZ'; leg.rotation.set(hip, r.hipYaw * blend * (1 - sw) * (1 - jj * (1 - r.leap)), 0);              // (a leap goes the way they are going, also to the side)
     r['knee' + S].rotation.x = knee; r['foot' + S].rotation.x = sole - hip - knee;                     // (the ankle is local: the boot's pitch on the floor is the whole chain)
     // Where this foot's lowest corner is with the hips at their standing height: the boot's toe or heel, or the bottom of the box leg.
     const B = BODY, sn = Math.sin(sole), kneeY = B.hip - B.thigh * Math.cos(hip), shin = hip + knee, bootLow = -B.bootH * Math.cos(sole);
@@ -296,9 +325,9 @@ function animateCharacterMesh(mesh, dt, crouchTo = 0, slideTo = 0, jumpTo = 0, a
     const out = i ? 1 : -1, a = limb('arm', i, gait('arm', i) * swing, i ? -0.62 : gait('arm', i) * swing), e = limb('elbow', i, gait('elbow', i), i ? -0.95 : gait('elbow', i));
     let z = _mix(out * (0.04 + 0.08 * rw) * blend, out * 0.14, crc);
     if (i) z = _mix(z, 1.12, sw);                                                                      // (sliding, that arm comes up and out for balance; the other hand is on the floor)
-    z = _mix(_mix(z, out * JUMP_POSES.land.out, landing), out * airKey('out', r.airAge, r.vy), jj);
+    z = _mix(_mix(z, out * _down.out[side(i)], landing), out * _air.out[side(i)], jj);
     arm.rotation.set(_mix(arm.rotation.x, a, mix), arm.rotation.y * (1 - mix), _mix(arm.rotation.z, z, mix)); elbow.rotation.set(_mix(elbow.rotation.x, e, mix), 0, 0);
-    return airKey('lift', r.airAge, r.vy) * jj * mix;
+    return _air.lift[side(i)] * jj * mix;
   };
   if (r.zombie) {                                                                                      // arms out in front, swaying, the hands hanging a little
     const claw = r.claw < 0 ? r.claw * 0.95 : r.claw * 0.75, slow = Math.sin(r.breathe * 1.7 + r.gaitOffset), shake = Math.sin(stride * Math.PI * 4) * 0.10 * blend;
@@ -308,7 +337,7 @@ function animateCharacterMesh(mesh, dt, crouchTo = 0, slideTo = 0, jumpTo = 0, a
   else {
     // Turning both arms by the same angle keeps both hands where they are on the weapon: that is how it follows the eyes, the stride and the kick.
     const H = r.hold || HOLDS.long, A = H.ready, Z = H.aim, k = (key, j) => _mix(A[key][j], Z[key][j], up), sup = j => _mix(k('sup', j), k('mag', j), rk);
-    arms += aim * _mix(0.55, 1, up) - Math.sin(stride * Math.PI * 2 + Math.PI) * 0.06 * blend * (1 - up) * (1 - w);
+    arms += aim * _mix(0.55, 1, up) - Math.sin(stride * Math.PI * 2 + Math.PI) * 0.06 * blend * (1 - up) * (1 - w) * (1 - jump) + (_air.gun * jj + _down.gun * landing) * (1 - up * 0.75);      // (it floats up in the air and drops when they land)
     armR.rotation.set(k('arm', 0) + arms + joltR, k('arm', 1), k('arm', 2)); r.elbowR.rotation.set(k('arm', 3), 0, 0);
     armL.rotation.set(sup(0) + arms + joltL, sup(1), sup(2)); r.elbowL.rotation.set(sup(3), 0, 0);
     r.gripR.rotation.set(k('grip', 0), k('grip', 1), k('grip', 2)); inL = inR = 1;
@@ -328,7 +357,7 @@ function animateCharacterMesh(mesh, dt, crouchTo = 0, slideTo = 0, jumpTo = 0, a
   plant = -plant; const ground = _mix(plant, Math.max(plant, BODY.thighD / 2 + 0.002 - BODY.hip), sl), flight = gw * rw > 0 ? Math.max(ground, gaitKey(GAIT_RUN.air, stride)) : ground;
   const bob = _mix(ground, flight, gw * rw) * (1 - jump * 0.9) - 0.035 * jump + br * 0.005;
   // A lean carries the head, the neck and the arms with the chest. The bullet spheres go where the head and the chest are drawn.
-  const lean = tx * Math.max(ck, sl, blend * (1 - ck) * (1 - sl)) * (1 - jump), cos = Math.cos(lean), sin = Math.sin(lean), waist = BODY.waist, leant = y => waist + (y - waist) * cos + bob;
+  const lean = tx * Math.max(ck, sl, blend * (1 - ck) * (1 - sl), landing) * (1 - jump) + _air.torso * jj, cos = Math.cos(lean), sin = Math.sin(lean), waist = BODY.waist, leant = y => waist + (y - waist) * cos + bob;
   neck.rotation.x = aim * 0.18 + lean;
   r.hitHeadOff = leant(BODY.headY); r.hitHeadZ = (BODY.headY - waist) * sin;
   r.hitBodyOff = leant(1.02); r.hitBodyZ = (1.02 - waist) * sin; r.hitHeadX = r.hitBodyX = 0;

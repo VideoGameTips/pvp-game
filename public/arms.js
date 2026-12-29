@@ -211,12 +211,12 @@ function aimArms() {
 
 // ── ✋ The free hand ────────────────────────────────────────────────────────
 // Something carried in one hand (a pistol, a knife, a bat, most utilities) leaves the other one off it. In your own view that
-// arm hangs low on the left and swings with your stride: forward and up, back and down; it floats up in a jump and holds out in a
+// arm hangs low on the left and swings with your stride: forward and up, back and down; it goes up and out in a jump and holds out in a
 // slide. It goes away when that hand has work to do (aiming, reloading, inspecting, using something, bringing a weapon out).
 // Places are given on the screen (x, y from -1 to 1 about the middle, then metres ahead), so it stays in the picture whatever the
 // window's shape or the field of view.
 const FREE_HAND = {
-  rest: [-0.60, -0.76, 0.52], fore: [-0.40, -0.40, 0.66], back: [-0.74, -0.86, 0.45], air: [-0.62, -0.30, 0.56], slide: [-0.76, -0.52, 0.50],
+  rest: [-0.60, -0.76, 0.52], fore: [-0.40, -0.40, 0.66], back: [-0.74, -0.86, 0.45], air: [-0.74, -0.50, 0.54], slide: [-0.76, -0.52, 0.50],
   max: [-0.28, -0.22], size: 0.047,                      // how close to the middle it may come, and how far the fist reaches from its own centre
   elbow: [-1.10, -1.95, 0.34],
 };
@@ -282,6 +282,7 @@ function updateFreeHand(dt) {
   }
   const t = performance.now() * 0.001;
   at[1] += Math.abs(Math.cos(armSwing.phase)) * 0.08 * amp + Math.sin(t * 1.8 + 1.3) * 0.012 * (1 - amp);    // the bounce of a step; breathing when still
+  at[1] += airSwing.y * 2.2;                                                              // a jump: it lags, floats, and drops as you land
   const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov || 75) / 2), aspect = camera.aspect || 1.6;
   const reach = FREE_HAND.size / at[2], edge = reach / tan;                              // how far the fist reaches: toward you, and across the picture
   at[0] = Math.max(-(1 - reach - edge / aspect), Math.min(FREE_HAND.max[0], at[0]));     // it never swings out of the picture

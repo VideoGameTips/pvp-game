@@ -774,8 +774,8 @@ function updateKillReplay(now) {
   const fov = L.fovStart + (L.fovEnd - L.fovStart) * (R.u / C.ms) - slow * Math.min(16, 0.45 * distNow) - (R.punch || 0) * L.fovPunch;   // (it pushes in on the kill, more the further away it was)
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = fov; camera.updateProjectionMatrix(); }
   if (R.ghost && V) {
-    R.ghost.position.set(V.x, V.y, V.z); R.ghost.rotation.y = V.yaw + Math.PI;
-    R.ghost._onWall = WALL_SIDES[V.wall] || null; animateCharacterMesh(R.ghost, dt * Math.max(0.2, speed), 0);
+    const stands = stanceAt(V.x, V.y, V.z); R.ghost.position.set(V.x, stands.y, V.z); R.ghost.rotation.y = V.yaw + Math.PI;
+    R.ghost._onWall = WALL_SIDES[V.wall] || null; animateCharacterMesh(R.ghost, dt * Math.max(0.2, speed), stands.crouch, stands.slide, stands.jump);
   }
   // their gun: it kicks with every shot they fired, and flashes
   if (R.gun) {

@@ -2002,6 +2002,57 @@ if (ok && process.argv.includes('--stances')) {
   else console.log('stances: players/bots, staggered crouch, reclining slide, connected trunk, grounded boots, following hitboxes and reset');
 }
 
+if (ok && process.argv.includes('--jump-pose')) {
+  // Somebody who jumps is no pole. Out of a run it is a leap: one knee up in front, the other leg behind, the arms against them; from standing both knees come up and the arms go out. The knees take the landing. A second jump changes legs,
+  // and off a kerb nobody throws their arms about. The spheres that bullets meet stay on the drawn head. And your own hands lag, float and drop with it, the same at every frame rate, but not through a sight.
+  const issues = vm.runInThisContext(`(() => {
+    const issues = [], is = (good, what) => { if (!good) issues.push(what); }, G = 33, V = 13.8, UP = 2 * V / G;
+    // runs for .8 s at \`speed\`, then jumps (again: a second time in the air, at that moment); look(t, r, mesh) is asked in every frame. from: off a kerb that high, instead of a jump
+    const jump = ({ speed = 7.3, back = false, again = 0, from = 0, armed = false, dt = 1 / 60, look }) => {
+      const mesh = makePlayerMesh('Jump', false, 'ally', 'default'), r = mesh._rig; r.holdsGun = armed; r.gaitOffset = 0; let y = from, v = from ? 0 : V, air = false, second = false;
+      try { for (let t = -.8; t < 1.8; t += dt) {
+        mesh.position.z += speed * dt * (back ? -1 : 1); if (t >= 0 && (y > 0 || t < dt)) { if (again && t >= again && !second) { second = true; v = 12.3; } v -= G * dt; y = Math.max(0, y + v * dt); air = y > 0; }
+        mesh.position.y = y; animateCharacterMesh(mesh, dt, 0, 0, t >= 0 && air ? 1 : 0, 0); look(t, r, mesh, y);
+      } return r; } finally { disposeBody(mesh); }
+    };
+    const legs = r => [r.legL.rotation.x, r.legR.rotation.x], knees = r => [r.kneeL.rotation.x, r.kneeR.rotation.x], spot = new THREE.Vector3(), low = new THREE.Box3();
+    for (const armed of [false, true]) for (const speed of [7.3, 0]) {
+      const tag = (armed ? 'with a gun' : 'with empty hands') + (speed ? ', running: ' : ', standing: '), top = {}, down = { knee: 9 }; let arms = 0, drift = 0, under = 0, up = 0;
+      jump({ speed, armed, look: (t, r, mesh, y) => {
+        if (t > .2 && t < .8) arms = Math.min(arms, r.armL.rotation.x); mesh.updateMatrixWorld(true); r.head.getWorldPosition(spot); drift = Math.max(drift, Math.abs(spot.y - mesh.position.y - r.hitHeadOff), Math.abs(spot.z - mesh.position.z - r.hitHeadZ)); if (t > -.1 && t < 1.3) for (const foot of [r.footL, r.footR]) under = Math.min(under, low.setFromObject(foot).min.y);
+        if (t > .3 && t < .5) { top.split = Math.max(top.split || 0, Math.abs(legs(r)[0] - legs(r)[1])); top.knee = Math.max(top.knee || 0, Math.min(...knees(r))); top.out = Math.max(top.out || 0, Math.abs(r.armL.rotation.z)); top.off = Math.max(top.off || 0, Math.abs(r.head.position.z - Math.sin(r.torso.rotation.x) * (BODY.headY - BODY.waist))); } if (t > UP + .02 && t < UP + .14) down.knee = Math.min(down.knee, Math.max(...knees(r))); if (t > 1.6) up = Math.max(...knees(r));
+      } });
+      is(speed ? top.split > 1.4 : top.split < .7 && top.knee > 1.3, tag + 'over the top the legs are ' + top.split.toFixed(2) + ' apart, the knees bent ' + top.knee.toFixed(2)); is(arms > -2.2, tag + 'the arms go up over the head'); is(down.knee > .7, tag + 'the knees do not take the landing (' + down.knee.toFixed(2) + ')'); is(speed || up < .3, tag + 'they do not stand up again (' + up.toFixed(2) + ')');
+      is(top.off < .05, tag + 'the chest leans and the head stays ' + (top.off * 100).toFixed(0) + ' cm behind');
+      is(drift < .001, tag + 'the sphere bullets meet is ' + (drift * 100).toFixed(1) + ' cm beside the head'); is(under > -.03, tag + 'a boot goes ' + (-under * 100).toFixed(1) + ' cm into the floor'); if (!armed && !speed) is(top.out > .5, tag + 'the arms do not go out');
+    }
+    // which leg: the one that comes through; the other one after a second jump; from standing they take turns
+    { const front = r => legs(r)[0] < legs(r)[1] ? 0 : 1, seen = []; jump({ again: .5, look: (t, r) => { if (Math.abs(t - .4) < .009 || Math.abs(t - .8) < .009) seen.push(front(r)); } }); is(seen[0] !== seen[seen.length - 1], 'a second jump looks like the first'); }
+    { const mesh = makePlayerMesh('Hop', false, 'ally', 'default'), r = mesh._rig, leads = []; for (let n = 0; n < 3; n++) { for (let t = 0; t < UP; t += 1 / 60) { mesh.position.y = Math.max(0, V * t - G * t * t / 2); animateCharacterMesh(mesh, 1 / 60, 0, 0, 1, 0); } leads.push(r.lead); mesh.position.y = 0; for (let i = 0; i < 30; i++) animateCharacterMesh(mesh, 1 / 60, 0); } disposeBody(mesh); is(leads[0] !== leads[1] && leads[1] !== leads[2], 'hopping on the spot, it is always the same leg'); }
+    // off a kerb: hardly anything to be seen
+    { let wild = 0; jump({ from: .3, look: (t, r) => { if (t > 0 && t < .5) wild = Math.max(wild, Math.abs(r.armL.rotation.z)); } }); is(wild < .45, 'off a kerb of 30 cm the arms fly out (' + wild.toFixed(2) + ')'); }
+    // backwards it is no leap
+    { let split = 0; jump({ back: true, look: (t, r) => { if (t > .35 && t < .5) split = Math.max(split, Math.abs(legs(r)[0] - legs(r)[1])); } }); is(split < .9, 'backwards they leap forwards (' + split.toFixed(2) + ')'); }
+    // in a replay only heights are known: in the air, on the floor, crouched, sliding (and not in the floor up to the chest)
+    { const far = 900, say = v => { const a = stanceAt(far, v, far); return [a.y, a.crouch, a.slide, a.jump].map(n => +n.toFixed(2)).join(' '); }, at = [2, 0, -.55, -.95, -6].map(say); is(at.join(' | ') === '2 0 0 1 | 0 0 0 0 | 0 0.58 0 0 | 0 1 1 0 | -6 0 0 1', 'how somebody stands in a replay: ' + at.join(' | ')); }
+    // ── your own hands ──
+    const saved = { gameStarted, isDead, isADS, slamState, playerYVel, isPlayerGrounded, activeSlot, currentWeaponIdx, currentWeapon, lastShot, shooting, slide: window._slideUntil }, i = WEAPONS.findIndex(w => w.id === 'ak20'), gun = weaponModels[i], home = gun.position.clone(), rest = gun.rotation.clone();
+    try {
+      gameStarted = true; isDead = false; shooting = false; lastShot = 0; activeSlot = 'primary'; currentWeaponIdx = i; currentWeapon = WEAPONS[i]; gun.visible = true; window._slideUntil = 0; playerVelocity.set(0, 0, 0); let ground = true; isPlayerGrounded = () => ground;
+      const hands = (dt, { ads = false, fires = false, slides = false } = {}) => { isADS = ads; shooting = fires; ground = true; slamState = null; playerYVel = 0; window._slideUntil = slides ? Date.now() + 60000 : 0; Object.assign(airSwing, { y: 0, v: 0, was: 0, much: ads ? 0 : 1 }); const at = []; let v = V, t = 0;
+        for (let n = 0; t < 1.9; n++, t += dt) { if (t > .2 && t < .2 + UP) { ground = false; v = V - G * (t - .2); slamState = { vel: v, type: 'jump' }; } else { ground = true; slamState = null; } resetEquipmentSway(); const was = gun.position.y; updateHeldWalkLean(dt); updateEquipmentSway(); at.push([t - .2, gun.position.y - was]); } resetEquipmentSway(); return at; };
+      const part = (at, a, b, f) => f(...at.filter(([t]) => t > a && t < b).map(([, y]) => y)), all = [1 / 30, 1 / 60, 1 / 144].map(dt => hands(dt)), read = at => [part(at, 0, .2, Math.min), part(at, .25, .8, Math.max), part(at, UP, UP + .2, Math.min), part(at, UP + .75, 2, (...y) => Math.max(...y.map(Math.abs)))].map(v => +(v * 100).toFixed(2)), said = all.map(read);
+      for (const [off, up, down, after] of said) is(off < -1.5 && off > -5 && up > 2.5 && up < 6 && down < -3 && down > -8.5 && after < .3, 'your hands in a jump, in cm (pushing off, in the air, landing, afterwards): ' + [off, up, down, after]); for (let k = 0; k < 3; k++) is(Math.abs(said[0][k] - said[2][k]) < .9, 'at 30 pictures a second your hands move otherwise than at 144: ' + said[0] + ' | ' + said[2]);
+      is(Math.max(...hands(1 / 60, { ads: true }).map(([, y]) => Math.abs(y))) < .0005, 'through a sight the gun moves in a jump'); is(Math.max(...hands(1 / 60, { fires: true }).map(([, y]) => Math.abs(y))) < Math.max(...all[1].map(([, y]) => Math.abs(y))) * .5, 'while you shoot the gun moves as much as ever'); is(Math.max(...hands(1 / 60, { slides: true }).map(([, y]) => Math.abs(y))) < .0005, 'off an edge in a slide your hands go up as in a jump');
+      is(gun.position.distanceTo(home) < 1e-6 && Math.abs(gun.rotation.x - rest.x) < 1e-6, 'after the jumps the gun is not where it was');
+      console.log('jump: ' + said[1].slice(0, 3).join(' / ') + ' cm that your hands move (pushing off, in the air, landing)');
+    } finally { ({ gameStarted, isDead, isADS, slamState, playerYVel, isPlayerGrounded, activeSlot, currentWeaponIdx, currentWeapon, lastShot, shooting } = saved); window._slideUntil = saved.slide; gun.visible = false; gun.position.copy(home); gun.rotation.copy(rest); Object.assign(airSwing, { y: 0, v: 0, was: 0, much: 1 }); }
+    return [...new Set(issues)];
+  })()`);
+  if (issues.length) { ok = false; console.log('jump failures:\n' + issues.join('\n')); }
+  else console.log('jump: a leap out of a run, a hop from standing, another leg the second time, knees that take the landing, nothing off a kerb; and your own hands go with it');
+}
+
 if (ok && process.argv.includes('--steady-body')) {
   const issues = vm.runInThisContext(`(() => {
     const issues = [];

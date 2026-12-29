@@ -224,6 +224,15 @@ function heldWeaponReady() {
 // The stride your arms keep, one for both of them: the free hand swings on it and the weapon hand goes half a step behind.
 // `air` and `slide` (0..1) are how far a jump or a slide has taken over from the stride.
 var armSwing = { phase: 0, move: 0, air: 0, slide: 0 };
+// Your hands in a jump hang on a spring. They stay behind when you push off, float up while you are in the air, and drop when your feet hit the ground: the harder you land, the farther. `y`: metres up. The muzzle goes down with it both ways, so that it never comes before the crosshair, and the thing leans over a little.
+var airSwing = { y: 0, v: 0, was: 0, much: 1 };
+const AIR_SWING = { stiff: 210, rub: 14, float: .038, push: .098, land: .150, most: .085, up: -1.3, down: 2.1, lean: 2.0, steady: .3 };      // (steady: so much of it is left while you shoot. Through a sight there is none of it)
+function updateAirSwing(dt, flying) {
+  const S = airSwing, K = AIR_SWING, up = !flying ? 0 : slamState ? slamState.vel : playerYVel, jolt = up - S.was; S.was = up;
+  S.much += ((isADS || pilotedVehicle ? 0 : heldWeaponReady() ? K.steady : 1) - S.much) * easeBy(20, dt);
+  if (Math.abs(jolt) > 3) S.v -= Math.max(-6, Math.min(16, jolt)) * (flying ? K.push : K.land);                       // (gravity alone changes it by less than that in a frame)
+  for (let left = Math.min(.1, Math.max(0, dt)); left > 1e-6; left -= 1 / 120) { const t = Math.min(left, 1 / 120); S.v += (((flying ? K.float : 0) - S.y) * K.stiff - S.v * K.rub) * t; S.y = Math.max(-K.most, Math.min(K.most, S.y + S.v * t)); }
+}
 function updateHeldWalkLean(dt) {
   const speed = gameStarted && !isDead ? Math.hypot(playerVelocity.x, playerVelocity.z) / 5.2 : 0;
   armSwing.move += (Math.min(1.25, speed) - armSwing.move) * (1 - Math.exp(-Math.max(0, dt) * 8));
@@ -232,6 +241,7 @@ function updateHeldWalkLean(dt) {
   const sliding = !!(window._slideUntil && Date.now() < window._slideUntil), flying = !!(gameStarted && !isDead && !sliding && !isPlayerGrounded());
   armSwing.slide += ((sliding ? 1 : 0) - armSwing.slide) * Math.min(1, Math.max(0, dt) * 12);
   armSwing.air += ((flying ? 1 : 0) - armSwing.air) * Math.min(1, Math.max(0, dt) * 9);
+  updateAirSwing(dt, flying);
   const ready = heldWeaponReady();
   const target = gameStarted && !isDead && !ready ? Math.min(1,Math.hypot(playerVelocity.x,playerVelocity.z)/5.2) : 0;
   heldWalkLean += (target-heldWalkLean)*(1-Math.exp(-Math.max(0,dt)*(ready?30:9)));
@@ -239,7 +249,7 @@ function updateHeldWalkLean(dt) {
 }
 function heldWalkPose(t, phase = 0, oneHanded = false) {
   const vx = playerVelocity.x, vz = playerVelocity.z;
-  const moving = Math.min(1, Math.hypot(vx, vz) / 5.2);
+  const moving = Math.min(1, Math.hypot(vx, vz) / 5.2) * (1 - armSwing.air);              // (nobody takes steps in the air)
   const strafe = THREE.MathUtils.clamp((vx * Math.cos(euler.y) - vz * Math.sin(euler.y)) / 5.2, -1, 1);
   const forward = THREE.MathUtils.clamp(-(vx * Math.sin(euler.y) + vz * Math.cos(euler.y)) / 5.2, -1, 1);
   const step = t * 8.2 + phase;

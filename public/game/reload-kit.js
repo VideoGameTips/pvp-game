@@ -1080,26 +1080,29 @@ function resetEquipmentSway() {
 function updateEquipmentSway() {
   resetEquipmentSway();
   if (!gameStarted || isDead || SOCIAL_VIEW.mode) return;
-  const melee = activeSlot === 'melee';
-  const model = melee ? meleeModels[selectedMeleeIdx]
-    : activeSlot === 'support' ? supportModels[selectedSupportIdx] : null;
-  if (!model?.visible || _equip?.model === model || itemInspect) return;
-  if (melee && (meleeSwingT < 1 || model._park || meleeAbilityBuff?.type === 'deflect'
-      || batCrowdCharge || meleeSlam || meleeDash || scytheDash || chainMaulSwing)) return;
-  if (!melee && (grenadeWindupT < 1 || medkitHealChannel)) return;
+  const melee = activeSlot === 'melee', gun = !melee && activeSlot !== 'support';
+  const model = melee ? meleeModels[selectedMeleeIdx] : gun ? weaponModels[currentWeaponIdx] : supportModels[selectedSupportIdx];
+  if (!model?.visible) return;
+  // The stride is for what hangs in the hands and does nothing (a gun has its own: updateRealismFeedback). A jump moves whatever they hold.
+  const busy = gun || _equip?.model === model || itemInspect || (melee ? meleeSwingT < 1 || model._park || meleeAbilityBuff?.type === 'deflect'
+      || batCrowdCharge || meleeSlam || meleeDash || scytheDash || chainMaulSwing : grenadeWindupT < 1 || medkitHealChannel);
+  const hop = meleeSlam ? 0 : airSwing.y * airSwing.much; if (busy && Math.abs(hop) < 1e-5) return;
   const t = performance.now() * 0.001;
   const crouch = (window._crouchEye || 1.65) < 1.4 ? 0.55 : 1;
   const amp = 0.0035 * crouch;
   const pose = (m, phase) => {
     const kept = m._swayKept ||= { baseP: new THREE.Vector3(), baseR: new THREE.Euler(), shownP: new THREE.Vector3(), shownR: new THREE.Euler() };
     kept.baseP.copy(m.position); kept.baseR.copy(m.rotation);
-    const walk = heldWalkPose(t, phase, freeHandItem() === m);
-    m.position.x += Math.sin(t * 1.8 + phase) * amp + walk.x * crouch;
-    m.position.y += Math.cos(t * 2.2 + phase) * amp * 0.65 + walk.y * crouch;
-    m.position.z += walk.z * crouch;
-    m.rotation.x += walk.rx * crouch;
-    m.rotation.y += walk.ry * crouch;
-    m.rotation.z += Math.sin(t * 1.8 + phase) * 0.004 + walk.rz * crouch;
+    if (!busy) {
+      const walk = heldWalkPose(t, phase, freeHandItem() === m);
+      m.position.x += Math.sin(t * 1.8 + phase) * amp + walk.x * crouch;
+      m.position.y += Math.cos(t * 2.2 + phase) * amp * 0.65 + walk.y * crouch;
+      m.position.z += walk.z * crouch;
+      m.rotation.x += walk.rx * crouch;
+      m.rotation.y += walk.ry * crouch;
+      m.rotation.z += Math.sin(t * 1.8 + phase) * 0.004 + walk.rz * crouch;
+    }
+    m.position.y += hop; m.rotation.x += hop * (hop > 0 ? AIR_SWING.up : AIR_SWING.down); m.rotation.z += hop * AIR_SWING.lean;
     kept.shownP.copy(m.position); kept.shownR.copy(m.rotation); m._equipmentSway = kept;
     equipmentSwayModels.push(m);
   };
