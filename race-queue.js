@@ -19,12 +19,12 @@ module.exports = function raceQueue({ io, players, start }) {
       io.to(one).emit('raceGone', { id: two });
     }
   }
-  function off(id) { apart(id); here.delete(id); }
+  function off(id) { apart(id); if (here.delete(id)) meet(); }
   function meet() {
     const now = Date.now(), free = id => !here.get(id).other && players[id], alone = (a, b) => (here.get(a).not.get(b) || 0) > now || (here.get(b).not.get(a) || 0) > now;
     for (const a of here.keys()) for (const b of here.keys()) {
       if (a === b || !free(a) || !free(b) || alone(a, b)) continue;
-      const late = setTimeout(() => apart(a), ASK_MS);
+      const late = setTimeout(() => { apart(a); meet(); }, ASK_MS);
       for (const [one, two] of [[a, b], [b, a]]) {
         Object.assign(here.get(one), { other: two, yes: false, late });
         io.to(one).emit('raceFound', { id: two, name: players[two].name || '?', ms: ASK_MS });
@@ -44,7 +44,7 @@ module.exports = function raceQueue({ io, players, start }) {
     socket.on('raceAnswer', data => {
       const me = here.get(id), other = me?.other, them = here.get(other);
       if (!them || data?.id !== other) return;
-      if (data.yes !== true) { apart(id); return; }
+      if (data.yes !== true) { apart(id); meet(); return; }
       me.yes = true;
       if (!them.yes) { io.to(other).emit('raceWaits', { id }); return; }
       clearTimeout(me.late);
