@@ -558,7 +558,7 @@ function killcamSample(now) {
   if (now - KILLCAM.lastSampleAt < 100) return;
   KILLCAM.lastSampleAt = now;
   const ents = {};
-  ents[myId] = { x: camera.position.x, y: camera.position.y, z: camera.position.z, rotY: euler.y, rotX: euler.x };
+  ents[myId] = { x: camera.position.x, y: camera.position.y, z: camera.position.z, rotY: euler.y, rotX: euler.x, wall: wallRunSide() || undefined };
   for (const b of gameBots) {
     if (!b) continue;
     ents[b.id] = { x: b.x, y: (b.y || 0) + 1, z: b.z, rotY: b.rotY || 0, rotX: b.rotX || 0 };
@@ -566,7 +566,7 @@ function killcamSample(now) {
   for (const [id, mesh] of Object.entries(remoteMeshes)) {
     if (ents[id] || !mesh.visible) continue;
     ents[id] = { x: mesh.position.x, y: mesh.position.y + PLAYER_EYE_HEIGHT,
-      z: mesh.position.z, rotY: players[id]?.rotY || 0 };
+      z: mesh.position.z, rotY: players[id]?.rotY || 0, wall: WALL_SIDES.indexOf(mesh._onWall || null) || undefined };
   }
   KILLCAM.buf.push({ t: now, entities: ents });
   if (KILLCAM.buf.length > KILLCAM.capacity) KILLCAM.buf.shift();
@@ -654,7 +654,7 @@ function replaySample(now) {
     if (bot) { const dx = myEye.x - mesh.position.x, dz = myEye.z - mesh.position.z; pitch = Math.atan2(myEye.y - 0.2 - (mesh.position.y + PLAYER_EYE_HEIGHT), Math.hypot(dx, dz) || 1); }   // a bot looks where it aims: at you
     ids.push(id); d.push(mesh.position.x, mesh.position.y, mesh.position.z, mesh.rotation.y - Math.PI, pitch, fired);
   }
-  R.buf.push({ t: now, ids, d: Float32Array.from(d) });
+  R.buf.push({ t: now, ids, d: Float32Array.from(d), wall: wallRunSide() });        // (wall: the one I run along)
   if (R.buf.length > R.capacity) R.buf.shift();
   // health coming off me is a hit on me: the replay shows it as the killer's hitmarker
   const hp = players[myId] && Number.isFinite(players[myId].hp) ? players[myId].hp : null;
@@ -671,7 +671,7 @@ function replayAt(clip, id, tc) {
   if (ib < 0) { ib = ia; B = A; }
   const k = b.t > a.t ? Math.max(0, Math.min(1, (tc - a.t) / (b.t - a.t))) : 0, mix = (x, y) => x + (y - x) * k;
   const dy = Math.atan2(Math.sin(b.d[B + 3] - a.d[A + 3]), Math.cos(b.d[B + 3] - a.d[A + 3]));
-  return { x: mix(a.d[A], b.d[B]), y: mix(a.d[A + 1], b.d[B + 1]), z: mix(a.d[A + 2], b.d[B + 2]), yaw: a.d[A + 3] + dy * k, pitch: mix(a.d[A + 4], b.d[B + 4]), fired: a.d[A + 5] };
+  return { x: mix(a.d[A], b.d[B]), y: mix(a.d[A + 1], b.d[B + 1]), z: mix(a.d[A + 2], b.d[B + 2]), yaw: a.d[A + 3] + dy * k, pitch: mix(a.d[A + 4], b.d[B + 4]), fired: a.d[A + 5], wall: id === myId ? a.wall : 0 };
 }
 function _replayUI() {
   const mk = (css, text) => { const e = document.createElement('div'); e.style.cssText = css; if (text != null) e.textContent = text; document.body.appendChild(e); return e; };
@@ -775,7 +775,7 @@ function updateKillReplay(now) {
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = fov; camera.updateProjectionMatrix(); }
   if (R.ghost && V) {
     R.ghost.position.set(V.x, V.y, V.z); R.ghost.rotation.y = V.yaw + Math.PI;
-    animateCharacterMesh(R.ghost, dt * Math.max(0.2, speed), 0);
+    R.ghost._onWall = WALL_SIDES[V.wall] || null; animateCharacterMesh(R.ghost, dt * Math.max(0.2, speed), 0);
   }
   // their gun: it kicks with every shot they fired, and flashes
   if (R.gun) {
@@ -897,7 +897,7 @@ function saveKillReplay(victimId, weaponId) {
   // Deep-copy + round the recent frames so storage stays compact
   const frames = onStage(KILLCAM.buf, myId, victimId).map(f => ({
     entities: Object.fromEntries(Object.entries(f.entities).map(([id, e]) =>
-      [id, { x: rd(e.x), y: rd(e.y), z: rd(e.z), rotY: rd(e.rotY||0), rotX: rd(e.rotX||0) }])),
+      [id, { x: rd(e.x), y: rd(e.y), z: rd(e.z), rotY: rd(e.rotY||0), rotX: rd(e.rotX||0), wall: e.wall }])),
   }));
   const victimName = players[victimId]?.name || 'Enemy';
   // A skinned melee comes with the SKIN's id, which is in none of the three tables: resolve it back to the melee it is and keep the skin's

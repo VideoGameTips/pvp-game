@@ -246,7 +246,7 @@ function _getGlowPuffTex() {
   x.fillStyle = g; x.fillRect(0, 0, 64, 64);
   return (_glowPuffTex = new THREE.CanvasTexture(c));
 }
-const _bulletPrevTrail = new THREE.Vector3();
+const _bulletPrevTrail = new THREE.Vector3(), _bulletHead = new THREE.Vector3(), _bulletChest = new THREE.Vector3();
 const _apexTrails = [];
 const _apexTrailUp = new THREE.Vector3(0,1,0), _apexTrailDelta = new THREE.Vector3();
 let _apexTrailTube;

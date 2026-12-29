@@ -599,10 +599,9 @@ function _nearestAbilityRayHit(origin, dir, range, radius = 0.65) {
     const mesh = remoteMeshes[pid];
     if (!mesh.visible || players[pid]?.dead || friendlyFireBlocked(pid, myId)) continue;
     const sc = mesh._bodyScale || 1, hm = mesh._hitMul || 1;                    // (a giant's spheres are as big as it is)
-    const rig = mesh._rig, sin = Math.sin(mesh.rotation.y), cos = Math.cos(mesh.rotation.y);
     for (const head of [true, false]) {                                        // (where they are drawn: crouched, sliding, lying down)
-      const r = (head ? 0.32 : radius) * sc * hm, up = (head ? rig?.hitHeadOff ?? 1.55 : rig?.hitBodyOff ?? 0.95) * sc, fwd = ((head ? rig?.hitHeadZ : rig?.hitBodyZ) || 0) * sc;
-      _rayRel.set(mesh.position.x + sin * fwd, mesh.position.y + up, mesh.position.z + cos * fwd).sub(origin);
+      const r = (head ? 0.32 : radius) * sc * hm;
+      bodySpot(mesh, head, _rayRel).sub(origin);
       const t = _rayRel.dot(dir), off2 = _rayRel.lengthSq() - t * t;
       if (t < 0 || t > range || off2 > r * r || best && t >= best.t) continue;
       if (wall < 0) wall = surfaceDistance(origin, dir, range);

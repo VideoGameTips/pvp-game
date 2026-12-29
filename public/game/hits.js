@@ -1009,9 +1009,7 @@ function emitHit(pid, bulletId, weaponId, hitWorldPos, headshot = false, opts = 
   // callers that know the miss distance pass it, otherwise it is measured from the impact point.
   let headMiss = Number.isFinite(opts.headMiss) ? opts.headMiss : null;
   if (headshot && headMiss == null && hitWorldPos && mesh) {
-    const off = (mesh._rig && mesh._rig.hitHeadOff !== undefined) ? mesh._rig.hitHeadOff : 1.65;
-    const z = mesh._rig?.hitHeadZ || 0;
-    headMiss = Math.hypot(hitWorldPos.x - (mesh.position.x+Math.sin(mesh.rotation.y)*z), hitWorldPos.y - (mesh.position.y + off), hitWorldPos.z - (mesh.position.z+Math.cos(mesh.rotation.y)*z));
+    headMiss = bodySpot(mesh, true, new THREE.Vector3()).distanceTo(hitWorldPos);
   }
   const hitTier = hitFeedback(pid, mesh, hitWorldPos, dmg, headshot, Number.isFinite(opts.damageOverride) ? 1 : falloff, headMiss, weaponId, true);
   // (No hitmarker here: it is drawn once the hit is CONFIRMED. A bot this client simulates is confirmed below, when its health

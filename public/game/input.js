@@ -223,7 +223,7 @@ function updatePlayerView(dt) {
   const actor = PLAYER_VIEW.actor;
   actor.visible = true;
   actor.position.copy(camera.position); actor.position.y -= window._crouchEye ?? 1.65;
-  actor.rotation.y = euler.y + Math.PI;
+  actor.rotation.y = euler.y + Math.PI; actor._onWall = window._wallRun;
   armSelfActor(actor);
   const crouch = THREE.MathUtils.clamp((1.65 - (window._crouchEye ?? 1.65)) / .95, 0, 1);
   const sliding = !!(window._slideUntil && Date.now() < window._slideUntil);

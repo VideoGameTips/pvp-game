@@ -859,12 +859,7 @@ function emotePose(mesh, def, seconds) {
   const r = mesh._rig;
   // The rig's shoulders, hips and head are siblings, not torso children.
   // Turn their shared visual parent so a body lean cannot detach its limbs.
-  if (!mesh._emoteRoot) {
-    const root = new THREE.Group();
-    for (const child of [...mesh.children]) if (child !== mesh._teamArrow) root.add(child);
-    mesh.add(root); mesh._emoteRoot = root;
-  }
-  const root = mesh._emoteRoot;
+  const root = bodyRoot(mesh);
   const moved = new Set([root, ...root.children, r.elbowL, r.elbowR, r.wristL, r.wristR, r.kneeL, r.kneeR, r.footL, r.footR].filter(Boolean));
   mesh._emotePose = [...moved].map(part => [part, part.position.clone(), part.rotation.clone()]);
   if (mesh._gun) mesh._gun.visible = false;

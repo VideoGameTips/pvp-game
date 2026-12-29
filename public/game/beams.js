@@ -93,11 +93,10 @@ function aimFromMuzzle(muzzle, dir) {
 function javelinEnemyPosition(pid, mesh, out) {
   if (pid === myId || !mesh?.visible || players[pid]?.dead || friendlyFireBlocked(pid, myId)) return null;
   if (inLobby && !players[pid]?.isDummy) return null;
-  const rig = mesh._rig, z = rig?.hitBodyZ || 0;
-  return out.copy(mesh.position).add(_jvOffset.set(Math.sin(mesh.rotation.y) * z, rig?.hitBodyOff ?? 1, Math.cos(mesh.rotation.y) * z));
+  return bodySpot(mesh, false, out);
 }
 const _jvWant = new THREE.Vector3(), _jvAxis = new THREE.Vector3(), _jvTmp = new THREE.Vector3(), _jvQ = new THREE.Quaternion(), _jvFwd = new THREE.Vector3(0, 0, -1);
-const _jvTarget = new THREE.Vector3(), _jvSight = new THREE.Vector3(), _jvOffset = new THREE.Vector3();
+const _jvTarget = new THREE.Vector3(), _jvSight = new THREE.Vector3();
 function removeJavelin(index) {
   const j=javelins[index];scene.remove(j.mesh);
   const geometries=new Set(),materials=new Set();j.mesh.traverse(o=>{if(o.geometry)geometries.add(o.geometry);if(o.material)materials.add(o.material);});
@@ -377,8 +376,8 @@ function fireHellfireBeam(origin,dir,damage=false) {
   for(const [pid,mesh] of Object.entries(remoteMeshes)){
     if(!mesh.visible||players[pid]?.dead||friendlyFireBlocked(pid,myId))continue;
     let body=null;
-    for(const [height,radius] of [[mesh._rig?.hitBodyOff??1.0,.48],[mesh._rig?.hitHeadOff??1.6,.32]]){
-      const center=mesh.position.clone().setY(mesh.position.y+height),t=center.clone().sub(origin).dot(dir);
+    for(const [head,radius] of [[false,.48],[true,.32]]){
+      const center=bodySpot(mesh,head,new THREE.Vector3()),t=center.clone().sub(origin).dot(dir);
       const closest=origin.clone().addScaledVector(dir,t);
       if(t>=0&&t<trace.range&&closest.distanceTo(center)<=radius){body=closest;break;}
     }
@@ -792,8 +791,7 @@ function shockDeflect(dir) {                                  // a shot leaves f
 function _magnetPoint(pid) {                                   // the middle of that body, wherever it has jumped or slid to (null if it is gone)
   if (pid === myId) return isDead ? null : camera.position.clone().setY(camera.position.y - 0.6);
   const mesh = remoteMeshes[pid]; if (!mesh || !mesh.visible || players[pid]?.dead) return null;
-  const off = (mesh._rig && mesh._rig.hitBodyOff !== undefined ? mesh._rig.hitBodyOff : 1.0) * (mesh._bodyScale || 1);
-  return new THREE.Vector3(mesh.position.x, mesh.position.y + off, mesh.position.z);
+  return bodySpot(mesh, false, new THREE.Vector3());
 }
 function _magnetTarget(from, dir, cone, range, shooter) {
   let best = null, bd = cone;
