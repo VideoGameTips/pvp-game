@@ -31,7 +31,7 @@ const CAT_MOVES = (() => {
 // ── The fur ──
 // The same shape is drawn over and over, each time a little larger than the last, and of every layer only the hairs are left that are still that tall: so there are hairs, a coat with a depth to it, and an edge that is
 // soft against whatever is behind. It costs one draw a part. (`COAT` seen from above: how tall the nearest hair is, how far away its middle is, and how light it is.)
-const CAT_FUR = { cells: 34, tile: .036, layers: window.matchMedia?.('(pointer: coarse)')?.matches ? 9 : 16 };
+const CAT_FUR = { cells: 34, tile: .036, ...(window.matchMedia?.('(pointer: coarse)')?.matches ? { layers: 7, step: .0050 } : { layers: 12, step: .0040 }) };      // step: how fine the shape is, in metres. (Twice as fine costs six times as much, and under the hair nobody sees it)
 let _catCoat = null, _catHairs = null;
 function _catHairMap() {
   if (_catHairs) return _catHairs; const N = 256, C = CAT_FUR.cells, data = new Uint8Array(N * N * 4), hair = Array.from({ length: C * C }, () => [Math.random(), Math.random(), .45 + .55 * Math.random(), Math.random()]);
@@ -41,14 +41,14 @@ function _catHairMap() {
 // The colours, from the toes (below) to the elbow (above), once round the leg, its underside at both edges: a strip of pink for the pads, a white sock, and ginger with darker rings that break up underneath
 const CAT_PAD = .012, CAT_WHITE = .10, CAT_SOCK = .20;
 function _catCoatMap() {
-  if (_catCoat) return _catCoat; const W = 256, H = 512, canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H; const ctx = canvas.getContext('2d'), img = ctx.createImageData(W, H), rnd = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); }, soft = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+  if (_catCoat) return _catCoat; const W = 256, H = 512, canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H; const ctx = canvas.getContext('2d'), img = ctx.createImageData(W, H), dots = img?.data, rnd = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); }, soft = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
   const wave = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = soft(0, 1, x - i), v = soft(0, 1, y - j), at = (a, b) => rnd((a + 64) % 16, b); return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v; }, mix = (a, b, k) => a.map((c, i) => c + (b[i] - c) * k), PINK = [236, 142, 146], WHITE = [244, 238, 228], GINGER = [224, 134, 56], DARK = [168, 82, 28], CREAM = [246, 218, 178];
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  if (dots?.length) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {              // (none: a check that runs without a page)
     const v = 1 - (y + .5) / H, round = x / W, under = Math.abs(round - .5) * 2, rough = (wave(round * 16, v * 60) - .5) * .030 + (rnd(x, y >> 2) - .5) * .012; let c = WHITE;
     if (v < CAT_PAD * 2) c = PINK; else if (v > CAT_SOCK + rough - .012 * Math.cos(round * Math.PI * 4)) { const ring = Math.sin((v - CAT_SOCK) * 92 + 1.1 * Math.cos(round * Math.PI * 2) + (wave(round * 16, v * 26) - .5) * 2.6), strong = 1 - soft(.52, .86, under); c = mix(mix(GINGER, CREAM, soft(.62, .98, under)), DARK, strong * soft(.10, .52, ring) * .92); c = mix(c, CREAM, .10 * wave(round * 16, v * 90)); }
-    const g = .95 + .10 * rnd(x + 7, y); img.data.set([Math.min(255, c[0] * g), Math.min(255, c[1] * g), Math.min(255, c[2] * g), 255], (y * W + x) * 4);
+    const g = .95 + .10 * rnd(x + 7, y); for (let k = 0; k < 3; k++) dots[(y * W + x) * 4 + k] = Math.min(255, c[k] * g); dots[(y * W + x) * 4 + 3] = 255;
   }
-  ctx.putImageData(img, 0, 0); const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace; map.wrapS = THREE.RepeatWrapping; map.anisotropy = 4; return _catCoat = map;
+  if (dots?.length) ctx.putImageData(img, 0, 0); const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace; map.wrapS = THREE.RepeatWrapping; map.anisotropy = 4; return _catCoat = map;
 }
 // `toes`: how each toe is turned just now, about its own knuckle. Every corner of a paw knows which toe it belongs to and how much it goes along with it
 function _catFur(length, sway, toes) {
@@ -91,7 +91,7 @@ function _catHands(furry) {
   const pads = [egg([0, -.0245, .0020], [.0190, .0085, .0130]), egg([-.0140, -.0228, .0110], [.0102, .0080, .0104]), egg([.0140, -.0228, .0110], [.0102, .0080, .0104]), ...TOES.map(([x, y, z]) => egg([x, y - .0108, z - .0030], [.0084, .0064, .0104]))];
   const fur = (x, y, z) => { let d = melt(melt(soft[0](x, y, z), soft[1](x, y, z), .012), soft[2](x, y, z), .016), e = 9; for (const f of ends) e = melt(e, f(x, y, z), .0028); return melt(d, e, .0095); }, pink = (x, y, z) => { let d = 9; for (const f of pads) d = melt(d, f(x, y, z), .003); return d; };
   const ease = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }, KNUCKLES = [...TOES.map(([x, y, z]) => V(x * .84, y - .001, z + .0190)), V(THUMB[0] + .008, THUMB[1], THUMB[2] + .010)];
-  const PAW = furry && (() => { const S = _catSkin((x, y, z) => melt(fur(x, y, z), pink(x, y, z), .0016), [-.060, -.040, -.066], [.050, .034, .072], .0027), out = { ...S, uv: [], grows: [], shade: [], toe: [], loose: [] };
+  const PAW = furry && (() => { const S = _catSkin((x, y, z) => melt(fur(x, y, z), pink(x, y, z), .0016), [-.060, -.040, -.066], [.050, .034, .072], CAT_FUR.step), out = { ...S, uv: [], grows: [], shade: [], toe: [], loose: [] };
     for (let i = 0; i < S.p.length; i += 3) { const [x, y, z] = [S.p[i], S.p[i + 1], S.p[i + 2]], [a, b, c] = [S.n[i], S.n[i + 1], S.n[i + 2]], bare = ease((fur(x, y, z) - pink(x, y, z)) / .0022 + .45), open = (fur(x + a * .009, y + b * .009, z + c * .009)) / .009; let t = 0, near = 9; ends.forEach((f, n) => { const d = f(x, y, z); if (d < near) { near = d; t = n; } });
       out.uv.push(.5, bare > .5 ? CAT_PAD : CAT_WHITE - (CAT_WHITE - CAT_PAD * 2.4) * bare); out.grows.push((1 - bare) * (b < -.5 ? .45 : 1) * (z < -.050 ? .55 : .9)); out.shade.push((.38 + .62 * ease(open * 1.10)) * (bare > .5 ? .90 : 1)); out.toe.push(t); const K = KNUCKLES[t]; out.loose.push(t === 4 ? ease((.004 - near) / .008) * ease((K.x + .002 - x) / .010) : ease((K.z - .004 - z) / .013) * ease((.006 - near) / .009)); }
     return out; })();
@@ -129,7 +129,7 @@ function _catHands(furry) {
   // ── how a paw is held: `now` is one place out of CAT_MOVES. In a narrow window both come in to the middle
   const lanes = new Map(), lane = keys => { let L = lanes.get(keys); if (!L) lanes.set(keys, L = REST.map((_, i) => keys.map(k => [k[0], k[i + 1]]))); return L; }, place = (keys, t, out) => { const L = lane(keys); for (let i = 0; i < 9; i++) out[i] = _glide(L[i], t); return out; };
   function pose(P) {
-    const [x, y, z, a, b, c, k, s, q] = P.now, { side, hand } = P, near = Math.min(1, Math.max(.42, (camera.aspect || 1.6) * .80)), back = near < 1 ? (1 - near) * .10 : 0; hand.position.set(side * x * near - HOME.x, y - HOME.y, z - back - HOME.z); hand.rotation.set(a, side * b, side * c, 'YXZ');
+    const [x, y, z, a, b, c, k, s, q] = P.now, { side, hand } = P, near = Math.min(1, Math.max(.64, (camera.aspect || 1.6) * .80)), back = near < 1 ? (1 - near) * .17 : 0; hand.position.set(side * x * near - HOME.x, y - HOME.y, z - back - HOME.z); hand.rotation.set(a, side * b, side * c, 'YXZ');
 P.toes.forEach((T, i) => { const { toe, horn, at, thumb, out } = T, e = Math.max(0, Math.min(1, P.each ? P.each[i] : k)); if (T.fist) { toe.rotation.y = out * (.8 + .7 * s); horn.rotation.x = TURN * .97 * (1 - e); horn.visible = e > .04; return; } toe.rotation.set((thumb ? -.10 : .06) - q * (thumb ? .5 : .95) + s * .10, out * (.10 + 1.15 * s), 0, 'YXZ'); T.turn.setFromMatrix4(M4.makeRotationFromEuler(toe.rotation)); horn.position.set(at.x, at.y + .0012 * (1 - e), at.z + .0230 * (1 - e)); horn.rotation.x = .30 * (1 - e) + .10; horn.visible = e > .03; });
   }
 
