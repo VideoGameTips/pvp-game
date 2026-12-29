@@ -576,7 +576,7 @@ const GEN3_SUPPORT_MODEL_SKIN_IDS=new Set(['frag_tactical_quack','moon_mine_tact
 // 🗳️ SKIN VOTE (game): the once-free skins Andy brought back come from the Gen 3 case (no skin is free)
 GEN3_MODEL_SKIN_IDS.add('grenade_launcher_watermelon').add('srx_antimatter');
 for (const id of ['ak20_emoticon','ak20_hacker','grenade_launcher_hacker','paintball_blackout','pistol_blaster','pistol_hacker','pistol_stealth_cipher','revolver_sheriff','rpg_nuke','rpg_water_balloon','srx_stealth_longwatch']) GEN3_MODEL_SKIN_IDS.add(id);
-for (const id of ['combat_axe_hacker','fists_one_fist','fists_cat_claws','fists_cat_paws','fists_limitless','riot_shield_bin_lid','spear_trident']) GEN3_MELEE_MODEL_SKIN_IDS.add(id);
+for (const id of ['combat_axe_hacker','fists_one_fist','fists_cat_claws','fists_limitless','riot_shield_bin_lid','spear_trident']) GEN3_MELEE_MODEL_SKIN_IDS.add(id);
 for (const id of ['frag_hacker','grapple_fishing_rod','medkit_laptop','medkit_tablet','medkit_pizza']) GEN3_SUPPORT_MODEL_SKIN_IDS.add(id);
 const gen3ItemSkin=id=>GEN3_MELEE_MODEL_SKIN_IDS.has(id)||GEN3_SUPPORT_MODEL_SKIN_IDS.has(id);
 const GATED_MODEL_SKIN_IDS = new Set([...GEN1_GATED_MODEL_SKIN_IDS, ...GEN2_MODEL_SKIN_IDS, ...GEN3_MODEL_SKIN_IDS, ...TOWER_MODEL_SKIN_IDS, ...SEASON_MODEL_SKIN_IDS, ...PVP_SHOP_CATALOG.exclusiveSkins]);
@@ -732,10 +732,6 @@ const MELEE_MODEL_SKINS = [
   { id: 'fists_cat_claws', melee: 'fists', name: 'Cat Claws', rarity: 'legendary', raw: true,
     sw: ['#f2dfba', '#d59a86', '#2a2a2e'], build: () => buildCatClaws(),
     blurb: 'Four claws in each fist, bent like a cat\'s, that slide out of the knuckles. They do not punch, they rake. Look at them: they are sharpened on each other.',
-    equip: 'own', equipMs: 620, look: { hit: 'claws' } },
-  { id: 'fists_cat_paws', melee: 'fists', name: 'Cat Paws', rarity: 'legendary', raw: true,
-    sw: ['#e08638', '#f4eee4', '#ec8e92'], build: () => buildCatPaws(),
-    blurb: 'Two paws of a ginger cat, white socks and all. The claws come out when it matters. Look at them: they knead.',
     equip: 'own', equipMs: 620, look: { hit: 'claws' } },
   { id: 'fists_one_fist', melee: 'fists', name: 'Fist', rarity: 'lame',
     sw: ['#eac39a', '#c83a30'], build: () => buildSingleFist(),
