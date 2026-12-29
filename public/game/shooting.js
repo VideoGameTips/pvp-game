@@ -111,7 +111,8 @@ function updateMovement(dt, socialBlocked = false) {
   const crouchEdge = crouchHeld && !window._prevCrouchHeld;
   window._prevCrouchHeld = crouchHeld;
   const slideEdge = shiftEdge || (crouchEdge && dir.lengthSq() > 0.001);
-  if (slideEdge && groundedNow && dir.lengthSq() > 0.001 && !window._slideUntil && !gliding) {      // (already gliding, the same key only bends your knees: momentum.js)
+  if (slideEdge && groundedNow && dir.lengthSq() > 0.001 && !window._slideUntil && !(gliding && Math.hypot(_extVel.x, _extVel.z) > MOMENTUM.least)) {      // (gliding fast, the same key only bends your knees: momentum.js)
+    gliding = false;
     window._slideUntil = nowMs + SLIDE_MS;
     playSoundEvent('slide', { volume: 0.7, minGap: 200 });
     const stride = Math.hypot(playerVelocity.x, playerVelocity.z);
