@@ -1147,7 +1147,7 @@ function mapLadderPose(ladder) {
 function updateMapLadderMove(dt, input) {
   const ladders = MAP_LADDERS[activeMapName] || [];
   let ladder = window._mapLadder;
-  if (isDead || thornRooted() || slamState || (adminCheats.fly && currentUser?.isAdmin)
+  if (isDead || thornRooted() || slamState || (window._slideUntil && Date.now() < window._slideUntil) || (adminCheats.fly && currentUser?.isAdmin)      // (whoever slides does not take hold of a ladder)
       || Math.hypot(_extVel.x,_extVel.z) > 4 || (ladder && !ladders.includes(ladder))) {
     window._mapLadder = null; return false;
   }

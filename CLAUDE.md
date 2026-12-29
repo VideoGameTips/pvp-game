@@ -172,6 +172,7 @@ file it stands in, all of them share the same names).
 | `input.js` | keys, the crosshair, emotes, how you look at yourself, jumping |
 | `hands.js` | changing weapons, bringing one out, skins that are never still, the quick hit |
 | `kill-replay.js` | what others hold, titles for a weapon, how you died and how it is shown again |
+| `momentum.js` | gliding on when you land fast, ramps that throw you; and a slide, which only a jump ends: over edges, round crates, along walls |
 | `shooting.js` | the same game at every frame rate; shooting; slams and dashes |
 | `melee-moves.js` | the moves behind E: chains of hits, and what each kind of melee and gun ability does |
 | `beams.js` | what flies or strikes at once: javelin, railgun, Volt Arc, Mosquito, paint |

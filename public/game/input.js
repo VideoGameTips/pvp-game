@@ -231,13 +231,13 @@ function updatePlayerView(dt) {
     if (Date.now() - lastShot < 150) kickCharacter(actor);
     PLAYER_VIEW.lastShot = lastShot;
   }
-  animateCharacterMesh(actor, dt, crouch, sliding ? 1 : 0, isPlayerGrounded() ? 0 : 1, -euler.x,
+  animateCharacterMesh(actor, dt, crouch, sliding ? 1 : 0, sliding || isPlayerGrounded() ? 0 : 1, -euler.x,
     reloading && _reloadSt ? THREE.MathUtils.clamp((Date.now() - _reloadSt.start) / _reloadSt.dur, 0, 1) : -1);
   if (!PLAYER_VIEW.camera) PLAYER_VIEW.camera = new THREE.PerspectiveCamera(70, camera.aspect, camera.near, camera.far);
   const c = PLAYER_VIEW.camera;
   if (c.aspect !== camera.aspect) { c.aspect = camera.aspect; c.updateProjectionMatrix(); }
   const forward = camera.getWorldDirection(new THREE.Vector3());
-  const target = camera.position.clone().add(new THREE.Vector3(0, -.55, 0));
+  const target = camera.position.clone().add(new THREE.Vector3(0, -.55 * Math.min(1, (window._crouchEye ?? 1.65) / 1.65), 0));      // (in a slide that would be on the floor, with no room behind it)
   const offset = PLAYER_VIEW.mode === 'third'
     ? forward.clone().multiplyScalar(-3.6).add(new THREE.Vector3(Math.cos(euler.y) * .65, .9, -Math.sin(euler.y) * .65))
     : new THREE.Vector3(-Math.sin(euler.y) * 4, 1.1, -Math.cos(euler.y) * 4);
@@ -419,8 +419,7 @@ function doJump(repeat) {
     if (slidingNow && window._slideDir) {
       const t = (window._slideUntil - Date.now()) / SLIDE_MS;   // 1 -> 0
       const carry = SLIDE_JUMP_CARRY * slideEntryMomentum * (0.30 + 0.70 * Math.max(0, t));
-      _extVel.x += window._slideDir.x * carry;
-      _extVel.z += window._slideDir.z * carry;
+      const way = slideHeading(); _extVel.x += way.x * carry; _extVel.z += way.z * carry;
       window._slideUntil = 0;
       // You are 0.95 m lower than standing when you push off, so the eye has
       // that to climb before it is even level with where a normal jump
@@ -433,7 +432,7 @@ function doJump(repeat) {
       // speed into height, as if launched off it: the faster the slide and the
       // steeper the slope, the higher. Downhill, or off a ramp, nothing changes.
       const ramp = rampUnderPlayer();
-      const up = ramp ? window._slideDir.x * ramp.ux + window._slideDir.z * ramp.uz : 0;
+      const up = ramp ? way.x * ramp.ux + way.z * ramp.uz : 0;
       if (ramp && up > 0.25) {
         const h = Math.hypot(playerVelocity.x, playerVelocity.z);
         slamState.vel += Math.min(RAMP_LAUNCH_MAX, h * ramp.tan * up * 0.3);
@@ -462,7 +461,8 @@ function doJump(repeat) {
     // 🦘 Second jump. Replace vertical velocity outright instead of adding to
     // it, so the kick feels identical whether you tap it at the top of the arc
     // or halfway back down.
-    if (slamState) slamState.vel = AIR_JUMP_VEL;
+    if (window._slideUntil) leaveSlide();
+    if (slamState && !slamState.slides) slamState.vel = AIR_JUMP_VEL;
     else slamState = { vel: AIR_JUMP_VEL, type: 'jump' };
     airTime = 0;   // a double jump starts your air gravity over (it used to keep building: after 1.5 s up the pull doubles every second)
     // Spend the weapon's jump first and keep the blast one in reserve, so

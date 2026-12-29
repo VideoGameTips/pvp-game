@@ -17,7 +17,7 @@
  {"file":"melee-moves.js","what":"the moves behind E: chains of hits, and what each kind of melee and gun ability does"},
  {"file":"beams.js","what":"what flies or strikes at once: javelin, railgun, Volt Arc, Mosquito, paint"},
  {"file":"strikes.js","what":"the bow, the swing of a melee weapon, medkit, hook, satchel, pearl"},
- {"file":"momentum.js","what":"coming down fast and gliding on, slopes, flying off the top of a ramp"},
+ {"file":"momentum.js","what":"coming down fast and gliding on, slopes, flying off the top of a ramp; a slide that only a jump ends, over edges and round what is in its way"},
  {"file":"reload-kit.js","what":"how a reload, a hand on a gun and a gun's moving parts work (the reloads themselves: reloads.js)"},
  {"file":"model-skins.js","what":"skins with a model of their own, for guns, melee weapons and utilities"},
  {"file":"hits.js","what":"what a hit looks, sounds and reads like; finishers, flying numbers, training dummies"},

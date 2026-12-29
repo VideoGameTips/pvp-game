@@ -667,7 +667,7 @@ function applyBlastImpulse(pos, opts = {}) {
   let surfed = false;
   const slidingNow = !!(window._slideUntil && Date.now() < window._slideUntil && window._slideDir);
   if (slidingNow) {
-    const f = window._slideDir;
+    const f = slideHeading();
     const toBlast = { x: pos.x - feet.x, z: pos.z - feet.z };
     const ahead = toBlast.x * f.x + toBlast.z * f.z;      // >0 means it went off in front
     if (ahead > 0) {

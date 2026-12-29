@@ -10,11 +10,12 @@ function touchDown(eyeY) {
   const fell = Math.max(0, -(slamState ? slamState.vel : playerYVel)), how = slamState?.type;
   camera.position.y = eyeY;
   playerYVel = airTime = 0;
-  window._slideUntil = 0;
   landWithMomentum(fell, how);              // (what you keep of the speed you came with: momentum.js)
+  if (gliding || how === 'slam') window._slideUntil = 0; else if (window._slideUntil && fell > 6) playSoundEvent('slide', { volume: 0.45, minGap: 200 });      // (a slide goes on where it comes down)
   wallRunLand();
   window._blastCarry = false;
 }
+let slideClock = 0;              // when updateMovement last looked at the time of a slide
 let frameGap = 17;               // how long the last frame was, in ms, and a little over: see tryShoot
 function updateMovement(dt, socialBlocked = false) {
   frameGap = dt * 1000 + 2;
@@ -91,7 +92,7 @@ function updateMovement(dt, socialBlocked = false) {
   // 🛹 Slide: one press of SHIFT while moving is one 0.8 s burst; there is no sprint. The mobile button is a tap that latches `_mobileSlide`
   // (with a time) and is read once, and works without the stick held: the thumb on the stick is not the one that reaches the button.
   const shiftHeld = !!(keys['ShiftLeft'] || keys['ShiftRight']);
-  const nowMs = Date.now();
+  const nowMs = Date.now(), sinceMs = Math.max(0, Math.min(250, nowMs - (slideClock || nowMs))); slideClock = nowMs;
   const slideTap = !!window._mobileSlide && nowMs - (window._mobileSlideAt || 0) < 300;
   window._mobileSlide = false;
   const shiftEdge = (shiftHeld && !window._prevShiftHeld) || slideTap;
@@ -121,6 +122,7 @@ function updateMovement(dt, socialBlocked = false) {
     slideEntryMomentum = .28 + .72 * Math.min(1, along / runSpeed);
     window._slideDir = dir.clone();
     if (stride > .25 && along > 0) window._slideDir.addScaledVector(playerVelocity, .75 / stride).setY(0).normalize();
+    slideGoes.side = null; slideGoes.want = 0;
   } else if (shiftEdge && !groundedNow && (window._dashLeft || 0) > 0
              && grantsDash(heldItem())) {
     // 🗡️ Air dash — bladed weapons only, one per airborne stretch. Shift on the
@@ -141,6 +143,8 @@ function updateMovement(dt, socialBlocked = false) {
       playSoundEvent('footstep', { volume: 0.45, pitch: 0.8, minGap: 60 });
     }
   }
+  // Nothing in its way ends a slide, only a jump (slideOn). Off an edge or off the top of a ramp its time stands still until you are down again; what throws you (a blast, a pad) does not wait for it.
+  if (window._slideUntil && !groundedNow && !window._blastCarry && (!slamState || slamState.type === 'fall' || slamState.slides)) window._slideUntil += sinceMs;
   const sliding = window._slideUntil && nowMs < window._slideUntil;
   if (sliding) {
     // Lock direction to the slide vector + force crouch posture
@@ -189,7 +193,7 @@ function updateMovement(dt, socialBlocked = false) {
   if (_adminFly) { slamState = null; playerYVel = 0; airTime = 0; window._pvpGrounded = false; }
   if (!_adminFly && !aquatic && !slamState && !pilotedVehicle) {
     const groundEyeY = getGroundEyeY() + (window._crouchEye - PLAYER_EYE_HEIGHT);
-    const isGrounded = camera.position.y <= groundEyeY + (gliding ? 0.5 : 0.05) && playerYVel <= 0;      // (gliding you bend your knees at once: that is no fall)
+    const isGrounded = camera.position.y <= groundEyeY + (gliding ? 0.5 : sliding && groundedNow ? 1 : 0.05) && playerYVel <= 0;      // (gliding or going down into a slide you bend your knees at once: that is no fall)
     window._pvpGrounded = isGrounded;   // (the portal speed boost reads this: it ends if you are back on the ground)
     if (isGrounded) {
       wallKickUsed = false;
@@ -228,7 +232,7 @@ function updateMovement(dt, socialBlocked = false) {
     }
   }
   // Ice: blend current input direction with last frame's direction for a slide feel
-  if (typeof playerOnIce !== 'undefined' && playerOnIce()) {
+  if (typeof playerOnIce !== 'undefined' && playerOnIce() && !sliding) {      // (a slide has its direction)
     if (!window._iceDir) window._iceDir = new THREE.Vector3();
     window._iceDir.lerp(dir, easeBy(6, dt)); // very slow to change direction
     dir.copy(window._iceDir);
@@ -259,7 +263,9 @@ function updateMovement(dt, socialBlocked = false) {
   lastPlayerPos.copy(camera.position);
   const moveDist = SPEED * DEFAULT_MOVE_MULT * speedMult * joyMag * dt;
   ownRun.x = window._wallRun || !(dt > 0) ? 0 : dir.x * moveDist / dt; ownRun.z = window._wallRun || !(dt > 0) ? 0 : dir.z * moveDist / dt;
-  if (!window._wallRun) moveWithWalls(dir, moveDist);                  // (a wall run moves you itself, along the wall)
+  if (!window._wallRun) {                                              // (a wall run moves you itself, along the wall)
+    if (sliding) { slideOn(dir, moveDist); if (dt > 0) { ownRun.x = slideGoes.x * moveDist / dt; ownRun.z = slideGoes.z * moveDist / dt; } } else moveWithWalls(dir, moveDist);
+  }
   { const T = MAP_TERRAIN[activeMapName];                                  // 🌄 and on rolling ground the same way
     if (T && !_adminFly && playerYVel <= 0.01 && (!slamState || slamState.type === 'fall')) {
       const on = rampFloorAt(camera.position.x, camera.position.z, camera.position.y - (window._crouchEye || PLAYER_EYE_HEIGHT));   // (a tall ramp over the hillside wins)

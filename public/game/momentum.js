@@ -56,10 +56,53 @@ function followGround(dt, vx, vz) {
   const M = MOMENTUM, speed = Math.hypot(vx, vz), p = camera.position; if (slamState || playerYVel !== 0 || window._wallRun || !(speed > .5 && speed < 90)) { groundRise = 0; return; }      // (faster than that is no speed: put down somewhere else)
   const eye = window._crouchEye || PLAYER_EYE_HEIGHT, feet = p.y - eye, near = (x, z) => (rampFloorAt(x, z, feet) || rampFloorAt(x, z, feet - .8))?.y, here = near(p.x, p.z), ahead = near(p.x + vx / speed * M.ahead, p.z + vz / speed * M.ahead), climbs = here === undefined || ahead === undefined ? 0 : speed * (ahead - here) / M.ahead;
   if ((groundRise > 2.5 || gliding) && groundRise - GRAVITY * dt - climbs > (groundRise <= 2.5 ? M.dropLift : speed > M.fast ? M.fastLift : M.lift)) {
-    // off the top: with what you climbed, and with what a slide had more than a run
-    if (window._slideUntil) { const run = SPEED * DEFAULT_MOVE_MULT, own = Math.hypot(ownRun.x, ownRun.z), more = own > run ? 1 - run / own : 0; _extVel.x += ownRun.x * more; _extVel.z += ownRun.z * more; window._slideUntil = 0; }
-    const up = Math.max(0, groundRise); slamState = { vel: up, type: 'jump' }; airTime = 0; window._blastCarry = true; window._blastCarryGround = 0; gliding = false; groundRise = 0; if (up > 4) { playEquipSound('whoosh'); dustUnderfoot(speed, 6); } return;
+    // off the top, with what you climbed. (A slide goes on in the air: nothing of its speed is lost)
+    const slides = !!window._slideUntil;
+    const up = Math.max(0, groundRise); slamState = { vel: up, type: 'jump', slides }; airTime = 0; window._blastCarry = !slides; window._blastCarryGround = 0; gliding = false; groundRise = 0; if (up > 4) { playEquipSound('whoosh'); dustUnderfoot(speed, 6); } return;
   }
   groundRise = climbs; if (gliding && here !== undefined && feet > here) p.y = here + eye;
 }
 function bumped(vx, vz) { const h = Math.hypot(_extVel.x, _extVel.z), got = h ? (vx * _extVel.x + vz * _extVel.z) / h : 0; if (h && got < h * .6) { const k = Math.min(1, h / (Math.hypot(vx, vz) || 1)); _extVel.x = vx * k; _extVel.z = vz * k; } }
+
+// ── 🛝 A slide is not over before it is over ──
+// Once begun it lasts as long as it lasts (SLIDE_MS), and only a jump ends it. What is no higher than a step you slide up on. Off an edge you stay in it: in the air its time stands still (updateMovement), and down on the ground it goes on (touchDown).
+// Along anything higher you go with all your speed, round the nearer end of it, or to the side where your keys point, and then on, the way you were going. Out of a dead end you come sliding back.
+const slideGoes = { x: 0, z: 0, side: null, way: { x: 0, z: 0 }, from: { x: 0, z: 0 }, want: 0 };      // the way it goes just now. side: along what is in the way, as long as something is. way: where it was to go; from, want: where the last frame began, and how far it was to go
+const slideHeading = () => slideGoes.side || window._slideDir;                                        // (along a wall, not into it)
+function slideOn(way, dist) {
+  const p = camera.position, G = slideGoes; if (!(dist > 0) || thornRooted()) { G.want = 0; return; }
+  const n = Math.min(120, Math.ceil(dist / MAX_MOVE_STEP)), d = dist / n, step = (c, enough) => { const { x, y, z } = p; p.x += c.x * d; p.z += c.z * d; resolveWallCollisions(); if ((p.x - x) * c.x + (p.z - z) * c.z > d * enough) return true; p.set(x, y, z); return false; };
+  if (Math.abs(way.x - G.way.x) + Math.abs(way.z - G.way.z) > 1e-6) { G.side = null; G.want = 0; G.way.x = way.x; G.way.z = way.z; }      // (another slide, or out of a portal: what was in the way is behind you)
+  let held = G.want > .02 && Math.hypot(p.x - G.from.x, p.z - G.from.z) < G.want * .4;      // (what it tried last came to nothing, whatever the reason: so not that again)
+  G.from.x = p.x; G.from.z = p.z; G.want = dist;
+  for (let i = 0; i < n; i++) {
+    if (G.side && wayOpen(way, .6)) G.side = null;
+    if (!G.side && !held && step(way, .85)) { G.x = way.x; G.z = way.z; continue; }
+    if (G.side && !held && step(G.side, .6)) { G.x = G.side.x; G.z = G.side.z; continue; }
+    const c = held && turnFrom(G.side || way, G) || turnFrom(G.side || way, null); held = false; if (!c) return;
+    if (c.x * way.x + c.z * way.z < -.8) { way.set(c.x, 0, c.z); window._slideDir.copy(way); G.way.x = c.x; G.way.z = c.z; G.side = null; } else G.side = c;      // (nearly the way you came: that is the way now)
+    step(c, .4); G.x = c.x; G.z = c.z;
+  }
+}
+// Can you go that way for so many metres from here? (Slipping round a corner counts, being pushed aside does not.)
+function wayOpen(c, far) {
+  const p = camera.position, { x, y, z } = p, n = Math.ceil(far / .2); for (let i = 0; i < n; i++) { p.x += c.x * far / n; p.z += c.z * far / n; resolveWallCollisions(); }
+  const got = (p.x - x) * c.x + (p.z - z) * c.z; p.set(x, y, z); return got > far * .9;
+}
+// Going `head` you are stopped. The walls run with the map, or (somebody's own bricks) anyhow: which way along them loses the least? Dead against one there are two: where the keys point; else where its end is nearer; else where you look; else where there is more room.
+function turnFrom(head, not) {
+  const p = camera.position, { x, y, z } = p, ok = c => wayOpen(c, .25) && !(not && c.x * not.x + c.z * not.z > .9), of = c => c.x * head.x + c.z * head.z, V = (x, z) => ({ x, z });
+  p.x += head.x * .3; p.z += head.z * .3; resolveWallCollisions(); const dx = p.x - x, dz = p.z - z, along = Math.hypot(dx, dz); p.set(x, y, z);
+  let list = [V(1, 0), V(-1, 0), V(0, 1), V(0, -1)]; if (along > .05) list.push(V(dx / along, dz / along)); list = list.filter(ok);
+  if (!list.some(c => of(c) > -.19)) list.push(...[V(-head.z, head.x), V(head.z, -head.x)].filter(ok));
+  const floor = MAP_VOID[activeMapName] ? list.filter(c => getGroundEyeY(x + c.x * 1.6, z + c.z * 1.6) > -100) : list; if (floor.length) list = floor;      // (where the map has an edge: not over it, if there is another way)
+  list.sort((a, b) => of(b) - of(a)); if (!list.length || of(list[0]) > .12) return list[0] || null;
+  const two = list.filter(c => of(c) > -.19); if (two.length < 2) return list[0];
+  const keysTo = c => glideWish.x * c.x + glideWish.z * c.z, looksTo = c => -Math.sin(euler.y) * c.x - Math.cos(euler.y) * c.z, [a, b] = two; if (Math.abs(keysTo(a) - keysTo(b)) > .7) return keysTo(a) > keysTo(b) ? a : b;
+  const round = c => { let far = 99, room = 0; for (let s = .3; s < 6; s += .3) { p.set(x + c.x * s, y, z + c.z * s); const px = p.x, pz = p.z; resolveWallCollisions(); if (Math.hypot(p.x - px, p.z - pz) > .05) break; room = s; if (wayOpen(head, .4)) { far = s; break; } } p.set(x, y, z); return { far, room }; }, A = round(a), B = round(b);
+  if (A.far !== B.far) return A.far < B.far ? a : b; if (Math.abs(looksTo(a) - looksTo(b)) > .16) return looksTo(a) > looksTo(b) ? a : b; return B.room > A.room ? b : a;
+}
+// A jump in the air ends it as well: what it had more than a run goes with you.
+function leaveSlide() {
+  const run = SPEED * DEFAULT_MOVE_MULT, own = Math.hypot(ownRun.x, ownRun.z), more = own > run ? 1 - run / own : 0; _extVel.x += ownRun.x * more; _extVel.z += ownRun.z * more; window._slideUntil = 0; window._blastCarry = true; window._blastCarryGround = 0;
+}
