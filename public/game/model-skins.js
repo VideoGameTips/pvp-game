@@ -576,7 +576,7 @@ const GEN3_SUPPORT_MODEL_SKIN_IDS=new Set(['frag_tactical_quack','moon_mine_tact
 // 🗳️ SKIN VOTE (game): the once-free skins Andy brought back come from the Gen 3 case (no skin is free)
 GEN3_MODEL_SKIN_IDS.add('grenade_launcher_watermelon').add('srx_antimatter');
 for (const id of ['ak20_emoticon','ak20_hacker','grenade_launcher_hacker','paintball_blackout','pistol_blaster','pistol_hacker','pistol_stealth_cipher','revolver_sheriff','rpg_nuke','rpg_water_balloon','srx_stealth_longwatch']) GEN3_MODEL_SKIN_IDS.add(id);
-for (const id of ['combat_axe_hacker','fists_one_fist','fists_limitless','riot_shield_bin_lid','spear_trident']) GEN3_MELEE_MODEL_SKIN_IDS.add(id);
+for (const id of ['combat_axe_hacker','fists_one_fist','fists_cat_claws','fists_limitless','riot_shield_bin_lid','spear_trident']) GEN3_MELEE_MODEL_SKIN_IDS.add(id);
 for (const id of ['frag_hacker','grapple_fishing_rod','medkit_laptop','medkit_tablet','medkit_pizza']) GEN3_SUPPORT_MODEL_SKIN_IDS.add(id);
 const gen3ItemSkin=id=>GEN3_MELEE_MODEL_SKIN_IDS.has(id)||GEN3_SUPPORT_MODEL_SKIN_IDS.has(id);
 const GATED_MODEL_SKIN_IDS = new Set([...GEN1_GATED_MODEL_SKIN_IDS, ...GEN2_MODEL_SKIN_IDS, ...GEN3_MODEL_SKIN_IDS, ...TOWER_MODEL_SKIN_IDS, ...SEASON_MODEL_SKIN_IDS, ...PVP_SHOP_CATALOG.exclusiveSkins]);
@@ -729,13 +729,17 @@ const MELEE_MODEL_SKINS = [
   { id: 'spear_trident', melee: 'spear', name: 'Trident', rarity: 'good',
     sw: ['#d4a935', '#1f9fae'], build: () => buildTrident(),
     blurb: 'A real trident: a long centre point and two curved prongs with barbs. Slightly damp. Thrown, it stays a trident, in the air and where it lands.' },
+  { id: 'fists_cat_claws', melee: 'fists', name: 'Cat Claws', rarity: 'legendary', raw: true,
+    sw: ['#f2dfba', '#d59a86', '#2a2a2e'], build: () => buildCatClaws(),
+    blurb: 'Four claws in each fist, bent like a cat\'s, that slide out of the knuckles. They do not punch, they rake. Look at them: they are sharpened on each other.',
+    equip: 'own', equipMs: 620, look: { hit: 'claws' } },
   { id: 'fists_one_fist', melee: 'fists', name: 'Fist', rarity: 'lame',
     sw: ['#eac39a', '#c83a30'], build: () => buildSingleFist(),
     blurb: 'The normal fist, but only the one. The other one stayed home.' },
   { id: 'knife_butterfly', melee: 'knife', name: 'Butterfly Knife', rarity: 'rare',
     sw: ['#15181e', '#1546e6', '#aeb6c0'], build: () => buildButterflyKnife(),
     blurb: 'A real balisong: two handles on two pins, and a hand that lets go of them and catches them again. After every cut it goes round, up into the air, and home. Look at it for all it can do.',
-    equip: 'balisong', equipMs: 920 },
+    equip: 'own', equipMs: 920 },
   { id: 'katana_laser', melee: 'katana', name: 'Laser Katana', rarity: 'rare',
     sw: ['#16181e', '#ff3ac8'], build: () => buildLaserKatana(),
     blurb: 'Drawn, the blade runs out of the hilt and hums.',

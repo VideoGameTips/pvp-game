@@ -621,7 +621,7 @@ function wallRunRoll() {                                       // the view rolls
 }
 
 function isPlayerGrounded() {
-  return playerFeetY() <= getGroundEyeY() - PLAYER_EYE_HEIGHT + 0.04 &&
+  return playerFeetY() <= getGroundEyeY() - PLAYER_EYE_HEIGHT + (gliding ? 0.3 : 0.04) &&          // (gliding, your knees bend at once: momentum.js)
     playerYVel <= 0 && (!slamState || slamState.vel <= 0);
 }
 

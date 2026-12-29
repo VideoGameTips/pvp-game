@@ -8500,7 +8500,6 @@
    "swingMs": 520,
    "swingsPerSec": 1.923,
    "dps": 96.154,
-   "speedMult": 1,
    "ability": {
     "name": "Crowd Clear",
     "desc": "Forward charge · rising swing · 100 dmg · massive knockback",
@@ -8521,7 +8520,6 @@
    "swingMs": 620,
    "swingsPerSec": 1.613,
    "dps": 72.581,
-   "speedMult": 1,
    "ability": {
     "name": "Lunge",
     "desc": "Dash forward · hit all in path",
@@ -8542,7 +8540,6 @@
    "swingMs": 900,
    "swingsPerSec": 1.111,
    "dps": 111.111,
-   "speedMult": 1,
    "ability": {
     "name": "Pan Clang",
     "desc": "AOE clang · 3 m · 28 dmg · pop-up",
@@ -8563,7 +8560,6 @@
    "swingMs": 900,
    "swingsPerSec": 1.111,
    "dps": 77.778,
-   "speedMult": 1,
    "ability": {
     "name": "Ground Slam",
     "desc": "Leap 10 m up · hang · slam down · AOE 4m · about 120 dmg from the top (80 from 5.7 m)",
@@ -8584,7 +8580,6 @@
    "swingMs": 760,
    "swingsPerSec": 1.316,
    "dps": 65.789,
-   "speedMult": 1,
    "ability": {
     "name": "Throw Spear",
     "desc": "Hurl a spear · 85 dmg · 5 a life · each one stays where it lands and blocks the way",
@@ -8605,7 +8600,6 @@
    "swingMs": 480,
    "swingsPerSec": 2.083,
    "dps": 135.417,
-   "speedMult": 1,
    "ability": {
     "name": "Deflect",
     "desc": "1s · reflect bullets · every hit blocked adds 0.1s",
@@ -8626,7 +8620,6 @@
    "swingMs": 300,
    "swingsPerSec": 3.333,
    "dps": 93.333,
-   "speedMult": 1,
    "ability": {
     "name": "Eat It",
     "desc": "Munch the baguette · restore 40 HP",
@@ -8643,11 +8636,10 @@
    "price": 350,
    "tier": "normal",
    "damage": 80,
-   "reachM": 1.6,
+   "reachM": 4,
    "swingMs": 380,
    "swingsPerSec": 2.632,
    "dps": 210.526,
-   "speedMult": 2,
    "ability": {
     "name": "Backstab",
     "desc": "In the back: out at once, several at a time · elsewhere: a normal blow",
@@ -8668,7 +8660,6 @@
    "swingMs": 150,
    "swingsPerSec": 6.667,
    "dps": 300,
-   "speedMult": 1,
    "ability": {
     "name": "Rev Up",
     "desc": "HOLD E · +50% movement speed · 2.5× auto-swings · burns fuel",
@@ -8687,7 +8678,6 @@
    "swingMs": 420,
    "swingsPerSec": 2.381,
    "dps": 171.429,
-   "speedMult": 1,
    "ability": {
     "name": "Parry",
     "desc": "1.5s · absorb all incoming bullets · DOUBLE JUMP",
@@ -8708,7 +8698,6 @@
    "swingMs": 700,
    "swingsPerSec": 1.429,
    "dps": 25.714,
-   "speedMult": 1,
    "ability": {
     "name": "Shield Charge",
     "desc": "Charge forward · ram enemies · 60 dmg",
@@ -8727,7 +8716,6 @@
    "swingMs": 220,
    "swingsPerSec": 4.545,
    "dps": 90.909,
-   "speedMult": 1,
    "ability": {
     "name": "Spin Mode",
     "desc": "3s · auto-damage nearby foes · 180 dmg/s",
@@ -8746,7 +8734,6 @@
    "swingMs": 320,
    "swingsPerSec": 3.125,
    "dps": 100,
-   "speedMult": 1,
    "ability": {
     "name": "Vault Pry",
     "desc": "Movement only · vault forward and up",
@@ -8765,7 +8752,6 @@
    "swingMs": 950,
    "swingsPerSec": 1.053,
    "dps": 89.474,
-   "speedMult": 1,
    "ability": {
     "name": "Hellfire Swing",
     "desc": "AOE flame swing · 4 m · 90 dmg + burn",
@@ -8784,7 +8770,6 @@
    "swingMs": 180,
    "swingsPerSec": 5.556,
    "dps": 122.222,
-   "speedMult": 1.7,
    "ability": {
     "name": "Combo Frenzy",
     "desc": "2 s · ×2 swing speed · ×1.5 dmg",
@@ -8803,7 +8788,6 @@
    "swingMs": 600,
    "swingsPerSec": 1.667,
    "dps": 30,
-   "speedMult": 1,
    "ability": {
     "name": "Gust Hop",
     "desc": "Movement only · floaty hop + side drift",
@@ -8822,7 +8806,6 @@
    "swingMs": 500,
    "swingsPerSec": 2,
    "dps": 60,
-   "speedMult": 1,
    "ability": {
     "name": "Loop the World",
     "desc": "3 m spin · auto-hit nearby foes · 150 dmg/s",
@@ -8843,7 +8826,6 @@
    "swingMs": 820,
    "swingsPerSec": 1.22,
    "dps": 95.122,
-   "speedMult": 1,
    "ability": {
     "name": "Whirlwind",
     "desc": "Spin 720° and dash 10 m · hits everyone around you · 85 dmg",
@@ -8862,7 +8844,6 @@
    "swingMs": 300,
    "swingsPerSec": 3.333,
    "dps": 106.667,
-   "speedMult": 1,
    "ability": {
     "name": "Static Burst",
     "desc": "AOE zap · 3.4 m · 30 dmg · pop-up",
@@ -8881,7 +8862,6 @@
    "swingMs": 700,
    "swingsPerSec": 1.429,
    "dps": 135.714,
-   "speedMult": 1,
    "ability": {
     "name": "Earthquake",
     "desc": "Knock down all enemies in 6 m · 120 dmg",
@@ -8900,7 +8880,6 @@
    "swingMs": 480,
    "swingsPerSec": 2.083,
    "dps": 108.333,
-   "speedMult": 1,
    "ability": {
     "name": "Blood Frenzy",
     "desc": "4 s · double lifesteal (40/hit)",
@@ -8921,7 +8900,6 @@
    "swingMs": 333.3333333333333,
    "swingsPerSec": 3,
    "dps": 150,
-   "speedMult": 1.6,
    "ability": {
     "name": "Uppercut",
     "desc": "Rising punch · launches you up · 50 dmg and a pop-up if it lands",
@@ -8940,7 +8918,6 @@
    "swingMs": 380,
    "swingsPerSec": 2.632,
    "dps": 236.842,
-   "speedMult": 1.4,
    "ability": {
     "name": "Ghost Dash",
     "desc": "Dash 7 m through enemies · 110 dmg",
@@ -8959,7 +8936,6 @@
    "swingMs": 700,
    "swingsPerSec": 1.429,
    "dps": 157.143,
-   "speedMult": 1,
    "ability": {
     "name": "Singularity Slam",
     "desc": "Slam · 6 m AOE · 130 dmg · huge launch",
@@ -8978,7 +8954,6 @@
    "swingMs": 420,
    "swingsPerSec": 2.381,
    "dps": 119.048,
-   "speedMult": 1,
    "ability": {
     "name": "Thunder Lash",
     "desc": "3 s spin · chain electric hits",
@@ -8999,7 +8974,6 @@
    "swingMs": 560,
    "swingsPerSec": 1.786,
    "dps": 103.571,
-   "speedMult": 1.35,
    "ability": {
     "name": "Reap Dash",
     "desc": "Movement dash · twice as far · goes where you aim, up included",
@@ -9020,7 +8994,6 @@
    "swingMs": 1100,
    "swingsPerSec": 0.909,
    "dps": 77.273,
-   "speedMult": 1.1,
    "ability": {
     "name": "Meteor Hammer",
     "desc": "Fling the weight 12 m: hit a person and they are reeled in (60 dmg); hit a surface and the chain hauls you there",
@@ -9041,7 +9014,6 @@
    "swingMs": 420,
    "swingsPerSec": 2.381,
    "dps": 95.238,
-   "speedMult": 1.1,
    "ability": {
     "name": "Brick Wall",
     "desc": "Throw up a line of bricks in front of you: cover, something to climb on, a blocked doorway, an escape",

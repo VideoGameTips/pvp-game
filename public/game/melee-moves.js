@@ -7,7 +7,7 @@
 // A press that comes while a step is still playing is remembered and fires the moment the step lets go (no mashing needed).
 // ══════════════════════════════════════════════════════════════════════════
 let meleeCombo = null;      // { itemId, step, lockUntil, windowUntil, final, queued, anim, hangUntil, epoch }
-function comboAnim(kind, ms) { if (meleeCombo) meleeCombo.anim = { kind, t: 0, ms: Math.max(0.1, ms / 1000) }; }
+function comboAnim(kind, ms) { if (meleeCombo) { meleeCombo.anim = { kind, t: 0, ms: Math.max(0.1, ms / 1000) }; meleeModels[selectedMeleeIdx]?._comboFrame?.(kind, 0); } }
 function comboRestModel() {
   const m = (selectedMeleeIdx !== null && selectedMeleeIdx >= 0) ? meleeModels[selectedMeleeIdx] : null;
   if (m && !meleeSlam && !meleeDash) restMeleeModel(m);
@@ -322,6 +322,7 @@ function poseMeleeComboAnim() {
   const m = (activeSlot === 'melee' && selectedMeleeIdx !== null && selectedMeleeIdx >= 0) ? meleeModels[selectedMeleeIdx] : null;
   if (!a || !m) return;
   const p = Math.min(1, a.t / a.ms), R = MELEE_REST_POS;
+  if (m._comboFrame) { m._comboFrame(a.kind, p); return; }              // (both hands do it, each in its own way: cat-claws.js)
   let px = 0, py = 0, pz = 0, rx = 0, ry = 0, rz = 0;
   m.rotation.order = 'YXZ';
   if (a.kind === 'spin') {                     // the weapon circles you once, blade out, like the axe's whirlwind
@@ -362,7 +363,7 @@ const MELEE_ABILITIES = {
     _fovPunch = Math.max(_fovPunch, 4);
     doMeleeMovementAbility(item, ab);
   },
-  melee_uppercut(item, ab, now) { playAbilitySwing(item); doUppercutAbility(item, ab, now); },
+  melee_uppercut(item, ab, now) { playAbilitySwing(item, 'upper'); doUppercutAbility(item, ab, now); },
   melee_pulse(item, ab, now) { playAbilitySwing(item); doMeleePulseAbility(item, ab, now); },
   melee_slam(item, ab) { startMeleeSlam(item, ab); },
   melee_throw: throwMeleeWeapon,

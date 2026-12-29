@@ -451,6 +451,7 @@ function doJump(repeat) {
     }
     // A light weapon buys one extra jump in the air. Charge it here, on the
     // jump itself, so walking off a ledge doesn't hand you a free one.
+    if (gliding && groundRise > 0) slamState.vel += groundRise * .5;      // (uphill, some of the climb goes into it)
     window._airJumpsLeft = loadoutAirJumps();
     window._blastJumpsLeft = 0;
     window._climbArmed = true;

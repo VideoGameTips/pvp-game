@@ -7,10 +7,11 @@ function easeBy(rate, dt) { return rate >= 60 ? 1 : 1 - Math.pow(1 - rate / 60, 
 function fallStep(was, now, dt) { return now * dt + (was - now) * (dt - 1 / 60) / 2; }
 // Out of the air and onto the floor: the fall is over, and so is a slide or most of a shove that carried you here.
 function touchDown(eyeY) {
+  const fell = Math.max(0, -(slamState ? slamState.vel : playerYVel)), how = slamState?.type;
   camera.position.y = eyeY;
   playerYVel = airTime = 0;
   window._slideUntil = 0;
-  _extVel.x *= 0.2; _extVel.z *= 0.2;
+  landWithMomentum(fell, how);              // (what you keep of the speed you came with: momentum.js)
   wallRunLand();
   window._blastCarry = false;
 }
@@ -62,6 +63,8 @@ function updateMovement(dt, socialBlocked = false) {
   if (keys['KeyA'] || joyDir.x < -0.15) dir.sub(right);
   if (keys['KeyD'] || joyDir.x >  0.15) dir.add(right);
   if (dir.lengthSq()>0) dir.normalize();
+  glideWish.x = dir.x; glideWish.z = dir.z;
+  const startX = camera.position.x, startZ = camera.position.z;
   // Remember where the stick last pointed, so a SLIDE tap a moment after letting go still knows where to go.
   if (joyActive && dir.lengthSq() > 0) window._joyRecent = { x: joyDir.x, y: joyDir.y, t: Date.now() };
   if (updateMapLadderMove(dt,dir) || modeRules().moves?.(dt, dir)) return;      // (moves: parkour.js has some of its own)
@@ -108,7 +111,8 @@ function updateMovement(dt, socialBlocked = false) {
   const crouchEdge = crouchHeld && !window._prevCrouchHeld;
   window._prevCrouchHeld = crouchHeld;
   const slideEdge = shiftEdge || (crouchEdge && dir.lengthSq() > 0.001);
-  if (slideEdge && groundedNow && dir.lengthSq() > 0.001 && !window._slideUntil) {
+  if (slideEdge && groundedNow && dir.lengthSq() > 0.001 && !window._slideUntil && !(gliding && Math.hypot(_extVel.x, _extVel.z) > MOMENTUM.least)) {      // (gliding fast, the same key only bends your knees: momentum.js)
+    gliding = false;
     window._slideUntil = nowMs + SLIDE_MS;
     playSoundEvent('slide', { volume: 0.7, minGap: 200 });
     const stride = Math.hypot(playerVelocity.x, playerVelocity.z);
@@ -174,9 +178,9 @@ function updateMovement(dt, socialBlocked = false) {
   // Drop the camera when crouching / sliding (eased)
   if (!window._crouchEye) window._crouchEye = PLAYER_EYE_HEIGHT;
   // Slide drops the eye to 0.70 m so the view clearly dips below normal
-  const targetEye = Math.min(playerBodyScale * (sliding ? 0.70 : (crouchHeld ? 1.10 : 1.65)), playerHeadroomEye());   // (no standing up into a ceiling)
+  const targetEye = Math.min(playerBodyScale * (sliding ? 0.70 : gliding ? (crouchHeld || shiftHeld ? 0.75 : 1.42) : (crouchHeld ? 1.10 : 1.65)), playerHeadroomEye());   // (no standing up into a ceiling)
   // Slide transitions faster (~25/sec rate) so the drop is snappy at start of slide
-  const easeRate = sliding ? 25 : 12;
+  const easeRate = sliding || gliding ? 25 : 12;
   window._crouchEye += (targetEye - window._crouchEye) * easeBy(easeRate, dt);
   // 🦘 Jump physics — Space (or mobile button). Skip in slam/heli/mortar states.
   // ✨ Some weapons grant a mid-air double jump (sci-fi / gravity / jedi).
@@ -185,7 +189,7 @@ function updateMovement(dt, socialBlocked = false) {
   if (_adminFly) { slamState = null; playerYVel = 0; airTime = 0; window._pvpGrounded = false; }
   if (!_adminFly && !aquatic && !slamState && !pilotedVehicle) {
     const groundEyeY = getGroundEyeY() + (window._crouchEye - PLAYER_EYE_HEIGHT);
-    const isGrounded = camera.position.y <= groundEyeY + 0.05 && playerYVel <= 0;
+    const isGrounded = camera.position.y <= groundEyeY + (gliding ? 0.5 : 0.05) && playerYVel <= 0;      // (gliding you bend your knees at once: that is no fall)
     window._pvpGrounded = isGrounded;   // (the portal speed boost reads this: it ends if you are back on the ground)
     if (isGrounded) {
       wallKickUsed = false;
@@ -254,6 +258,7 @@ function updateMovement(dt, socialBlocked = false) {
   spot.x = camera.position.x; spot.z = camera.position.z; spot.t = Date.now(); playerPosHistory.push(spot);
   lastPlayerPos.copy(camera.position);
   const moveDist = SPEED * DEFAULT_MOVE_MULT * speedMult * joyMag * dt;
+  ownRun.x = window._wallRun || !(dt > 0) ? 0 : dir.x * moveDist / dt; ownRun.z = window._wallRun || !(dt > 0) ? 0 : dir.z * moveDist / dt;
   if (!window._wallRun) moveWithWalls(dir, moveDist);                  // (a wall run moves you itself, along the wall)
   { const T = MAP_TERRAIN[activeMapName];                                  // 🌄 and on rolling ground the same way
     if (T && !_adminFly && playerYVel <= 0.01 && (!slamState || slamState.type === 'fall')) {
@@ -372,13 +377,13 @@ function updateMovement(dt, socialBlocked = false) {
     // slammed *against* the geometry instead of through it.
     const speed = Math.hypot(_extVel.x, _extVel.z);
     // The shove dies away as it goes, so a long frame carries you less far than its length says (one at 60 fps is the measure).
-    const span = window._blastCarry ? dt : (1 - Math.pow(BLAST_DECAY, dt)) / (1 - Math.pow(BLAST_DECAY, 1 / 60)) / 60;
+    const span = window._blastCarry || gliding ? dt : (1 - Math.pow(BLAST_DECAY, dt)) / (1 - Math.pow(BLAST_DECAY, 1 / 60)) / 60;
     const steps = Math.min(16, Math.max(1, Math.ceil(speed * span / 0.35)));
-    const sdt = span / steps;
+    const sdt = span / steps, fromX = camera.position.x, fromZ = camera.position.z;
     for (let i = 0; i < steps; i++) {
       camera.position.x += _extVel.x * sdt;
       camera.position.z += _extVel.z * sdt;
-      if (window._blastCarry) {
+      if (window._blastCarry || gliding) {
         // A blast flight has no drag, so it would carry you clean out of the arena and
         // into the ring-out. The edge of the map stops you instead, and you drop from there.
         const bb = getMapBoundsRect(), mx = bb.halfX - PLAYER_RADIUS, mz = bb.halfZ - PLAYER_RADIUS;
@@ -397,15 +402,17 @@ function updateMovement(dt, socialBlocked = false) {
       window._blastCarryGround = onGroundNow ? (window._blastCarryGround || 0) + dt : 0;
       if (window._blastCarryGround > 0.25) window._blastCarry = false;
     }
-    if (!window._blastCarry) {
+    if (gliding && span > 0) { resolveWallCollisions(); bumped((camera.position.x - fromX) / span, (camera.position.z - fromZ) / span); }
+    if (!window._blastCarry && !glideOn(dt)) {
       const keep = Math.pow(BLAST_DECAY, dt);
       _extVel.x *= keep; _extVel.z *= keep;
     }
   } else {
-    _extVel.x = 0; _extVel.z = 0; window._blastCarry = false;
+    _extVel.x = 0; _extVel.z = 0; window._blastCarry = false; gliding = false;
   }
 
   resolveWallCollisions();
+  if (dt > 0 && !aquatic && !_adminFly && !pilotedVehicle) followGround(dt, (camera.position.x - startX) / dt, (camera.position.z - startZ) / dt);
   if (isOutOfBoundsXZ(camera.position.x, camera.position.z) || isPlayerFallenOff()) {
     killLocalOutOfBounds(window._lastAirBlastBy || null);
     return;
@@ -917,6 +924,7 @@ function updateMeleeSlam(dt) {
 function poseMeleeSlam() {
   const s = meleeSlam;
   if (!s) return;
+  if (s.model._slamFrame) { s.model._slamFrame(s.phase, s.t); return; }
   const ease = _easeK;
   const HI = { py: 0.16, pz: -0.10, rx: 1.38 }, LO = { py: -0.22, pz: -0.38, rx: -0.95 };
   let py = 0, pz = 0, rx = 0;
@@ -1254,10 +1262,11 @@ function updateChainsawFuel(dt) {
 
 // Plays the item's own swing animation (the one tryMelee runs) without a hit test: an ability that should LOOK like
 // something being swung -- Pan Clang, Homerun, Bonk, the cane's Yank, a knife's Backstab -- and had no animation.
-function playAbilitySwing(item) {
+function playAbilitySwing(item, as) {                        // as: the name of the blow, for hands that have a move of their own for it (cat-claws.js)
   if (activeSlot !== 'melee' || selectedMeleeIdx === null || batCrowdCharge || meleeSlam || meleeDash) return;
   const model = meleeModels[selectedMeleeIdx];
   if (!model || !model.visible) return;
   beginSwingAnim(model, MELEE_SWING[_meleeSwingId(selectedMeleeIdx)], item.cooldown, 0.7, 460);
+  if (as && model._comboFrame) { model._swingAs = as; meleeSwingDur = 400; model._comboFrame(as, 0); }
 }
 

@@ -741,6 +741,7 @@ function armRemoteMesh(mesh, weaponId, skinId) {
   // Re-sending the same weapon is common (a reconnect replays it), and tearing
   // the prop down to build an identical one is pure churn.
   if (mesh._gun && mesh._gunId === weaponId && (mesh._gunSkin || null) === skinId && mesh._gunWrap === wrap.id) return;
+  if (mesh._gun?._pair) { mesh._gun._pair.removeFromParent(); mesh._rig.gripR.rotation.set(...HOLDS.long.ready.grip); }
   if (mesh._gun) { mesh._gun.removeFromParent(); disposeBody(mesh._gun); mesh._gun = mesh._gunId = mesh._gunSkin = mesh._gunWrap = null; }
   if (mesh._pack) wearFlamePack(mesh, false);
   if (mesh._rig) mesh._rig.holdsGun = false;
@@ -750,6 +751,9 @@ function armRemoteMesh(mesh, weaponId, skinId) {
   gun.rotation.y = Math.PI;
   (mesh._rig?.gripR || mesh).add(gun);
   mesh._gun = gun; mesh._gunId = weaponId; mesh._gunSkin = skinId; mesh._gunWrap = wrap.id;
+  if (gun.userData.pair && mesh._rig) {                        // one on each hand, along the arm: the other is its mirror image
+    const other = gun._pair = new THREE.Object3D(), r = mesh._rig; other.add(gun.clone()); other.scale.x = -1; other.rotation.x = Math.PI / 2; r.handL.add(other); r.gripR.rotation.set(Math.PI / 2, 0, 0);
+  }
   if (weaponId === 'flamethrower' && !skinId) { try { wearFlamePack(mesh, true); } catch (e) { console.warn('[flame pack]', e); } }   // the tanks on their back
   if (mesh._rig) { mesh._rig.holdsGun = true; try { mesh._rig.carry = handsNeeded(weaponId); } catch (e) { mesh._rig.carry = 'two'; } holdWeapon(mesh, gun); }
 }

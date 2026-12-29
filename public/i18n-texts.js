@@ -433,6 +433,7 @@ I18N.add({
   "Twin steel jaws on a motorized hinge. The teeth race during Rev Up, and the jaws bite down on contact.": "两片钢嘴，装在电动铰链上。加速时牙齿飞转，碰到就咬下去。",
   "Four forging blocks around a molten core. Wind up, lock the head, and strike. Inspect to reforge it one block at a time.": "四块锻铁围着熔化的核心。举起，锁住锤头，砸下。检视时一块一块重新锻造。",
   "Galvanised, dented, and legally a shield.": "镀锌的，凹了好几处，按规定算是一面盾。",
+  "Four claws in each fist, bent like a cat's, that slide out of the knuckles. They do not punch, they rake. Look at them: they are sharpened on each other.": "每个拳头四根爪子，弯弯的，和猫的一样，从指节里滑出来。不是打，是挠。检视一下：两只手的爪子会互相磨。",
   "Blue in the right hand, red in the left. Inspect them. Then inspect them again.": "蓝的在右手，红的在左手。检视一下。再检视一下。",
   "Drawn, both knives are flipped up and caught, one in each hand. It was a weapon of its own once.": "拿出来时，两把刀往上一抛，一手接一把。它以前是单独一把武器。",
   "The inverted crown folds into a single point on a thrust and lifts off the shaft during inspect.": "倒过来的皇冠，刺出去时合成一个尖，检视时从杆子上飘起来。",

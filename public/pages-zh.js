@@ -9,7 +9,7 @@ I18N.add({
   'To kill (body / head)': '几发打倒（身 / 头）', 'Scatter °': '散开 °', 'Kick °': '上跳 °', 'Climb': '越打越跳', 'Screen kick': '画面震动', 'semi-auto': '点一下一发', 'none': '没有', 'primary': '主武器', 'secondary': '副武器',
   'full to {n} m, {p}% by {m} m': '{n} 米内满，到 {m} 米剩 {p}%', 'full to {n} m': '{n} 米内满', '{p}% by {n} m': '到 {n} 米剩 {p}%', '{n} weapons': '{n} 把武器',
   'How hard a swing hits, how far it reaches and how fast it is. Every one has something special on E.': '挥一下多少伤害、够得着多远、挥得多快。每一样按 E 都有特别的招数。',
-  'Swing damage': '一下伤害', 'Move speed': '移动速度', 'Ability on E': '按 E 的招数', '· {n} s cooldown': '· 冷却 {n} 秒',
+  'Swing damage': '一下伤害', 'Ability on E': '按 E 的招数', '· {n} s cooldown': '· 冷却 {n} 秒',
   'damage': '伤害', 'range': '距离', 'Damage per hit': '一发伤害', '{n} × {m} pellets': '{n} × {m} 颗', 'Damage per shot (all pellets)': '一枪伤害（全部打中）', 'Head damage': '打头伤害', 'Shots to kill, body / head ({n} HP)': '几发打倒，身 / 头（{n} 血）', 'Time to kill on the body (up close)': '近处打倒要多久', 'Damage per second (if all hit)': '每秒伤害（全打中）',
   'Speed & ammo': '速度和弹药', 'Fire rate': '射速', '{n} shots/s (one every {m} ms)': '每秒 {n} 发', 'Firing': '怎么开火', 'full-auto (hold the trigger)': '按住连发', 'semi-auto (one per click)': '点一下打一发', 'Magazine / reserve': '弹匣 / 备弹', 'no reload': '不用换弹', 'Reload': '换弹',
   'Time to empty a magazine': '多久打空一个弹匣', 'Body damage per magazine (before falloff)': '一个弹匣的总伤害', 'Base bullet speed': '子弹基本速度', 'In-game projectile speed': '实际飞行速度', '{n} studs/s': '每秒 {n} 格', 'Aim-down-sights zoom': '瞄准时的视野',

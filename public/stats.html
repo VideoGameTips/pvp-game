@@ -201,11 +201,11 @@
     var rows = D.melees.filter(function (m) { return state.arch || !m.archived; }).map(function (m) {
       var ab = m.ability, steps = ab && ab.steps ? ab.steps.map(function (s) { return esc(s.name) + (s.damage != null ? ' <span class="dim">(' + s.damage + (s.note ? '+' : '') + ')</span>' : ''); }).join(' → ') : '';
       return '<tr><td><b>' + esc(m.name) + '</b>' + (m.archived ? ' <span class="pill">no longer in the game</span>' : '') + '<span class="sub">' + esc(m.type) + '</span></td>' +
-        '<td>' + n(m.damage, 0) + '</td><td>' + n(m.reachM, 1) + ' m</td><td>' + n(m.swingsPerSec, 1) + '</td><td>' + n(m.dps, 0) + '</td><td>' + n(m.speedMult, 2) + '×</td>' +
+        '<td>' + n(m.damage, 0) + '</td><td>' + n(m.reachM, 1) + ' m</td><td>' + n(m.swingsPerSec, 1) + '</td><td>' + n(m.dps, 0) + '</td>' +
         '<td style="text-align:left;white-space:normal;min-width:260px">' + (ab ? '<b data-i18n-as="ability">' + esc(ab.name) + '</b> <span class="dim">· ' + n(ab.cooldownSec, 1) + ' s cooldown</span>' + (steps ? '<span class="sub">' + steps + '</span>' : '<span class="sub">' + esc(ab.desc) + '</span>') : '<span class="dim">no ability</span>') +
         (m.defaultAbility ? '<span class="sub">Default mode: <b>' + esc(m.defaultAbility.name) + '</b> · ' + esc(m.defaultAbility.desc) + '</span>' : '') + '</td></tr>';
     }).join('');
-    document.getElementById('melees').innerHTML = '<thead><tr><th>Weapon</th><th>Swing damage</th><th>Reach</th><th>Swings a second</th><th>Damage a second</th><th>Move speed</th><th style="text-align:left">Ability on E</th></tr></thead><tbody>' + rows + '</tbody>';
+    document.getElementById('melees').innerHTML = '<thead><tr><th>Weapon</th><th>Swing damage</th><th>Reach</th><th>Swings a second</th><th>Damage a second</th><th style="text-align:left">Ability on E</th></tr></thead><tbody>' + rows + '</tbody>';
   }
   function renderTypes() {
     var types = ['All'].concat(Array.from(new Set(D.guns.filter(function (g) { return state.arch || !g.archived; }).map(function (g) { return g.type; }))).sort());

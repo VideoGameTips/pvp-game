@@ -506,7 +506,7 @@ function tryMelee() {
   const late = now - lastMelee - effectiveCooldown;
   if (late < 0 || askedStab(now)) return;
   lastMelee = (shooting || revving) && late <= frameGap ? now - late : now;      // (held down, it keeps time whatever the frame rate: see tryShoot)
-  if ((item.baseId || item.id) === 'knife' && isKnifeBackstabTarget(meleeTarget(item.range)?.mesh)) { startBackstab(item, now, true); return; }      // a back before you: stab it
+  if ((item.baseId || item.id) === 'knife' && isKnifeBackstabTarget(meleeTarget(item)?.mesh)) { startBackstab(item, now, true); return; }      // a back before you: stab it
   window.PVP_BLACKOUT?.slash(item.baseId||item.id);
   // The sound follows the base weapon, not the skin (whose id equippedMeleeItem() hands back): a skin is a new coat of paint, and a chainsaw
   // painted as pruning shears still sounds like a chainsaw.
@@ -551,8 +551,8 @@ function tryMelee() {
 }
 
 // Who a swing lands on: of everybody within its reach, in front of you, on your storey and not behind a wall, the one nearest the crosshair.
-const meleeTarget = range => meleeFoes(range)[0] || null;
-function meleeFoes(range) {
+const meleeTarget = item => meleeFoes(item)[0] || null;
+function meleeFoes({ range, arc = .55, high = 1 }) {          // arc: how far to the side of the crosshair (a cosine); high: how much air there may be between you, up or down
   const me = camera.position, forward = new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion).normalize(), found = [];
   for (const pid in remoteMeshes) {
     const mesh = remoteMeshes[pid], size = mesh._bodyScale || 1;
@@ -560,9 +560,9 @@ function meleeFoes(range) {
     const dir = mesh.position.clone().sub(me).setY(0), dist = dir.length();
     if (dist > range + (size - 1) * 0.7 * (mesh._hitMul || 1)) continue;
     const under = me.y - 1.65 - (mesh.position.y + 1.8 * size), over = mesh.position.y - (me.y + 0.15);   // the gap between your feet and their head, their feet and yours
-    if (under > 1 || over > 1) continue;
+    if (under > high || over > high) continue;
     const dot = dist < 0.05 ? 1 : forward.dot(dir.divideScalar(dist));
-    if (dot < .55 || !canSeeBody(mesh)) continue;
+    if (dot < arc || !canSeeBody(mesh)) continue;
     found.push({ pid, mesh, dir, dot });
   }
   return found.sort((a, b) => b.dot - a.dot);
@@ -596,7 +596,7 @@ function updateBackstab() {
   if (isDead || activeSlot !== 'melee' || equippedMeleeItem()?.id !== s.item.id || now > s.until) { backstab = null; return; }
   if (now < s.at) return;
   const model = meleeModels[selectedMeleeIdx]; let inBack = false;
-  for (const { pid, mesh } of meleeFoes(s.item.range)) {
+  for (const { pid, mesh } of meleeFoes(s.item)) {
     if (s.done.has(pid)) continue; s.done.add(pid);
     const at = mesh.position.clone(), back = isKnifeBackstabTarget(mesh); at.y += (back ? 1.25 : 1) * (mesh._bodyScale || 1); inBack ||= back;
     playSoundEvent('melee_impact', { material: 'blade', volume: back ? 1.15 : .95, minGap: 40 });
@@ -608,7 +608,7 @@ function updateBackstab() {
 }
 // The part of a melee swing that finds and hurts the target. Returns where it landed, or null for a miss (which leaves no flash).
 function meleeStrikeScan(item, soundId, sawDry, now) {
-  const target = meleeTarget(item.range);
+  const target = meleeTarget(item);
   if (!target) return null;
   const { pid, mesh, dir } = target, model = meleeModels[selectedMeleeIdx], bot = resolveBot(pid);
   const hitPos = mesh.position.clone(); hitPos.y += 1.0 * (mesh._bodyScale || 1);

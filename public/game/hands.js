@@ -342,8 +342,8 @@ function _beginEquip(model, spec, melee, support = false) {
   const piecesRoot = type === 'ready' ? model : model._heldItem || model;
   // A whole-object move acts on the one part the model names for it -- the
   // pivot it is tossed about, the blade that ignites. Everything else acts on every piece.
-  // (The butterfly knife does all of it itself: balisong.js.)
-  const targets = type === 'balisong' ? model._bali || []
+  // (own: the thing does all of it itself: balisong.js, cat-claws.js.)
+  const targets = type === 'own' ? model._own || []
                 : type === 'flip'     ? (model._pivot ? [model._pivot] : model._akimbo ? model._akimbo.holders : [])   // (a pair: each hand tosses its own gun)
                 : type === 'ignite'   ? (model._blade ? [model._blade] : [])
                 : type === 'ready' ? model.children.filter(c => c !== model._flash && !c.userData.legendFx && !c.userData.eqFx)
@@ -583,7 +583,7 @@ function _equipStep(e, t) {
         c.position.z -= arc * 0.03;
         c.quaternion.multiply(_eqTurn(_EQ_X, -k * Math.PI * 4));
         break; }
-      case 'balisong': if (!p.i) e.model._draw?.(t); break;       // hand, fingers and handles, all of it: balisong.js
+      case 'own': if (!p.i) e.model._draw?.(t); break;
       case 'ignite': {
         // The blade runs out of the hilt, overshoots a hair, settles, and
         // then hums -- a flicker in its width.

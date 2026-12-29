@@ -262,7 +262,7 @@ function _worldGun(weaponId, skinId, wrap) {
   if (!root.children.length) return null;
   if (wrap) { try { applyWeaponSkin(root, wrap); } catch (e) { console.warn('[wrap] remote gun', e); } }
   const gun = PVP_DRAW.joinParts(root);
-  gun.userData.gripCentered = !!gripPoint;
+  gun.userData.gripCentered = !!gripPoint; gun.userData.pair = !!src.userData.pair;
   if (src.userData.hoseEnd) { const h = new THREE.Vector3(...src.userData.hoseEnd).multiplyScalar(WORLD_GUN_SCALE); if (gripPoint) h.sub(gripPoint); gun.userData.hoseEnd = h; }
   return gun;
 }
