@@ -132,7 +132,7 @@ window.PVP_WATER = (() => {
       float stir=exp(-t*1.5);slope+=(two(here*2.6+t*1.6)-.5)*(.34*stir+.02);
       vec3 v=normalize(p-cameraPosition),n=normalize(vec3(slope.x,1.,slope.y)*vec3(film,1.,film)),r=reflect(v,n);r.y=abs(r.y)+.01;float F=.04+.96*pow(1.-max(dot(-v,n),0.),4.);
       vec3 back=mix(sky,vec3(1.),.2*smoothstep(.3,1.,r.y));if(lens>.5){vec4 to=projectionMatrix*viewMatrix*vec4(p+r*26.,1.);vec2 uv=to.xy/to.w*.5+.5;vec2 in_=smoothstep(0.,.08,uv)*smoothstep(1.,.92,uv);if(to.w>0.)back=mix(back,texture2D(seen,clamp(uv,.003,.997)).rgb,in_.x*in_.y);}
-      vec3 s=normalize((vec4(sun,0.)*viewMatrix).xyz);float spark_=0.,spark=pow(max(dot(r,s),0.),160.)*2.*day,foam=stir*smoothstep(.5,.78,clouds(here*3.6+t*.7))*.5;
+      vec3 s=normalize((vec4(sun,0.)*viewMatrix).xyz);float spark=pow(max(dot(r,s),0.),160.)*2.*day,foam=stir*smoothstep(.5,.78,clouds(here*3.6+t*.7))*.5;
       float mirror_=film*min(F*1.25+.06,.94),dark=damp*.42;float dyed=stain.a*max(film,damp*.6);dark*=1.-min(1.,stain.a*1.6);vec3 c=back*mirror_+spark*film+stain.rgb*(.3+.7*day)*dyed*(1.-mirror_);float a=1.-(1.-dark)*(1.-mirror_)*(1.-dyed);c=mix(c,foamOf*(.35+.65*day),foam);a=mix(a,1.,foam);gl_FragColor=vec4(c,a);}`;
 
   // ── One splash: its pictures, all with the same numbers

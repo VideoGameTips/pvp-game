@@ -58,13 +58,13 @@ window.PVP_MELON = (() => {
   }
   // A slice as one eats it: its tip in the middle (0, 0), the rind upwards (+Y), `angle` wide, lying in the plane of x and y. bite: how deep somebody has bitten off its tip
   function slice(angle, R, thick, { bite = 0, sides = 12 } = {}) {
-    return build((tri, quad) => { const z = thick / 2, a0 = Math.PI / 2 - angle / 2, from = bite ? r => Math.max(r, bite * (1 + .16 * Math.sin(r * 90))) : r => r;
+    return build((tri, quad) => { const z = thick / 2, a0 = Math.PI / 2 - angle / 2;
       const point = (i, r, side) => { const a = a0 + angle * i / sides, x = Math.cos(a) * r, y = Math.sin(a) * r; return [[x, y, side * z], uv.disc(x / R, y / R)]; };
       for (let i = 0; i < sides; i++) { const low = bite ? bite * (1 + .2 * Math.sin(i * 1.9)) : 0, next = bite ? bite * (1 + .2 * Math.sin((i + 1) * 1.9)) : 0;
         quad(point(i, low, 1), point(i, R, 1), point(i + 1, R, 1), point(i + 1, next, 1)); quad(point(i + 1, next, -1), point(i + 1, R, -1), point(i, R, -1), point(i, low, -1));
         const rim = (j, side) => [point(j, R, side)[0], uv.skin((j / sides * angle / TAU + .55) % 1, .5 + side * thick / R * .16)]; quad(rim(i, 1), rim(i, -1), rim(i + 1, -1), rim(i + 1, 1));
         if (bite) { const inner = (j, r, side) => [point(j, r, side)[0], uv.disc(.3, .1 * side)]; quad(inner(i, low, -1), inner(i, low, 1), inner(i + 1, next, 1), inner(i + 1, next, -1)); } }
-      for (const [i, s] of [[0, 1], [sides, -1]]) { const edge = (r, side) => [point(i, r, side)[0], uv.along(.2 + .1 * side + (s > 0 ? 0 : .5), 1 - r / R)], low = from(0); if (s > 0) quad(edge(low, -1), edge(R, -1), edge(R, 1), edge(low, 1)); else quad(edge(low, 1), edge(R, 1), edge(R, -1), edge(low, -1)); } });
+      for (const [i, s] of [[0, 1], [sides, -1]]) { const edge = (r, side) => [point(i, r, side)[0], uv.along(.2 + .1 * side + (s > 0 ? 0 : .5), 1 - r / R)], low = bite; if (s > 0) quad(edge(low, -1), edge(R, -1), edge(R, 1), edge(low, 1)); else quad(edge(low, 1), edge(R, 1), edge(R, -1), edge(low, -1)); } });
   }
   // A lump of flesh, no two sides alike; and a piece of skin, bent, with some white and red still on it
   function pulp() {
@@ -72,7 +72,7 @@ window.PVP_MELON = (() => {
     g.computeVertexNormals(); return g;
   }
   function shard() {
-    return build((tri, quad) => { const N = 6, M = 4, wide = 1.25, high = .85, jag = Array.from({ length: 64 }, () => some(.72, 1.12)), point = (i, j, r, q) => { const u = i / N - .5, v = j / M - .5, k = jag[(i * 7 + j * 13) % 64] * (Math.max(Math.abs(u), Math.abs(v)) > .49 ? 1 : 1), a = u * wide * k, b = v * high * k; return [[Math.sin(a) * Math.cos(b) * r, Math.sin(b) * r, (Math.cos(a) * Math.cos(b) - .92) * r], q(u, v)]; };
+    return build((tri, quad) => { const N = 6, M = 4, wide = 1.25, high = .85, jag = Array.from({ length: 64 }, () => some(.72, 1.12)), point = (i, j, r, q) => { const u = i / N - .5, v = j / M - .5, k = i % N && j % M ? 1 : jag[(i * 7 + j * 13) % 64], a = u * wide * k, b = v * high * k; return [[Math.sin(a) * Math.cos(b) * r, Math.sin(b) * r, (Math.cos(a) * Math.cos(b) - .92) * r], q(u, v)]; };
       const out = (i, j) => point(i, j, 1, (u, v) => uv.skin(.72 + u * .3, .5 + v * .5)), within = (i, j) => point(i, j, .84, (u, v) => uv.along(.4 + u * .4, .13 + .16 * Math.cos(u * 3) * Math.cos(v * 3)));
       for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { quad(out(i, j), out(i + 1, j), out(i + 1, j + 1), out(i, j + 1)); quad(within(i, j + 1), within(i + 1, j + 1), within(i + 1, j), within(i, j)); }
       const rim = (p, i, j) => [p(i, j)[0], uv.along(.3 + .05 * (i + j), p === out ? .03 : .16)];
