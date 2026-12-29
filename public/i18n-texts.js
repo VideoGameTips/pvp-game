@@ -146,7 +146,7 @@ I18N.add({
   "Hurl a spear · 85 dmg · 5 a life · each one stays where it lands and blocks the way": "扔出长矛 · 85 伤害 · 每条命 5 支 · 落在哪就插在哪，还能挡路",
   "1s · reflect bullets · every hit blocked adds 0.1s": "1 秒 · 把子弹弹回去 · 每挡一下多 0.1 秒",
   "Munch the baguette · restore 40 HP": "啃一口法棍 · 回 40 血",
-  "A stab of its own · in the back it is the end of them, several at once · anywhere else an ordinary blow": "真的捅一刀 · 捅中后背直接倒，一次能捅倒好几个 · 捅别处算普通一刀",
+  "In the back: out at once, several at a time · elsewhere: a normal blow": "捅后背一刀倒，能倒好几个 · 别处算普通一刀",
   "HOLD E · +50% movement speed · 2.5× auto-swings · burns fuel": "按住 E · 跑快 50% · 自动快挥 2.5 倍 · 耗油",
   "1.5s · absorb all incoming bullets · DOUBLE JUMP": "1.5 秒 · 吃掉飞来的子弹 · 二段跳",
   "Charge forward · ram enemies · 60 dmg": "向前冲撞 · 撞敌人 · 60 伤害",
