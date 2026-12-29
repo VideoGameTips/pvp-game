@@ -88,7 +88,7 @@
       const body = people[id]?.body;
       if (!body) continue;
       body.position.set(e.x, feet(e), e.z); body.rotation.y = (e.rotY || 0) + Math.PI;       // (a body looks the other way than a camera)
-      animateCharacterMesh(body, dt, 0);
+      body._onWall = WALL_SIDES[e.wall] || null; animateCharacterMesh(body, dt, 0);
     }
     const killer = frame.entities[replay.killerId], victim = frame.entities[replay.victimId];
     if (killer && victim) shots(killer, victim, dt, at < 1);

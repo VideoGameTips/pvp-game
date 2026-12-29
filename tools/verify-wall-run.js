@@ -21,7 +21,14 @@ const seen = run(`(() => {
     out[name + way + (look ? ' looking out' : '')] = lying;
   }
   const code = []; for (const [i, s] of WALL_SIDES.entries()) { window._wallRun = s && { ...s }; code.push(wallRunSide() === i); } window._wallRun = null;
-  return { out, code, never: (() => { const m = makePlayerMesh('x', false, 'enemy', 'default', {}); for (let i = 0; i < 30; i++) { m.position.x += .1; animateCharacterMesh(m, 1 / 60); } return !!m._emoteRoot || bodySpot(m, true, new THREE.Vector3()).distanceTo(m._rig.head.getWorldPosition(new THREE.Vector3())) > .12; })() };
+  // the replays (after a death, and from the list of kills) remember the wall as well
+  const other = makePlayerMesh('r', false, 'enemy', 'default', {}); other._onWall = WALL_SIDES[3]; other.visible = true; const was = { id: myId, dead: isDead, on: gameStarted, lobby: inLobby, log: killLog.length };
+  myId = 'me'; isDead = false; gameStarted = true; inLobby = false; players.r = { id: 'r', name: 'R', rotY: 0 }; remoteMeshes.r = other; window._wallRun = { ...WALL_SIDES[2] }; KILLCAM.buf.length = 0; KILLREPLAY.buf.length = 0;
+  for (let t = 1000; t < 2000; t += 120) { KILLCAM.lastSampleAt = 0; killcamSample(t); replaySample(t); }
+  saveKillReplay('r', 'pistol'); const kept = JSON.parse(JSON.stringify(killLog.find(k => k.victimId === 'r'))).frames.at(-1).entities, mine = replayAt({ frames: KILLREPLAY.buf }, 'me', 1500), theirs = replayAt({ frames: KILLREPLAY.buf }, 'r', 1500);
+  const replays = [kept.me.wall, kept.r.wall, mine.wall, theirs.wall]; window._wallRun = null; KILLCAM.lastSampleAt = 0; killcamSample(3000); const ground = KILLCAM.buf.at(-1).entities.me.wall;
+  delete remoteMeshes.r; delete players.r; killLog.splice(killLog.findIndex(k => k.victimId === 'r'), 1); myId = was.id; isDead = was.dead; gameStarted = was.on; inLobby = was.lobby;
+  return { out, code, replays, ground, never: (() => { const m = makePlayerMesh('x', false, 'enemy', 'default', {}); for (let i = 0; i < 30; i++) { m.position.x += .1; animateCharacterMesh(m, 1 / 60); } return !!m._emoteRoot || bodySpot(m, true, new THREE.Vector3()).distanceTo(m._rig.head.getWorldPosition(new THREE.Vector3())) > .12; })() };
 })()`);
 let bad = 0; const check = (what, ok, more = '') => { if (!ok) bad++; console.log(ok ? '✓' : '✗', what, ok ? '' : more); };
 const all = Object.entries(seen.out), each = (what, f) => { const w = all.filter(([, v]) => !f(v)); check(what, !w.length, w.map(([k, v]) => k + ' ' + JSON.stringify(v)).slice(0, 3).join(' ')); };
@@ -36,6 +43,8 @@ each('afterwards they stand upright again', v => v.after < 0.35 && v.root < 1e-6
 each('whoever dies on a wall comes back upright', v => v.reborn < 1e-6);
 check('which wall it is goes over the wire as a number', seen.code.every(Boolean), JSON.stringify(seen.code));
 check('nobody else is touched', !seen.never);
+check('both replays remember the wall, mine and theirs', JSON.stringify(seen.replays) === '[2,3,2,0]' && seen.ground == null, JSON.stringify([seen.replays, seen.ground]));
+check('and show it', /R\.ghost\._onWall = WALL_SIDES\[V\.wall\]/.test(fs.readFileSync(path.join(__dirname, '../public/game/kill-replay.js'), 'utf8')) && /body\._onWall = WALL_SIDES\[e\.wall\]/.test(fs.readFileSync(path.join(__dirname, '../public/kill-theater.js'), 'utf8')));
 const server = fs.readFileSync(path.join(__dirname, '../server.js'), 'utf8');
 check('the server takes 1 to 4 and nothing else', /p\.wall = \[1, 2, 3, 4\]\.includes\(data\.wall\) \? data\.wall : 0/.test(server) && /wall: p\.wall \|\| undefined/.test(server));
 process.exit(bad ? 1 : 0);
