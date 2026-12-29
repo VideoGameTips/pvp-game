@@ -752,8 +752,7 @@ function updateSecretInspect(model, t, pose) {
       part(new THREE.SphereGeometry(.018, 16, 10), 0xffffff, .65).position.y = .008;
       part(new THREE.ConeGeometry(.03, .09, 20, 1, true), run.color, .2).position.y = -.055;
     } else if (run.kind === 'splash') {
-      run.balloon = part(new THREE.SphereGeometry(.038, 20, 12), run.color, .8);
-      run.knot = part(new THREE.ConeGeometry(.006, .014, 8), run.color); run.knot.position.y = -.041;
+      run.balloon = new THREE.Mesh(PVP_WATER.balloon().clone(), PVP_WATER.rubber(run.color)); run.balloon.scale.setScalar(.082); group.add(run.balloon);
       for (let i = 0; i < 12; i++) part(new THREE.SphereGeometry(.005, 10, 8), 0x99eaff, .8).userData.drop = i;
     }                                              // (the donut: the cylinder itself is lifted out by the track)
     if (run.kind !== 'splash') for (let i = 0; i < 8; i++) part(new THREE.BoxGeometry(.004, .009, .004), i % 2 ? run.color : 0xffffff, .85).userData.orbit = i;
@@ -763,7 +762,7 @@ function updateSecretInspect(model, t, pose) {
   g.scale.setScalar(Math.max(.001, envelope));
   g.position.set(-.035 + Math.sin(phase) * .025, .11 + envelope * .035, -.06);
   g.rotation.set(.15 * Math.sin(phase), t * Math.PI * 2, 0);
-  if (run.kind === 'splash') { run.balloon.visible = t < .55; run.knot.visible = t < .55; }
+  if (run.kind === 'splash') run.balloon.visible = t < .55;
   for (const o of g.children) {
     const { drop, orbit } = o.userData;
     if (drop !== undefined) {
@@ -2106,8 +2105,10 @@ Object.assign(SKIN_FX, {
   srx_light50:          { sound: _fxS('crack', .74, .30, 0, 0, { action:'bolt', tail:1.70 }) },   // a .50: bigger and longer than anything else on the SR-X
 
   // ── Objects: their own sound, and a reload for what they actually run on ──
+  // held up so that one sees it: two strokes of the pump, and the limp rubber in front swells up to a fat balloon (the launcher does that itself, looks-skins.js)
   rpg_water_balloon: { sound: _fxS('splash', .40, .18, 260, 120),
-    reload: _fxR(RELOAD_KEYS.rpg, [RP(.44,'balloon','arrive',1,'muzzle')], [[.30,'glug']], 'plop'),
+    reload: { ..._fxR([K(.09,{px:-.03,py:.03,ry:.25}), K(.17,{px:-.085,py:.07,pz:-.05,rx:.10,ry:.75,rz:.06}), K(.29,{px:-.085,py:.064,pz:-.05,rx:.10,ry:.75,rz:.06,hz:.046}), K(.42,{px:-.085,py:.07,pz:-.05,rx:.10,ry:.75,rz:.06}),
+      K(.57,{px:-.085,py:.064,pz:-.05,rx:.10,ry:.75,rz:.06,hz:.046}), K(.70,{px:-.085,py:.07,pz:-.05,rx:.10,ry:.75,rz:.06}), K(.84,{px:-.085,py:.082,pz:-.05,rx:.14,ry:.75,rz:.06}), K(1,{})], [], [[.17,'glug'],[.44,'glug'],[.80,'plop']], 'plop'), freePose: true },
     equip: 'fill', equipMs: 850, equipSfx: ['pour', 'bloop'] },
   railgun_crimson_protocol: { equip: 'build', equipMs: 850,
     reload: _fxR([K(0,{}), K(.19,{rx:-.14,ry:.25,rz:-.26,py:-.04}), K(.71,{rx:-.10,ry:.23,rz:-.23,py:-.034}), K(1,{})],

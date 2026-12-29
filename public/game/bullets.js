@@ -549,7 +549,6 @@ const { SKIN_SHAPES, SHOT_LOOKS } = (() => {
     ice: [0x9fe8ff, c => ({ spin: { x: 0, y: 9, z: 4 }, parts: [part(new THREE.OctahedronGeometry(1.5), new THREE.MeshLambertMaterial({ color: c, transparent: true, opacity: .85 }), null, null, [1, 2, 1]), part(new THREE.OctahedronGeometry(.7), K(W))] })],
     blob: [0x66cc44, c => ({ level: true, spin: { x: 4, y: 6, z: 3 }, parts: [part(Bl(1.3, 8, 7), D(c), null, null, [1.1, .85, 1.1]), part(Bl(.5, 6, 5), D(c), [.6, -.7, .3]), part(Bl(.35, 6, 5), D(c), [-.7, .4, -.4])] })],
     bubble_shot: [0x9ffcff, c => ({ spin: { x: 1.2, y: 1.8, z: 2.4 }, parts: [part(Bl(1.3, 14, 10), Sh(c, 240, W, .38)), part(Ri(1.05, .055, 6, 22), See(W, .55), null, flat), part(Tu(.9, .05, 8), Lit(c, .24), back(4.2))] }), .055],
-    water_balloon: [0x55bbff, c => ({ spin: { x: 2.8, y: 3.6, z: 1.7 }, parts: [part(Bl(.9, 12, 9), Sh(c, 140, W, .78), null, null, [1.15, .88, 1]), part(Bl(.22, 7, 5), Sh(c, 140, W, .78), [0, .8, 0]), part(Tu(.75, .1, 8), Lit(c, .22), back(4))] }), .12],
     fart_cloud: [0x9ad84a, c => ({ spin: { x: .8, y: 2.2, z: 1.6 }, parts: [part(Tu(.75, .08, 8.5, 7), Lit(c, .3), back(4.2)), ...[[0, 0, 0, 1.2], [.7, .1, .15, .78], [-.6, -.25, -.1, .72], [.12, .62, -.2, .64]].map(([x, y, z, s], i) => part(Bl(1), i % 2 ? See(0x6b7a2a, .36) : See(c, .58), [x, y, z], null, [s * 1.2, s * .82, s]))] }), .055],
     paintball: [0xff2299, c => ({ level: true, spin: { x: 5, y: 7, z: 3 }, parts: [part(Bl(1.25, 10, 8), Sh(c, 95)), part(Bl(.42, 6, 5), See(W, .55), [.5, .55, .4])] })],
     knife: [0, () => ({ spin: { x: 26, y: 0, z: 0 }, parts: [part(B(.3, .12, 2.6), D(0xc8ced6), [0, 0, -.9]), part(B(.85, .16, .16), D(0x23262b), [0, 0, .42]), part(B(.34, .34, 1), D(0x23262b), [0, 0, 1])] })],
@@ -692,7 +691,7 @@ const BOOM_THEMES = {
   hacker:   { fire: 0x1fdc55, core: 0xd4ffe0, smoke: 0x061a0c, bits: [0x2dff6a, 0x0a0a0a, 0x7dffa6], bit: 'cube', ring: 0x2dff6a, flash: [70, 255, 140] },
   crumbs:   { fire: 0xe8a838, core: 0xfff0c0, smoke: 0xb8935a, bits: [0xe8a838, 0xc0392b, 0xf2c14e, 0x8a5a2a], bit: 'chunk', ring: 0xf2c14e, flash: [255, 200, 90] },
   soda:     { fire: 0xe8dcc0, core: 0xffffff, smoke: 0xf4f4f4, bits: [0xffffff, 0xcfe8ff, 0xe8c07a], bit: 'ball', ring: 0xffffff, flash: [255, 255, 255] },
-  splash:   { fire: 0x55bbff, core: 0xe8f8ff, smoke: 0xcfeeff, bits: [0x55bbff, 0xaadcff, 0xffffff], bit: 'drop', ring: 0x66ccff, flash: [90, 170, 255], splash: true },   // a water balloon bursting: the water theme, plus the splash
+  splash:   { fire: 0x55bbff, core: 0xe8f8ff, smoke: 0xcfeeff, bits: [0x55bbff, 0xaadcff, 0xffffff], bit: 'drop', ring: 0x66ccff, flash: [90, 170, 255], splash: true },   // a water balloon bursts: real water instead of all this (water.js)
   water:    { fire: 0x55bbff, core: 0xe8f8ff, smoke: 0xcfeeff, bits: [0x55bbff, 0xaadcff, 0xffffff], bit: 'drop', ring: 0x66ccff, flash: [90, 170, 255] },
   confetti: { fire: 0xff6ab8, core: 0xffffff, smoke: 0xfff0a0, bits: [0xff4fa8, 0x4ad8ff, 0xffe14a, 0x7aff7a, 0xff8a3a], bit: 'flake', ring: 0xffe14a, flash: [255, 230, 120] },
   foam:     { fire: 0xf4f8ff, core: 0xffffff, smoke: 0xe0eaf4, bits: [0xffffff, 0xdbe8f5], bit: 'ball', ring: 0xdbe8f5, flash: [230, 240, 255] },
@@ -1009,6 +1008,7 @@ function makeBulletMesh(color, size, weaponId, own, lookArg) {
   if (kind === 'apex_dark_matter') { const g = new THREE.Group(); g._apexTrail = true; return g; }
   if (kind === 'wave') return _buildWaveShot(color, r);
   if (kind === 'legend_arrow') return _buildLegendArrow(color, r);
+  if (kind === 'water_balloon' && window.PVP_WATER) return PVP_WATER.round(r, own);
   if (kind === 'iceball') return window.PVP_ICE?.ball(r, color) || _shotLook('ice', color, r * .5);
   if (kind === 'toy_brick') color = [0xd62b2b, 0x1f63c9, 0xf6c71d, 0x2e9e46][Math.floor(Math.random() * 4)];
   if (kind === 'bolt' && weaponId === 'harpoon_gun' && !look) color = 0xf5801a;                       // the harpoon's arrows have the orange vanes of the ones on the rack

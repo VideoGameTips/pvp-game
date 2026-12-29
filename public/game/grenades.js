@@ -733,29 +733,6 @@ function spawnMushroomCloud(pos, big = 1) {
     stem.material.opacity = 0.8 * fade; cap.material.opacity = 0.9 * fade; crown.material.opacity = 0.75 * fade; skirt.material.opacity = 0.55 * fade; core.material.opacity = 0.9 * fade;
   }, g);
 }
-// 💦 The Water Balloon Launchers' blast (a skin's look only): a dome of water thrown up with a column in the middle that rises and falls, a crown of
-// droplets flung out in arcs, and a ring and a puddle spreading across the floor. About a second and a half.
-function spawnWaterSplash(pos) {
-  const g = new THREE.Group(); g.position.copy(pos);
-  const mat = (c, op) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide });
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x7ad0ff, 0.5)); g.add(dome);
-  const col = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.85, 1, 14, 1, true), mat(0xaee4ff, 0.6)); g.add(col);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.88, 1.0, 48), mat(0x9adfff, 0.8)); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; g.add(ring);
-  const puddle = new THREE.Mesh(new THREE.CircleGeometry(1, 30), mat(0x6ac0f0, 0.35)); puddle.rotation.x = -Math.PI / 2; puddle.position.y = 0.04; g.add(puddle);
-  const drops = [];
-  for (let i = 0; i < 30; i++) {
-    const a = Math.random() * Math.PI * 2, sp = 4 + Math.random() * 6, m = new THREE.Mesh(new THREE.SphereGeometry(0.07 + Math.random() * 0.07, 6, 5), mat(0xdff4ff, 0.9));
-    g.add(m); drops.push({ m, vx: Math.cos(a) * sp, vy: 6 + Math.random() * 7, vz: Math.sin(a) * sp });
-  }
-  playFor(1500, (p, t, dt) => {
-    const e = 1 - Math.pow(1 - Math.min(1, t / 0.5), 3);
-    dome.scale.setScalar(0.3 + 4.2 * e); dome.material.opacity = Math.max(0, 0.5 * (1 - Math.max(0, t - 0.25) / 0.55));
-    const H = 7 * Math.sin(Math.min(1, t / 0.8) * Math.PI); col.scale.set(1 + 0.6 * e, Math.max(0.01, H), 1 + 0.6 * e); col.position.y = H / 2; col.material.opacity = 0.6 * Math.max(0, 1 - p * 1.3);
-    ring.scale.setScalar(0.5 + 8 * (1 - Math.pow(1 - Math.min(1, t / 0.9), 2))); ring.material.opacity = 0.8 * Math.max(0, 1 - t / 0.9);
-    puddle.scale.setScalar(0.5 + 4.5 * e); puddle.material.opacity = 0.35 * (t < 1.0 ? 1 : Math.max(0, 1 - (t - 1.0) / 0.5));
-    for (const d of drops) { d.vy -= 22 * dt; d.m.position.x += d.vx * dt; d.m.position.y = Math.max(0.05, d.m.position.y + d.vy * dt); d.m.position.z += d.vz * dt; if (d.m.position.y <= 0.05) { d.vx *= 0.5; d.vz *= 0.5; d.vy = 0; d.m.material.opacity *= 0.93; } }
-  }, g);
-}
 const _stopwatchBlastTextures=new Map();
 function stopwatchBlastTexture(glyph) {
   if(_stopwatchBlastTextures.has(glyph))return _stopwatchBlastTextures.get(glyph);
@@ -858,11 +835,12 @@ function spawnExplosion(pos, boom = null, shove = 1, size = 1, how = null) {
   const kind = !boom && how?.kind && window.PVP_BOOMS?.has(how.kind) ? how.kind : null;
   // 💥 Boom — positional volume based on distance from camera. `boom` (BOOM_THEMES, or a tint of a skin) changes only the colours and what the bits are:
   // the blast, the damage and the sound are the same for every skin.
-  playSoundEvent('explosion', { position: pos, remote: pos.distanceTo(camera.position) > 5, volume: (boom && boom.splash) ? 0.5 : 1.1, pitch: kind ? PVP_BOOMS.pitch(kind) : 1, minGap: 80 });   // (a balloon: a thump, not a bang)
+  playSoundEvent(boom?.splash ? 'water_burst' : 'explosion', { position: pos, remote: pos.distanceTo(camera.position) > 5, volume: boom?.splash ? 1 : 1.1, pitch: kind ? PVP_BOOMS.pitch(kind) : 1, minGap: 80 });
   applyBlastImpulse(pos, { power: BLAST_POWER * shove });
   window.PVP_RAGDOLL?.blast(pos);
   window.PVP_TROWEL?.blast(pos);   // 🧱 any explosion blows bricks away
   const under = getGroundEyeY(pos.x, pos.z, pos.y + PLAYER_EYE_HEIGHT) - PLAYER_EYE_HEIGHT, floor = under > -1000 ? under : -1000;
+  if (boom?.splash && window.PVP_WATER?.burst(pos, size * 1.15, floor)) return;      // (water: no fire, no light of its own, no smoke)
   const real = kind && PVP_BOOMS.show(kind, pos, floor, how) || PVP_BLAST.burst(pos, boom?.gear ? size * .8 : size, floor, boom);      // the ball of burning gas (blast.js), in the colours of the skin
   if(boom?.stopwatch){spawnStopwatchBlast(pos);return;}
   if(boom?.gear){spawnIndustrialGearBlast(pos,real?1.45*size:1);return;}
@@ -890,7 +868,6 @@ function spawnPlainBall(pos, boom) {
     smoke.position.y = pos.y + 0.3 + out * 2.5; smoke.scale.setScalar(1 + out * 6); smoke.material.opacity = 0.55 * (1 - t * 0.8);
   }, fire, core, smoke);
   if (boom && boom.mushroom) spawnMushroomCloud(pos);
-  if (boom && boom.splash) spawnWaterSplash(pos);
 }
 // Fourteen bits fly out, fall, and bounce once or twice on the floor under the blast. (Far away nobody sees them, and a hundred fighters throw a lot.)
 const BOOM_BITS = { chunk: ['chip', [.055, .055, .055]], cube: ['chip', [.065, .065, .065]], sprinkle: ['chip', [.095, .022, .022]], flake: ['chip', [.1, .012, .1]], ball: ['bead', [.05, .05, .05]], drop: ['bead', [.042, .042, .042]], shard: ['gem', [.06, .06, .06]] };

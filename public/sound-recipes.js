@@ -1081,6 +1081,11 @@ const EVENT_SOUNDS = {
     s.noise(.02, .15, .16, 'bandpass', 430, 1.2, .004, 1.8);
     s.tone(0, .07, 190, 70, .28, 'sine');
   } },
+  water_burst: { db: -14, on: 'boom', room: .25, make: s => {      // a balloon full of water (water.js): the rubber snaps, the water slaps down and flies up, and comes down again like a shower
+    const r = Math.random; s.noise(0, .005, 1.3, 'highpass', 2200, .6, .0002, 0); s.noise(.001, .03, .8, 'bandpass', 1300, .8, .0003, 1.6); s.noise(.004, .11, 1.1, 'lowpass', 700, .7, .002, 1.3); s.tone(0, .15, 130, 46, .5, 'sine');
+    s.sweep(.004, .34, 1.35, 'lowpass', 9500, 1300, .5, 1.4); s.sweep(.02, .5, .6, 'bandpass', 3800, 1100, .6, 1.3); s.noise(.1, 1.25, .3, 'bandpass', 2500, .4, .3, 1.2); s.noise(.2, 1.1, .13, 'highpass', 4300, .5, .25, 1.3);
+    for (let i = 0; i < 150; i++) { const at = .28 + 1.25 * r() ** .9, k = r(); s.noise(at, .005 + .011 * r(), (.1 + .4 * k) * (1.1 - (at - .28) / 1.4), 'bandpass', 1100 + 4600 * r() ** 2, 3 + 7 * r(), .0004, 1.4); }
+  } },
   balloon: { db: -25, make: s => {         // one bursts (party-decor.js)
     s.noise(0, .03, .9, 'highpass', 1400, .7, .0003, 1.6);
     s.tone(0, .05, 560, 170, .5, 'triangle');

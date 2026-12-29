@@ -3,7 +3,7 @@
 // burnt place that stays a while. The ball is a simulated one: 36 pictures of it (blast-frames.webp, tools/make-blast.py), several of them inside each other,
 // all explosions together in one draw. Everything else are specks (specks.js). Only looks: what it does is in spawnExplosion (game/grenades.js).
 // A skin with a burst of its own (BOOM_THEMES) has the same gas in its colours: fire, core (where it is hottest), smoke. mushroom: it climbs, and pulls a stem up
-// behind it. splash: it is water.
+// behind it.
 //   PVP_BLAST.burst(at, size, floor, skin)   size 1: a grenade, some seven metres across. floor: the height of the ground under it. False: the pictures are not here (yet)
 //   PVP_BLAST.nuke(x, z, ground, look)       the Tactical Nuke: its light, its shock wave and its cloud, forty metres high. ground(x, z): how high the land is there. look: another colour and size (antimatter.js)
 //   PVP_BLAST.front(t)                       how far out its shock wave is after t seconds. seenFrom(far): how strong its light is there. bows(material, how much): grass and trees that bow to it
@@ -55,7 +55,7 @@ window.PVP_BLAST = (() => {
 
   function burst(at, size = 1, floor = -1000, skin = null) {
     if (!here || window.PVP_BATTLE_SIM?.lowEffects) return false;
-    make(); if (skin?.splash) return water(at, size, floor);
+    make();
     const far = at.distanceTo(camera.position), low = at.y - floor < 2.2 * size, add = PVP_SPECKS.add, from = P(at.x, Math.max(at.y, floor + .9 * size), at.z), has = skin?.fire === undefined ? PLAIN : inColours(skin);
     if (skin?.mushroom) mushroom(from, size, floor, has.dyes);
     else {
@@ -81,15 +81,6 @@ window.PVP_BLAST = (() => {
     for (let i = 0; i < 9; i++) ball(P(from.x + rnd(-.15, .15), from.y, from.z + rnd(-.15, .15)), P(0, (i + .8) * 1.08 * size, 0), rnd(2.4, 3) * size, 2.7, floor, dyes, { ...how(.08 + i * .03), turn: 3.14 });
     for (let i = 0; i < 7; i++) ball(from, round(i * .8976 + .3, 4.4 * size, rnd(10.4, 11) * size), 4.4 * size, rnd(2.6, 2.9), floor, dyes, how(.1));
     ball(from, P(0, 12 * size, 0), 7 * size, 3, floor, dyes, how(.08));
-  }
-  // The same rolling gas, thin and white, is spray. A column stands up in it and falls back, drops fly in long arcs, and the ground is wet for a while.
-  function water(at, size, floor) {
-    const from = P(at.x, Math.max(at.y, floor + .7 * size), at.z), dyes = [0x86c9f2, 0xffffff, 0xd3ecf9, 2], add = PVP_SPECKS.add, ground = P(at.x, floor + .05, at.z), low = at.y - floor < 2.2 * size;
-    ball(from, P(0, 1.6, 0), 6.6 * size, 1.15, floor, dyes, { fall: 3 });
-    for (let i = 0; i < 5; i++) ball(P(from.x + rnd(-.2, .2), from.y, from.z + rnd(-.2, .2)), P(rnd(-.4, .4), (4 + i * 2.6) * size, rnd(-.4, .4)), (3.5 - i * .35) * size * rnd(.85, 1.15), rnd(.9, 1.15), floor, dyes, { wait: i * .03, drag: .5, fall: 14, turn: 3.14 });
-    for (let i = 0, n = at.distanceTo(camera.position) < 90 ? 54 : 0; i < n; i++) add('puff', { at: from, v: round(rnd(0, 6.28), rnd(2, 10) * size, rnd(5, 13) * size), size: rnd(.05, .13) * size, color: one([0xffffff, 0xd8f1ff, 0xa9dcf8]), life: rnd(.7, 1.25), hold: .75, fall: 22 });
-    if (low) { add('ring', { at: ground, turn: FLAT, size: 1.2 * size, grow: 5, life: .7, color: 0xd8f1ff, alpha: .6 }); add('lit', { at: ground, turn: FLAT, size: 3.6 * size, life: 7, color: 0x173244, alpha: .5, hold: .6 }); }
-    return true;
   }
   // White and heavy: a ball that is gone at once (whoever is caught in it has to be seen), and mist that runs out over the ground, slows down and lies there a while.
   function cold(at, size, floor, low, dyes, few = 1) {

@@ -270,7 +270,7 @@ function _worldGun(weaponId, skinId, wrap) {
 const FAR_GUNS = new Map(), FAR_GUN_FROM = 26;
 let _farGunLook, _farDot;
 function _plainColour(m) {                      // what a material looks like from far off: its colour, by its picture's, and darker the more it is a mirror
-  const c = (m.color ? m.color.clone() : new THREE.Color(1, 1, 1)).multiplyScalar(1 - .72 * (m.metalness || 0));
+  const own = m.color || m.uniforms?.color?.value, c = (own ? own.clone() : new THREE.Color(1, 1, 1)).multiplyScalar(1 - .72 * (m.metalness || 0));
   if (m.map?.image) try {
     if (!_farDot) { const dot = document.createElement('canvas'); dot.width = dot.height = 8; _farDot = dot.getContext('2d', { willReadFrequently: true }); }
     _farDot.clearRect(0, 0, 8, 8); _farDot.drawImage(m.map.image, 0, 0, 8, 8); const d = _farDot.getImageData(0, 0, 8, 8).data, sum = [0, 0, 0]; d.forEach((v, i) => { if (i % 4 < 3) sum[i % 4] += v / 64 / 255; });

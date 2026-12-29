@@ -6791,33 +6791,77 @@ function buildHypercubeContinuum() {
   g.position.set(.11,-.10,-.25);return g;
 }
 
+// ── The Water Balloon Launcher ─────────────────────────────────────────────────────────────────────
+// A big toy: a clear tank on top whose water really runs to and fro, with the next balloons bobbing in it; at the front five rubber fingers hold a fat one, ready to go; a pump
+// under the barrel, a garden tap and its hose at the side, and a pressure gauge that looks at you. Every balloon has another colour, and the one you see in front is the one that flies.
 function buildRPGWaterBalloonLauncher() {
-  const g = new THREE.Group();
-  const plastic = new THREE.MeshPhongMaterial({ color: 0x2a9fd8, shininess: 100, specular: 0xc8f2ff });
-  const hose = new THREE.MeshPhongMaterial({ color: 0x2f8a3a, shininess: 45, specular: 0x7ac08a });
-  const dark = GUN_MATS.inner(), clear = new THREE.MeshPhongMaterial({ color: 0xaeeeff, shininess: 180, specular: 0xffffff, transparent: true, opacity: 0.45 });
-  const balloon = new THREE.MeshPhongMaterial({ color: 0x55bbff, shininess: 130, specular: 0xffffff });
-  gpCyl(g, plastic, 0.035, 0.035, 0.330, 18, 0, 0.010, -0.070);
-  gpCyl(g, dark, 0.025, 0.025, 0.018, 18, 0, 0.010, -0.246);
-  gpCyl(g, clear, 0.050, 0.050, 0.090, 18, 0, 0.048, 0.030, Math.PI / 2);
-  const bal = new THREE.Mesh(new THREE.SphereGeometry(0.036, 14, 10), balloon);
-  bal.scale.set(1.15, 0.86, 1.0); bal.position.set(0, 0.048, 0.030); g.add(bal);
-  gpCyl(g, hose, 0.009, 0.009, 0.180, 10, -0.030, -0.010, 0.010, Math.PI / 2, 0.35);
-  gpBox(g, hose, 0.020, 0.020, 0.020, -0.044, -0.050, 0.082);
-  gpPlate(g, dark, [[0.076,-0.020],[0.108,-0.034],[0.112,-0.100],[0.080,-0.116],[0.058,-0.056],[0.056,-0.026]], 0.040, 0);
-  const bal2 = new THREE.Mesh(new THREE.SphereGeometry(0.030, 12, 9), new THREE.MeshPhongMaterial({ color: 0xff7ab8, shininess: 130, specular: 0xffffff })); bal2.scale.set(1.1, 0.86, 1); bal2.position.set(0, 0.048, 0.060); g.add(bal2);   // a second one waiting
-  const water = new THREE.Mesh(new THREE.CylinderGeometry(0.0485, 0.0485, 0.060, 18, 1, true), new THREE.MeshBasicMaterial({ color: 0x4ac0ff, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }));
-  water.rotation.x = Math.PI / 2; water.position.set(0, 0.040, 0.030); g.add(water);                       // water in the hopper
-  gpMesh(g, new THREE.CircleGeometry(0.014, 16), new THREE.MeshBasicMaterial({ color: 0xf8f8f0 }), -0.0362, 0.014, 0.060, 0, -Math.PI / 2);
-  const needle = gpMesh(g, new THREE.BoxGeometry(0.0018, 0.012, 0.001), new THREE.MeshBasicMaterial({ color: 0xd83030 }), -0.0366, 0.014, 0.060, 0, -Math.PI / 2);   // the pressure gauge
-  gpCyl(g, hose, 0.006, 0.006, 0.090, 8, 0.030, 0.010, 0.020, Math.PI / 2, 0); gpBox(g, hose, 0.016, 0.016, 0.016, 0.030, 0.010, 0.072);   // a pump handle on the other side
-  for (let i = 0; i < 3; i++) gpCyl(g, hose, 0.0365, 0.0365, 0.006, 18, 0, 0.010, -0.150 - i * 0.030);   // hose clamps along the tube
-  g._tick = (dt, now) => {                                     // the balloons wobble, the pressure needle trembles and drops with a shot
-    bal.scale.set(1.15 + 0.04 * Math.sin(now * 6), 0.86 - 0.03 * Math.sin(now * 6), 1.0); bal2.scale.set(1.1 + 0.03 * Math.sin(now * 5 + 1), 0.86, 1);
-    needle.rotation.z = g._flash?.visible ? -1.2 : -0.5 + 0.1 * Math.sin(now * 2);
+  const W = PVP_WATER; W.ready();
+  const g = new THREE.Group(), shiny = (c, rough = .22) => gpFinish(c, rough, .02, 'polymer'), sea = shiny(0x0fa9c9), deep = shiny(0x0b7d9c, .3), sun = shiny(0xffc414), orange = shiny(0xff6f12, .3), red = shiny(0xe22a2a), green = shiny(0x35b04a, .42), dark = shiny(0x1c3440, .5), white = shiny(0xf6f7f2, .3), brass = gpFinish(0xd8a63c, .28, .8, 'steel');
+  const smooth = o => { o.userData.noSmooth = true; return o; }, tube = (mat, r1, r2, h, x, y, z, rx, rz) => smooth(gpCyl(g, mat, r1, r2, h, 36, x, y, z, rx, rz)), ring = (mat, r, wire, x, y, z, to = g) => smooth(gpRing(to, mat, r, wire, [12, 36], x, y, z));
+  const Y = .006, lathe = (mat, pts, z, to = g) => { const m = smooth(new THREE.Mesh(new THREE.LatheGeometry([...pts].reverse().map(p => new THREE.Vector2(...p)), 36), mat)); m.rotation.x = Math.PI / 2; m.position.set(0, Y, z); to.add(m); return m; };      // (its second number runs towards you)
+  // the barrel: one fat bottle, thicker behind, with two yellow bands
+  lathe(sea, [[0, .096], [.014, .095], [.026, .088], [.034, .074], [.037, .050], [.036, .010], [.031, -.020], [.0295, -.060], [.0295, -.130], [.033, -.150], [.036, -.168], [.036, -.178], [.028, -.180], [.026, -.172], [.024, -.120], [0, -.118]], 0);
+  ring(sun, .0365, .0042, 0, Y, .012); ring(sun, .0305, .0038, 0, Y, -.062); lathe(sun, [[0, .1045], [.012, .1035], [.021, .099], [.026, .091], [.0272, .085], [.024, .083]], 0);
+  for (const s of [-1, 1]) { const wave = new THREE.CatmullRomCurve3([0, 1, 2, 3, 4, 5].map(i => new THREE.Vector3(s * (.0298 + (i > 3 ? .001 : 0)), Y - .002 + .006 * (i % 2 ? 1 : -1), -.128 + i * .0115))); smooth(gpMesh(g, new THREE.TubeGeometry(wave, 30, .0021, 6), white)); }
+  // the grip, the trigger, and the keel they hang on
+  gpPlate(g, deep, [[-.024, -.020], [.080, -.020], [.074, -.036], [.036, -.040], [-.014, -.036]], .026); gpGrip(g, dark, .034, -.034, .030); gpTrigger(g, sun, red, -.055, .018, { r: .0185, w: .006, h: .018 }); for (let i = 0; i < 4; i++) gpBox(g, orange, .031, .004, .010, 0, -.064 - i * .013, .0830 + i * .0015, .06);
+  // the pump
+  tube(white, .006, .006, .150, 0, -.036, -.098); const pump = new THREE.Group(); pump.position.set(0, -.036, -.132); g.add(pump); smooth(gpCyl(pump, orange, .0165, .0165, .078, 28, 0, 0, 0)); for (let i = 0; i < 6; i++) ring(orange, .0172, .0034, 0, 0, -.032 + i * .0128, pump); ring(sun, .015, .004, 0, 0, -.040, pump); ring(sun, .015, .004, 0, 0, .040, pump);
+  // five rubber fingers, and the balloon they hold
+  ring(orange, .0355, .0068, 0, Y, -.180); const fingers = []; for (let i = 0; i < 5; i++) { const a = i / 5 * 6.2832 + .31, f = new THREE.Group(), turn = new THREE.Group(); turn.position.set(0, Y, -.182); turn.rotation.z = a; g.add(turn); f.position.set(.036, 0, 0); turn.add(f);
+    const c = new THREE.CatmullRomCurve3([[0, 0, .004], [.010, 0, -.012], [.0175, 0, -.034], [.0165, 0, -.056], [.0085, 0, -.074]].map(p => new THREE.Vector3(...p))); smooth(gpMesh(f, new THREE.TubeGeometry(c, 22, .0047, 10), orange)); smooth(gpBall(f, sun, .0072, .0085, 0, -.074, 16, 12)); fingers.push(f); }
+  const load = new THREE.Mesh(W.balloon(), W.rubber(W.COLORS[0])); smooth(load); load.position.set(0, Y, -.226); load.rotation.set(-Math.PI / 2 - .16, 0, 0); load.scale.setScalar(.108); load.name = 'loaded'; g.add(load);
+  // the tank: clear, with a yellow band at each end; the gauge sits in the end that looks at you
+  const T = { y: .066, z: -.022, r: .0265, half: .046 }, lying = new THREE.CapsuleGeometry(T.r, T.half * 2, 12, 32); lying.rotateX(Math.PI / 2); const tank = new THREE.Group(); tank.position.set(0, T.y, T.z); g.add(tank);
+  const within = lying.clone().scale(.94, .94, .975), water = new THREE.Mesh(within, new THREE.ShaderMaterial({ uniforms: { up: { value: new THREE.Vector3(0, 1, 0) }, level: { value: .006 }, time: { value: 0 }, stir: { value: 0 }, day: { value: 1 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: false, toneMapped: false,
+    vertexShader: `varying vec3 p,n,v;void main(){p=position;n=normalize(normalMatrix*normal);vec4 e=modelViewMatrix*vec4(position,1.);v=e.xyz;gl_Position=projectionMatrix*e;}`,
+    fragmentShader: `uniform vec3 up;uniform float level,time,stir,day;varying vec3 p,n,v;void main(){float wave=(sin(p.z*150.+time*11.)+.6*sin(p.x*210.-time*14.+p.z*60.))*.0011*stir,over=dot(p,up)-level-wave;if(over>0.)discard;float edge=1.-abs(dot(normalize(n),normalize(v)));
+      if(!gl_FrontFacing){vec3 top=mix(vec3(.45,.86,.98),vec3(.86,.98,1.),smoothstep(.2,1.,edge)*.6+.4*smoothstep(-.0022,0.,over));gl_FragColor=vec4(top*(.35+.65*day),.72);return;}
+      vec3 c=mix(vec3(.02,.36,.70),vec3(.16,.68,.93),smoothstep(-.045,0.,over));c=mix(c,vec3(.93,1.,1.),smoothstep(-.0024,-.0008,over)*.85);c+=vec3(.5,.7,.8)*pow(edge,3.)*.5;gl_FragColor=vec4(c*(.35+.65*day),.66+.2*edge);}` })); smooth(water); water.renderOrder = 1; tank.add(water);
+  const glass = new THREE.Mesh(lying, new THREE.ShaderMaterial({ uniforms: { day: { value: 1 } }, transparent: true, depthWrite: false, toneMapped: false, vertexShader: 'varying vec3 n,v;void main(){n=normalize(normalMatrix*normal);vec4 e=modelViewMatrix*vec4(position,1.);v=normalize(-e.xyz);gl_Position=projectionMatrix*e;}',
+    fragmentShader: 'uniform float day;varying vec3 n,v;void main(){vec3 N=normalize(n);float edge=1.-max(dot(N,normalize(v)),0.),line=smoothstep(.075,.03,abs(N.x*.55+N.y*.83-.83))*.62+smoothstep(.03,.01,abs(N.x*.55+N.y*.83-.62))*.3;float s=pow(max(dot(N,normalize(vec3(.35,.85,.45)+v)),0.),120.);gl_FragColor=vec4(mix(vec3(.75,.93,1.),vec3(1.),line+s)*(.35+.65*day),clamp(.07+.62*pow(edge,2.6)+line*.7+s,0.,.95));}' })); smooth(glass); glass.renderOrder = 2; tank.add(glass);
+  const floats = [0, 1, 2].map(i => { const b = new THREE.Mesh(W.balloon(), W.rubber(W.COLORS[i + 1])); smooth(b); b.scale.setScalar(.027 - i % 2 * .003); b.userData.z = -.037 + i * .036; b.userData.x = i % 2 ? -.005 : .005; tank.add(b); return b; });
+  for (const z of [-.038, .034]) { smooth(gpRing(tank, sun, T.r + .0012, .0032, [10, 36], 0, 0, z)); gpBox(g, sun, .014, .020, .008, 0, .038, T.z + z); }
+  const gauge = new THREE.Group(); gauge.position.set(0, T.y + .001, T.z + T.half + T.r + .001); g.add(gauge); smooth(gpCyl(gauge, brass, .0190, .0205, .012, 32, 0, 0, -.004)); smooth(gpRing(gauge, brass, .0186, .0021, [10, 32], 0, 0, .003));
+  const face = document.createElement('canvas'); face.width = face.height = 128; { const c = face.getContext('2d'); c.fillStyle = '#fbfbf4'; c.beginPath(); c.arc(64, 64, 64, 0, 7); c.fill(); c.lineWidth = 13; c.lineCap = 'butt'; for (const [from, to, col] of [[.78, 1.35, '#35c0e8'], [1.35, 1.8, '#ffc414'], [1.8, 2.22, '#e22a2a']]) { c.strokeStyle = col; c.beginPath(); c.arc(64, 64, 46, from * Math.PI, to * Math.PI); c.stroke(); } c.fillStyle = c.strokeStyle = '#1c3440'; c.lineWidth = 4; for (let i = 0; i <= 8; i++) { const a = (.78 + i * .18) * Math.PI; c.beginPath(); c.moveTo(64 + Math.cos(a) * 52, 64 + Math.sin(a) * 52); c.lineTo(64 + Math.cos(a) * 40, 64 + Math.sin(a) * 40); c.stroke(); } c.beginPath(); c.moveTo(64, 84); c.bezierCurveTo(46, 104, 54, 114, 64, 114); c.bezierCurveTo(74, 114, 82, 104, 64, 84); c.fillStyle = '#1fa8d8'; c.fill(); }
+  const dial = new THREE.CanvasTexture(face); dial.colorSpace = THREE.SRGBColorSpace; smooth(gpMesh(gauge, new THREE.CircleGeometry(.0176, 32), new THREE.MeshBasicMaterial({ map: dial }), 0, 0, .0030)); const needle = new THREE.Group(); needle.position.set(0, 0, .0042); gauge.add(needle); gpBox(needle, red, .0017, .0145, .0009, 0, .0055, 0); smooth(gpCyl(gauge, dark, .0026, .0026, .003, 14, 0, 0, .0045));
+  // the tap and its hose, on the side you see
+  const tap = new THREE.Group(); tap.position.set(-.036, Y + .006, .036); g.add(tap); smooth(gpCyl(tap, brass, .0075, .0088, .016, 20, -.004, 0, 0, 0, Math.PI / 2)); smooth(gpCyl(tap, brass, .0034, .0034, .014, 12, -.016, 0, 0, 0, Math.PI / 2)); const wheel = new THREE.Group(); wheel.position.x = -.022; tap.add(wheel); smooth(gpRing(wheel, red, .0125, .0028, [10, 28], 0, 0, 0, 0, Math.PI / 2)); for (let i = 0; i < 2; i++) smooth(gpCyl(wheel, red, .0021, .0021, .025, 8, 0, 0, 0, i * Math.PI / 2 + .4)); smooth(gpBall(wheel, red, .0046, 0, 0, 0, 14, 10));
+  const way = new THREE.CatmullRomCurve3([[-.012, T.y + .008, T.z + .062], [-.034, T.y + .006, T.z + .083], [-.052, .046, .074], [-.055, .018, .072], [-.044, .002, .063], [-.032, .001, .058]].map(p => new THREE.Vector3(...p))); smooth(gpMesh(g, new THREE.TubeGeometry(way, 44, .0058, 12), green)); for (const t of [.03, .97]) { const at = way.getPointAt(t), dir = way.getTangentAt(t), c = smooth(gpCyl(g, brass, .0078, .0078, .011, 18, at.x, at.y, at.z)); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir); }
+  // a little ring to aim through, on top of the tank
+  const top = T.y + T.r; gpBox(g, sun, .008, .010, .014, 0, top + .003, T.z - .030); ring(orange, .0092, .0017, 0, top + .0165, T.z - .030); smooth(gpBall(g, white, .0016, 0, top + .0165, T.z - .030, 10, 8)); g._sightLine = { space: g, rear: new THREE.Vector3(0, top + .0165, .05), front: new THREE.Vector3(0, top + .0165, T.z - .030) };
+
+  const clock = gunClock(g), up = new THREE.Vector3(), turn = new THREE.Quaternion(), tilt = { x: 0, z: 0, vx: 0, vz: 0 }, last = { x: euler.x, y: euler.y, px: camera.position.x, pz: camera.position.z }, jelly = { a: 0, v: 0, b: 0, w: 0 }; let full = 1, stir = 0, open = 0, pressure = 1, spin = 0;
+  const mouth = new THREE.Vector3(), ahead3 = new THREE.Vector3(), spurt = () => {      // drops and a breath of spray fly after the balloon
+    mouth.set(0, Y, -.25); g.localToWorld(mouth); camera.getWorldDirection(ahead3); const some = v => (Math.random() - .5) * v;
+    for (let i = 0; i < 26; i++) PVP_SPECKS.add('bead', { at: mouth, v: new THREE.Vector3(ahead3.x * (3 + Math.random() * 7) + some(3), ahead3.y * 6 + some(3) + .8, ahead3.z * (3 + Math.random() * 7) + some(3)), size: .004 + .009 * Math.random(), color: Math.random() < .5 ? 0xffffff : 0xa9e0fb, alpha: .9, life: .25 + .35 * Math.random(), hold: .6, fall: 12 });
+    for (let i = 0; i < 5; i++) PVP_SPECKS.add('puff', { at: mouth, v: new THREE.Vector3(ahead3.x * 3 + some(1), ahead3.y * 3 + some(1), ahead3.z * 3 + some(1)), size: .05, grow: 4, color: 0xe8f7ff, alpha: .22, life: .3 + .2 * Math.random() });
   };
-  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.030, 8, 7), balloon);
-  flash.visible = false; return gpDone(g, { muzzle: [0.010, -0.258], kick: 0.020, flash });
+  g._tick = (dt, now) => {
+    const { t0, reloading, shot } = clock.read(dt), step = Math.min(dt, .05), w = a => Math.atan2(Math.sin(a), Math.cos(a)); if (!(step > 0)) return;
+    // how you turn and walk pushes the water about, and the fat balloon in front with it
+    const least = v => Math.max(-.3, Math.min(.3, v)), dx = least(w(euler.x - last.x)), dy = least(w(euler.y - last.y)), mx = camera.position.x - last.px, mz = camera.position.z - last.pz; last.x = euler.x; last.y = euler.y; last.px = camera.position.x; last.pz = camera.position.z;
+    const ahead = -(mx * Math.sin(euler.y) + mz * Math.cos(euler.y)), aside = mx * Math.cos(euler.y) - mz * Math.sin(euler.y), far = Math.hypot(mx, mz) > 1.5;
+    if (!far) { tilt.vx += dy * 5.5 - aside * 2.2; tilt.vz += dx * 5 + ahead * 2.2; jelly.w += dy * 3.4 - aside * 1.4; jelly.v += Math.abs(dx) * 1.6 + Math.abs(ahead) * .25; }
+    if (shot) { tilt.vz -= 5.5; stir = 1.6; full = 0; spurt(); open = 1; pressure = .12; }
+    for (const [k, v] of [['x', 'vx'], ['z', 'vz']]) { tilt[v] += (-tilt[k] * 95 - tilt[v] * 2.6) * step; tilt[k] = Math.max(-.7, Math.min(.7, tilt[k] + tilt[v] * step)); }
+    jelly.v += (-jelly.a * 330 - jelly.v * 5.5) * step; jelly.a = Math.max(-.22, Math.min(.22, jelly.a + jelly.v * step)); jelly.w += (-jelly.b * 210 - jelly.w * 5) * step; jelly.b = Math.max(-.5, Math.min(.5, jelly.b + jelly.w * step));
+    stir = Math.max(.12, stir - step * 1.1, Math.min(1.4, (Math.abs(tilt.vx) + Math.abs(tilt.vz)) * .28));
+    // up is up, however the gun is held
+    g.getWorldQuaternion(turn).invert(); up.set(0, 1, 0).applyQuaternion(turn); up.x += tilt.x; up.z += tilt.z; up.normalize(); const U = water.material.uniforms; U.up.value.copy(up); U.time.value = now; U.stir.value = stir;
+    // a reload: two strokes of the pump, and the limp rubber in front swells up to a fat balloon
+    let stroke = 0; if (reloading) { const s = (a, b) => t0 < a || t0 > b ? 0 : Math.sin((t0 - a) / (b - a) * Math.PI); stroke = Math.max(s(.16, .42), s(.44, .70)); const at = Math.min(1, Math.max(0, (t0 - .2) / .2)) * .5 + Math.min(1, Math.max(0, (t0 - .48) / .2)) * .5, was = full; full = Math.max(.03, at); if (full > was + 1e-4) { jelly.v += 1.4 * step * 30 * (full - was); stir = Math.max(stir, .9); } pressure += (.35 + .65 * at - pressure) * Math.min(1, step * 9); spin += step * 5 * (stroke > .1 ? 1 : 0); }
+    else if (!g._flash.visible) { full += (1 - full) * Math.min(1, step * 14); pressure += (1 - pressure) * Math.min(1, step * 6); }
+    const light = W.day(); U.day.value = glass.material.uniforms.day.value = load.material.uniforms.day.value = light; U.level.value = .0075 - .010 * (reloading ? Math.min(full, .8) : 0) + .0006 * Math.sin(now * 2.1);
+    pump.position.z = -.132 + stroke * .046; wheel.rotation.x = spin; needle.rotation.z = 2.25 - 4.1 * (pressure * .8 + .02 * Math.sin(now * 9)); open += (0 - open) * Math.min(1, step * 5);
+    for (const f of fingers) f.rotation.y = -.42 * open + (1 - full) * .16;
+    const size = full < .06 ? .0001 : .03 + .078 * Math.cbrt(Math.max(0, full)); load.visible = full > .06; load.scale.set(size, size, size); load.position.z = -.196 - .030 * full; load.material.uniforms.color.value.set(W.COLORS[W.mine]).convertLinearToSRGB(); load.material.uniforms.wobble.value.set(jelly.a, jelly.b, .02 * Math.sin(now * 7) + jelly.a * .6);
+    floats.forEach((b, i) => { const { x, z } = b.userData, r = b.scale.x * .5, at = (U.level.value - up.x * x - up.z * z) / Math.max(.3, up.y) + .0012 * Math.sin(now * 3 + i * 2) * (1 + stir * 2); b.position.set(x, Math.max(-.012, Math.min(T.r * .92 - r - .002, at - r * .25)), z); b.rotation.set(Math.sin(now * 1.3 + i * 2) * .35 + up.z * .6, i * 2 + now * .25, Math.cos(now * 1.1 + i) * .35 - up.x * .6); b.material.uniforms.day.value = light; b.material.uniforms.color.value.set(W.COLORS[(W.mine + 1 + i) % W.COLORS.length]).convertLinearToSRGB(); });
+  };
+  g._calm = () => { full = 1; open = 0; pump.position.z = -.132; };
+  // out of the muzzle comes water, not fire
+  const flash = new THREE.Mesh(new THREE.SphereGeometry(.004, 6, 4), new THREE.MeshBasicMaterial({ color: 0xdff5ff, transparent: true, opacity: .5 })); flash.visible = false;
+  g._blended = true; g.userData.realismDetailed = true; gpDone(g, { muzzle: [Y, -.262], kick: .024, flash }); g._tick(1 / 60, 0); return g;      // (a shop window shows it without ever moving it)
 }
 
 function buildParadoxEngine() {

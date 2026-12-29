@@ -25,15 +25,16 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       const dye = () => [...drawn().geometry.attributes.dye.array.slice(0, 4)], spare = (o, key) => ({ ...o, [key]: false }), top = () => { const a = drawn().geometry.attributes.place.array; let y = -1e9; for (let i = 0; i < drawn().geometry.instanceCount; i++) y = Math.max(y, a[i * 4 + 1]); return y; };
       spawnExplosion(at()); go(.1); is(dye()[3] === 0, 'the plain fire is painted'); go(4);
       for (const [name, boom] of Object.entries(BOOM_THEMES)) {
+        if (boom.splash) { spawnExplosion(at(), boom); is(!PVP_BLAST.count && PVP_WATER.slots.some(s => s.t < 1), 'the balloon does not burst into water'); PVP_WATER.clear(); continue; }
         spawnExplosion(at(), spare(spare(boom, 'orbital'), 'eclipse')); go(.1); const [fire, core, smoke, own] = dye(), n = PVP_BLAST.count; is(n >= 2 && (own === 0 || own === 2 || fire === boom.fire && core === boom.core && smoke === boom.smoke), `${name}: the fire has the wrong colours: ${dye().map(c => c.toString(16))}`);
-        is(own === (boom.splash ? 2 : ['orbital', 'nuke'].includes(name) ? 0 : 1), `${name}: painted ${own}`); is(boom.stopwatch || balls() === before, `${name}: something of the old burst is drawn as well`);
+        is(own === (['orbital', 'nuke'].includes(name) ? 0 : 1), `${name}: painted ${own}`); is(boom.stopwatch || balls() === before, `${name}: something of the old burst is drawn as well`);
         if (boom.mushroom) { is(n >= 15, 'the mushroom has ' + n + ' balls'); const from = top(); go(1.4); is(top() - from > 5, `the mushroom climbs ${(top() - from).toFixed(1)} metres`); }
         if (boom.stopwatch) { let behind = 0; scene.traverse(o => { if (o.name === 'stopwatch-blast') o.traverse(q => { if (q.material && q.renderOrder <= drawn().renderOrder) behind++; }); }); is(behind === 0, `${behind} parts of the clock are behind the fire`); }
         go(4); is(PVP_BLAST.count === 0, name + ': does not go away');
       }
       spawnExplosion(at(), { gear: true, ring: 0xffba48 }); go(.1); const gear = scene.children.find(o => o.name === 'industrial-gear-blast'); is(gear && gear.renderOrder > drawn().renderOrder && PVP_BLAST.count >= 2, 'the gear does not stand before a fire'); go(4);
       for (const s of MODEL_SKINS) {      // and every gun that bursts, as somebody else fires it
-        const w = WEAPONS.find(x => x.id === s.weapon), look = skinLookById(s.id); if (!w || !_SKIN_EXPLOSIVE.has(projectileKind(w.id, w)) || !look?.boom) continue;
+        const w = WEAPONS.find(x => x.id === s.weapon), look = skinLookById(s.id); if (!w || !_SKIN_EXPLOSIVE.has(projectileKind(w.id, w)) || !look?.boom || look.boom.splash) continue;
         rocketExplode(at(), w.id, null, { damageRemotes: false, skinLook: look }); go(.1); is(PVP_BLAST.count >= 2, s.id + ' bursts without a fire'); go(4);
       }
       // the bits: they come to rest on the ground, they do not fall through it

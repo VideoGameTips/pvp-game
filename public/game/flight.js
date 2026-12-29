@@ -270,7 +270,7 @@ function rocketExplode(pos, weaponId, excludePid, opts = {}) {
   if (opts.damageRemotes !== false) window.PVP_VEHICLES?.blast(pos, radius, weaponId);
   if (opts.skinLook && opts.skinLook.hit === 'hack') { skinHitFX('hack', pos, false); _hackDigits(pos, 34, 7.5, 4, 820, 0.32); }   // a hacker round that bursts (the Hacker Launcher's, or somebody else's Hacker Grenade; your own grenade bursts in explodeGrenade) throws its code
   if(!boom?.gear&&!PVP_BLAST.ready)spawnAbilityAOEFX(pos.clone().setY(0.2), radius, boom ? boom.ring : 0xff7722);
-  playSoundEvent('explosion', { position: pos, volume: (boom && boom.splash) ? 0.5 : 1.1, minGap: 60 });
+  if (!boom?.splash) playSoundEvent('explosion', { position: pos, volume: 1.1, minGap: 60 });
   // Not through a wall, as with grenades: the chest or the head has to be in the open.
   const reaches = (x, chest, z) => openLine(pos.x, pos.y, pos.z, x, chest, z) || openLine(pos.x, pos.y, pos.z, x, chest + .6, z);
   if (damageRemotes) for (const dest of mapDestructibles) {
