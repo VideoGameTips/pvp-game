@@ -1019,7 +1019,7 @@ function makeBulletMesh(color, size, weaponId, own, lookArg) {
   if (SHOT_LOOKS[kind]) return _shotLook(kind, color, r);
   // 'bullet' — a metal round: the cartridge itself, trailing its afterburn (see _bulletFor).
   const tint = color || 0xff8a1e;
-  const rifle = /\bAR\b|Rifle|Sniper|Marksman|LMG|\bMG\b|Gatling|Anti-Material|Chain Gun|Mounted|Battle|Heavy/i.test((weapon && weapon.type) || '');
+  const rifle = /\bAR\b|Rifle|Sniper|Marksman|LMG|\bMG\b|Gatling|Anti-Materiel|Chain Gun|Mounted|Battle|Heavy/i.test((weapon && weapon.type) || '');
   if (window.PVP_COMBAT_FX && window.PVP_COMBAT_FX.tracer === 'streak' && window.PVP_COMBAT_FX.buildStreak) return window.PVP_COMBAT_FX.buildStreak(tint, r, rifle);   // the thin warm-white tracer (combat-visuals.js); 'classic' keeps the cartridge below
   const p = _bulletFor(tint, r, rifle);
   const g = new THREE.Group();

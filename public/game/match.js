@@ -1264,7 +1264,7 @@ eachFrame('movement', dt => {
 });
 eachFrame('player-vel', updatePlayerVel);                 // measured speed, read by applyBlastImpulse's blast surf
 eachFrame('walk-lean', updateHeldWalkLean);
-eachFrame('melee-strike', updateMeleeStrike);             // a Frying Pan blow coming down
+eachFrame('melee-strike', updateMeleeStrike); eachFrame('backstab', updateBackstab, 'melee-strike');            // a Frying Pan blow coming down
 eachFrame('quick-melee', updateQuickMelee);               // and back to what you were holding
 eachFrame('held-item', () => broadcastHeldWeapon());
 eachFrame('auto-fire', updateAutoFire);

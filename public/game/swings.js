@@ -100,6 +100,9 @@ const MELEE_SWING = {
   bayonet: { ms: 320, keys: [_MS(.20,[.02,-.08,.10],[-.20,-.10,0]), _MS(.44,[-.02,.02,-.40],[.30,.05,0]), _MS(.58,[-.02,.03,-.40],[.34,.05,0]), _MS(.84,[0,0,-.08],[0,0,0])] },
   // reaching: pulled back and a slow, twisting reach with both hands wide
   garrote: { ms: 760, keys: [_MS(.26,[.02,0,.12],[.10,-.30,.40]), _MS(.56,[-.04,.02,-.26],[0,.50,-.50]), _MS(.74,[-.04,.02,-.26],[0,.55,-.55]), _MS(.92,[0,0,-.06],[0,.10,-.05])] },
+  // the backstab (startBackstab, strikes.js), with any knife: straight out and held there; and the one that has found a back: it stays in and is turned, and then drawn out to the right
+  stab:     { ms: 420, keys: [_MS(.09,[.04,.01,.08],[.10,-.16,.10]), _MS(.24,[-.075,.045,-.30],[.02,.10,-1.10]), _MS(.52,[-.075,.045,-.30],[.02,.10,-1.15]), _MS(.80,[0,.01,-.07],[.02,.02,-.20])] },
+  backstab: { ms: 680, keys: [_MS(.055,[.04,.01,.08],[.10,-.16,.10]), _MS(.15,[-.080,.045,-.32],[.02,.10,-1.10]), _MS(.30,[-.080,.040,-.34],[0,.12,-1.75]), _MS(.52,[-.080,.045,-.32],[.03,.10,-1.10]), _MS(.68,[.07,.05,-.12],[.22,-.34,-.30]), _MS(.84,[.02,.02,-.03],[.06,-.10,0])] },
   // reverse grip: up, then an ice-pick stab straight down and forward
   knife:   { ms: 230, keys: [_MS(.22,[.02,.08,.02],[1.20,-.05,.10]), _MS(.44,[-.02,-.06,-.28],[-.40,.05,-.10]), _MS(.60,[-.02,-.07,-.26],[-.42,.05,-.10]), _MS(.88,[0,0,-.06],[-.05,0,0])] },
   // a jab that stutters with the current
@@ -569,7 +572,7 @@ function updateMeleeSwing(dt) {
   meleeSwingT = Math.min(1, meleeSwingT + dt * 1000 / meleeSwingDur);
   const t = meleeSwingT;
   if (model._meleeSwingFrame) { model._meleeSwingFrame(t); return; }
-  const prof = MELEE_SWING[_meleeSwingId(selectedMeleeIdx)];
+  const prof = MELEE_SWING[model._swingAs || _meleeSwingId(selectedMeleeIdx)];
   if (prof) {
     // YXZ: turn about the vertical first, then tip up or down, then roll -- the order a wrist swings in.
     const side = prof.alt ? (model._swingSide || 1) : 1;
@@ -578,6 +581,7 @@ function updateMeleeSwing(dt) {
     model.position.set(MELEE_REST_POS.x + P.px * side, MELEE_REST_POS.y + P.py, MELEE_REST_POS.z + P.pz);
     model.rotation.set(P.rx, P.ry * side, P.rz * side);
     if (t >= 1) {
+      model._swingAs = null;
       if (prof.park) model._park = { t0: performance.now(), p: model.position.clone().sub(MELEE_REST_POS), r: model.rotation.clone() };   // stays where the stroke ended; eases home if left alone
       else { model.position.copy(MELEE_REST_POS); model.rotation.set(0, 0, 0); model.rotation.order = 'XYZ'; }
     }

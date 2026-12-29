@@ -27,7 +27,7 @@
     // ── p01 ── retired things: the roulette, the dice and the gun game still deal them
     'Plasma Carbine': '等离子卡宾枪', 'Arc Rifle': '电弧步枪', 'Gravity Launcher': '重力发射器', 'Potato Cannon': '土豆炮', 'Sticker Blaster': '贴纸枪', 'Arc Torrent': '电弧洪流',
     'Firework Launcher': '烟花发射器', 'Switchblade Gun': '弹簧刀枪', 'Flechette Rifle': '飞镖步枪', 'Burst Cannon': '连发炮', 'Coilgun': '线圈枪', 'Smart SMG': '智能冲锋枪',
-    'Anti-Material Rifle': '反器材步枪', 'Shockwave Launcher': '冲击波发射器', 'Storm Cannon': '风暴炮', 'Prism Launcher': '棱镜发射器', 'Foam Cannon': '泡沫炮', 'Airburst Projector': '气爆枪',
+    'Anti-Materiel Rifle': '反器材步枪', 'Shockwave Launcher': '冲击波发射器', 'Storm Cannon': '风暴炮', 'Prism Launcher': '棱镜发射器', 'Foam Cannon': '泡沫炮', 'Airburst Projector': '气爆枪',
     'Glassmaker': '玻璃枪', 'Seismic Hammer': '地震锤', 'Painter Beam': '颜料光束', 'Portal Launcher': '传送门发射器', 'Gravity Paint': '重力颜料枪', 'Traffic Controller': '交通指挥枪',
     'Pinball Launcher': '弹珠发射器', 'Machine Revolver': '连发左轮', 'Boomstick': '轰天棍', 'Signal Pistol': '讯号手枪', 'Throwing Axes': '飞斧', 'Boomerang': '回力镖',
     'Event Horizon Rifle': '黑洞步枪', 'Storm Core': '风暴核心', 'Absolute Zero Projector': '绝对零度枪', 'Solar Lance': '太阳长枪', 'Quantum Repeater': '量子连发枪',

@@ -376,7 +376,7 @@ function muzzleStyleFor(w) {
   if (/shotgun/.test(type) || (w.pellets || 1) >= 4) return MUZZLE_STYLES.shotgun;
   if (/^(railgun|coilgun|barrett|amr|srx)/.test(id)) return MUZZLE_STYLES.heavy;        // (a railgun sounds like energy, and fires like artillery)
   if (kind === 'energy' || kind === 'energy_beam' || kind === 'gravity_sphere' || kind === 'arc' || kind === 'freeze' || kind === 'pop') return MUZZLE_STYLES.energy;
-  if (/sniper|marksman|anti-material|anti material|cannon|railgun/.test(type) || kind === 'crack' || kind === 'boom' || (w.damage || 0) >= 90) return MUZZLE_STYLES.heavy;
+  if (/sniper|marksman|anti-materiel|cannon|railgun/.test(type) || kind === 'crack' || kind === 'boom' || (w.damage || 0) >= 90) return MUZZLE_STYLES.heavy;
   if (w.auto && (w.fireRate || 999) <= 75) return MUZZLE_STYLES.rapid;                    // 13+ rounds a second: an SMG, a minigun
   if (/pistol|revolver|secondary/.test(type) || w.slot === 'secondary' || kind === 'pistol') return MUZZLE_STYLES.pistol;
   return MUZZLE_STYLES.rifle;
