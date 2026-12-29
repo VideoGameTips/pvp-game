@@ -27,13 +27,14 @@ function groundSlope(x, z, feet) {
   const way = (a, b) => a === undefined ? b === undefined ? 0 : (here - b) / h : b === undefined ? (a - here) / h : (a - b) / (2 * h); return { x: way(at(x + h, z), at(x - h, z)), z: way(at(x, z + h), at(x, z - h)) };
 }
 function landWithMomentum(fell, how) {
+  const wall = window._wallRun, more = wall ? Math.max(0, wall.speed - SPEED * DEFAULT_MOVE_MULT) : 0; if (wall) { _extVel.x = wall.tx * more; _extVel.z = wall.tz * more; }      // (down from a wall you ran along: what you had there more than a run)
   const lies = groundSlope(camera.position.x, camera.position.z, playerFeetY()), long = Math.hypot(1, lies.x, lies.z), nx = -lies.x / long, ny = 1 / long, nz = -lies.z / long;
   // everything you come with, your own run as well: how much of it goes along the ground, and how much into it
   const vx = _extVel.x + ownRun.x, vz = _extVel.z + ownRun.z, into = Math.max(.01, fell * ny - vx * nx - vz * nz), along = Math.sqrt(Math.max(0, vx * vx + fell * fell + vz * vz - into * into));
   const wins = how === 'pad' || how === 'slam' ? 0 : Math.max(0, Math.min(1, (along / into - .35) / .65)) * (1 - .22 * Math.min(1, into / 14));      // (1: along it at least as fast as into it. A pad puts you down where it was built to)
   const p = _extVel.x * nx - fell * ny + _extVel.z * nz, lx = _extVel.x - p * nx, lz = _extVel.z - p * nz, laid = Math.hypot(lx, lz), came = Math.hypot(_extVel.x, _extVel.z);
   const speed = (laid + Math.max(0, came - laid) * .7 * wins) * wins, ex = laid > .01 ? lx / laid * speed : 0, ez = laid > .01 ? lz / laid * speed : 0;      // (against a slope most of what it would cost is given back: a ramp turns you upwards, it does not stop you)
-  gliding = speed >= MOMENTUM.least; groundRise = 0; if (!gliding) { _extVel.x *= .2; _extVel.z *= .2; return; }
+  gliding = speed >= (wall ? MOMENTUM.ends : MOMENTUM.least); groundRise = 0; if (!gliding) { _extVel.x *= .2; _extVel.z *= .2; return; }
   const k = Math.min(1, MOMENTUM.most / speed); _extVel.x = ex * k; _extVel.z = ez * k; playSoundEvent('slide', { volume: Math.min(.9, .3 + speed / 40), minGap: 250 }); glideDust = 0; dustUnderfoot(speed, 7);
 }
 function glideOn(dt) {
