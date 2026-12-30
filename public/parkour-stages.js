@@ -82,7 +82,7 @@
   // The last stretch: five walls, right and left in turn, and nothing under them. The hotter, the shorter: then who leaps too early does not get to the next one, or
   // comes in under it. (They end where they always end, so the leap is always in the same place.)
   const WALLS = C.WALLS = { id: 'walls', name: 'THE WALLS', hard: 3, long: 68, up: 3.4, floor: 9, tip: ['SPACE from wall to wall, all the way to the end', 'JUMP from wall to wall, all the way to the end'], build(S) {
-    const s = either(S.r), k = .3 + .7 * S.hot, steps = [], long = 9.8 - k * 3.3, low = 4 - k * 1.6; for (let i = 0; i < 5; i++) { const side = i % 2 ? -s : s, end = 19.4 + i * 10.8, h = 2.6 + i * (.55 - k * .85); S.wall(side, i ? end - long : 9.5, end, h - low, h + 5.2); steps.push([side * 2.4, i ? end - 5 : 13.4], [side * 2.4, end - 1.4, 'jump']); }
+    const s = either(S.r), k = .3 + .7 * S.hot, steps = [], long = 9.8 - k * 3.3, low = 4 - k * 1.6; for (let i = 0; i < 5; i++) { const side = i % 2 ? -s : s, end = 19.4 + i * 10.8, h = 2.6 + i * (.55 - k * .85); S.wall(side, i ? end - long : 9.5, end, h - low, h + 5.2, i === 2 ? 'logo' : undefined); steps.push([side * 2.4, i ? end - 5 : 13.4], [side * 2.4, end - 1.4, 'jump']); }
     S.go([s * 1.6, 6.6, 'jump'], ...steps, [0, 71]);
   } };
 
@@ -94,7 +94,7 @@
       tower: (x, f, h, s = .95) => S.house(x - s, f - s, x + s, f + s, h, { wall: 'brick', floor: 'slab', leave: '', hold: 'nsew' }),
       over: (x0, f0, x1, f1, h, tall = 1.05, kind = pick(r, ['wall', 'air', 'plants'])) => B.over(x0, z(f1), x1, z(f0), y(h), tall, kind),
       under: (x0, f0, x1, f1, h, ...how) => B.under(x0, z(f1), x1, z(f0), y(h), ...how),
-      wall: (side, f0, f1, h0, h1, near = 2.9) => B.board(side > 0 ? near : -near - .6, y(h0), z(f1), side > 0 ? near + .6 : -near, y(h1), z(f0), { faces: [[side > 0 ? 'w' : 'e', side > 0 ? -1 : 1]], legs: 2, heads: Math.max(2, Math.round((f1 - f0) / 4.6)) }),
+      wall: (side, f0, f1, h0, h1, art, near = 2.9) => B.board(side > 0 ? near : -near - .6, y(h0), z(f1), side > 0 ? near + .6 : -near, y(h1), z(f0), { faces: [[side > 0 ? 'w' : 'e', side > 0 ? -1 : 1, art]], legs: 2, heads: Math.max(2, Math.round((f1 - f0) / 4.6)) }),
       bar: (x, f, h, half) => B.bar(x, y(h), z(f), 'x', half), wire: (a, b, low) => B.wire([a[0], y(a[2]), z(a[1])], [b[0], y(b[2]), z(b[1])], low),
       spring: (x, f, h, up, push) => B.spring(x, z(f), y(h), 0, -1, up, push), steam: (x, f, h, ...how) => B.steam(x, z(f), y(h), 0, -1, ...how),
       ball: (x, f, h, o) => B.ball(x, z(f), y(h), o), sweeper: (x, f, h, ...how) => B.sweeper(x, z(f), y(h), ...how), deck: (w, d, path) => B.deck(w, d, t => { const [x, f, h] = path(t); return [x, y(h), z(f)]; }),

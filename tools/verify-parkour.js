@@ -30,6 +30,10 @@ const print = plan => run(`(plan => { const C = PVP_PARKOUR; C.build(C.deal(plan
 const first = print({ seed: 'abc', hot: .3 }), others = Array.from({ length: 12 }, (_, i) => print({ seed: 'x' + i, hot: .3 })); assert.equal(print({ seed: 'abc', hot: .3 }), first); assert.ok(new Set(others.map(o => o.split(' | ')[0])).size > 9, 'twelve numbers, hardly twice the same'); assert.equal(new Set(others.map(o => o.split(' | ')[2])).size, 1, 'the old course is gone when the new one stands');
 assert.ok(others.every(o => /walls$/.test(o.split(' | ')[0])), 'the walls are always the last');
 
+// the street has room for the longest course: no house of the town stands where it goes (they are only drawn, nobody would bump into them)
+const longest = run(`(() => { const C = PVP_PARKOUR; let far = 0; for (let n = 1; n < 40; n++) { const { row } = C.deal(C.level(n).seed, C.level(n)); far = Math.max(far, row.reduce((s, x) => s + (x.long || 42), -127)); } return far + 21; })()`);
+const inTheWay = run(`(far => { let n = 0; const course = MAP_GROUPS.parkour.children.find(c => c.name === 'course'); MAP_GROUPS.parkour.traverse(m => { for (let o = m; o; o = o.parent) if (o === course) return; const p = m.isMesh && !m.isInstancedMesh && m.geometry.attributes.position; if (!p) return; for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i)) < 8 && p.getY(i) > 7 && p.getY(i) < 40 && p.getZ(i) > -126 && p.getZ(i) < far) n++; }); return n; })`)(longest); assert.equal(inTheWay, 0, `something of the town stands on the course (it goes up to z ${longest})`);
+
 // A key pressed a moment too early counts. You drop a metre and a half onto a roof, and a key is tapped so many pictures before your feet are there.
 run(`(() => { const C = PVP_PARKOUR; C.hud = C.follow = null; C.build(C.deal('key', { only: ['arms'] })); return 0; })()`); const step = run('(code, on) => { keys[code] = on; updateMovement(1 / 60); MODE_RULES.parkour.tick(1 / 60); return { ground: isPlayerGrounded(), slide: window._slideUntil > Date.now(), up: slamState?.vel || 0 }; }');
 function drop(code, early) {

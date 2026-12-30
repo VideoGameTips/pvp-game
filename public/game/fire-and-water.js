@@ -722,7 +722,7 @@ function _baitPoint() {
 function _baitKind() { return (activeSlot === 'primary' || activeSlot === 'secondary') ? 'shot' : 'steps'; }
 // Your own bait: charges, cooldown, the throw, and the bots.
 function useBait(now = performance.now()) {
-  if (isDead || !gameStarted || inLobby || !match || match.over || countdownActive) return false;
+  if (isDead || !gameStarted || inLobby || !match || match.over || countdownActive || modeRules().noFight) return false;
   if (BAIT.charges <= 0) { showAnnouncement('NO BAIT LEFT', 'You get them back when you respawn', '#aaaaaa', 900); return false; }
   if (now < BAIT.readyAt) return false;
   const at = _baitPoint(), kind = _baitKind(), weapon = heldItemId() || 'ak20', ang = Math.random() * Math.PI * 2;

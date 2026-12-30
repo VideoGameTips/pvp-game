@@ -36,12 +36,12 @@
     };
   }
 
-  // Everything the movement would tell the world is held back meanwhile, and the clocks are ours.
+  // Everything the movement would tell the world is held back meanwhile (sounds, sparks, words to the server), and the clocks are ours.
   function run({ most = C.RUN.best, slow = 0, rough = 0, grip = undefined, dt = () => 1 / 60, max = 150, log = null, way = C.course.way } = {}) {
-    const usual = { ...C.RUN }, kept = { match, keys: { ...keys }, now: Date.now, perf: performance.now, going: M.going, dead: isDead, down: countdownActive, joy: joyActive, sound: C.sound, dip: C.dip, lampOn: C.lampOn, passed: C.passed }, perf = Object.getOwnPropertyDescriptor(performance, 'now'), quiet = [playSoundEvent, playEquipSound, flashScreen, spawnHitParticle, spawnAbilityAOEFX, dustUnderfoot], none = () => {};
+    const usual = { ...C.RUN }, kept = { match, keys: { ...keys }, now: Date.now, perf: performance.now, going: M.going, dead: isDead, down: countdownActive, joy: joyActive, sound: C.sound, dip: C.dip, lampOn: C.lampOn, passed: C.passed }, perf = Object.getOwnPropertyDescriptor(performance, 'now'), line = Object.getOwnPropertyDescriptor(socket, 'emit'), quiet = [playSoundEvent, playEquipSound, flashScreen, spawnHitParticle, spawnAbilityAOEFX, dustUnderfoot], none = () => {};
     let T = kept.now.call(Date), n = 0; const start = T, fell = []; let falls = 0, seen = '';
     try {
-      Date.now = () => T; Object.defineProperty(performance, 'now', { value: () => T, configurable: true, writable: true }); [playSoundEvent, playEquipSound, flashScreen, spawnHitParticle, spawnAbilityAOEFX, dustUnderfoot] = Array(6).fill(none); C.sound = C.dip = C.lampOn = C.passed = null;
+      Date.now = () => T; Object.defineProperty(performance, 'now', { value: () => T, configurable: true, writable: true }); [playSoundEvent, playEquipSound, flashScreen, spawnHitParticle, spawnAbilityAOEFX, dustUnderfoot] = Array(6).fill(none); socket.emit = () => socket; C.sound = C.dip = C.lampOn = C.passed = null;
       match = { type: 'parkour', cfg: GAME_MODE_CONFIGS.parkour, active: true, roundActive: true, ffaKills: {} }; isDead = countdownActive = joyActive = false; M.going = true; for (const k of Object.keys(keys)) keys[k] = false;
       Object.assign(C.RUN, { full: Math.min(usual.full, most), best: most }); C.begin(); M.phase = 'run'; const say = log && (what => log(M.clock, what, camera.position, playerFeetY(), M)), think = brain(way, slow, rough, say, grip); let where = { x: 0, z: 0 };
       while (M.phase === 'run' && M.clock < max && M.falls < (rough ? 60 : 12)) {
@@ -50,7 +50,7 @@
       }
       return { done: M.done, falls: M.falls, fell, at: M.at, count: { ...M.count }, track: M.track, splits: [...M.splits], ms: kept.now.call(Date) - start };
     } finally {
-      Date.now = kept.now; if (perf) Object.defineProperty(performance, 'now', perf); else delete performance.now; [playSoundEvent, playEquipSound, flashScreen, spawnHitParticle, spawnAbilityAOEFX, dustUnderfoot] = quiet; C.sound = kept.sound; C.dip = kept.dip; C.lampOn = kept.lampOn; C.passed = kept.passed;
+      Date.now = kept.now; if (perf) Object.defineProperty(performance, 'now', perf); else delete performance.now; [playSoundEvent, playEquipSound, flashScreen, spawnHitParticle, spawnAbilityAOEFX, dustUnderfoot] = quiet; if (line) Object.defineProperty(socket, 'emit', line); else delete socket.emit; C.sound = kept.sound; C.dip = kept.dip; C.lampOn = kept.lampOn; C.passed = kept.passed;
       match = kept.match; isDead = kept.dead; countdownActive = kept.down; joyActive = kept.joy; M.going = kept.going; Object.assign(C.RUN, usual); for (const k of Object.keys(keys)) keys[k] = false; Object.assign(keys, kept.keys); window._slideUntil = 0; window._mobileSlide = false;
     }
   }

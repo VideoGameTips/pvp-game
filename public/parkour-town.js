@@ -39,7 +39,7 @@
 
     // ── the town ──
     // One long street along z: a strip of pavement in the middle, on which the course stands, a road on each side of it, and houses beyond. crossings: where streets go across.
-    const AVENUES = [[-21, -9], [9, 21], [-77, -65], [65, 77]], TOWN = { x0: -160, x1: 160, z0: -184, z1: 250 }; let CROSSINGS = [];
+    const AVENUES = [[-21, -9], [9, 21], [-77, -65], [65, 77]], TOWN = { x0: -160, x1: 160, z0: -184, z1: 388 }; let CROSSINGS = [];
     const between = (streets, a, b) => { const s = [...streets].sort((p, q) => p[0] - q[0]), out = []; let from = a; for (const [p, q] of s) { if (p > from) out.push([from, p]); from = Math.max(from, q); } if (b > from) out.push([from, b]); return out; };
     function roofLife(r, x0, z0, x1, z1, y, much) {
       const w = x1 - x0, d = z1 - z0, spots = [[.25, .28], [.72, .3], [.3, .72], [.74, .74]].sort(() => r() - .5).slice(0, much);
@@ -56,7 +56,7 @@
         if (middle) { for (let z = z0 + 3; z < z1 - 2; z += 6.5) for (const s of [-1, 1]) if (r() < .55) { rod([s * 7.6, .1, z], [s * 7.6, 3, z], .13, 0x6b4a3a, { sides: 5 }); ball(s * 7.6, 3.6, z, 1.25, pick(r, [0x5f9a4b, 0x74ab52, 0xc9a24a])); } if (z1 < strip.z1 + 6) continue; }
         const lot = Math.abs(x0 + x1) / 2 > 70 ? 17 : 13, across = Math.max(1, Math.round((x1 - x0) / lot)), deep = Math.max(1, Math.round((z1 - z0) / 13)), w = (x1 - x0 - 2) / across, d = (z1 - z0 - 2) / deep;
         for (let i = 0; i < across; i++) for (let k = 0; k < deep; k++) {
-          const l = { x0: x0 + 1 + i * w + r() * .7, z0: z0 + 1 + k * d + r() * .5 }; l.x1 = l.x0 + w - r() * 1.6 - .4; l.z1 = l.z0 + d - r() * 1.2 - .4;
+          const l = { x0: x0 + 1 + i * w + r() * .7, z0: z0 + 1 + k * d + r() * .5 }; l.x1 = l.x0 + w - r() * 1.6 - .4; l.z1 = l.z0 + d - r() * 1.2 - .4; if (middle && l.z0 < strip.z1 + 4) continue;
           const near = Math.hypot(Math.max(0, strip.x0 - l.x1, l.x0 - strip.x1), Math.max(0, strip.z0 - l.z1, l.z0 - strip.z1)), most = l.x1 <= strip.x0 ? strip.top + (near - 2) * .5 : 90, dice = r();
           const h = Math.min(most, near < 26 ? 11 + dice * 23 : near < 80 ? 15 + dice * 34 : 18 + dice * dice * 62), name = h > 34 ? pick(r, ['tower', 'dusk', 'office', 'slate']) : h > 19 ? pick(r, ['brick', 'office', 'rose', 'slate', 'cream', 'tower']) : pick(r, ['brick', 'cream', 'rose', 'sand', 'sand', 'brick']), light = pick(r, [0xffffff, 0xf4eee8, 0xe8e4ee, 0xfff4e6]);
           const draw = () => {

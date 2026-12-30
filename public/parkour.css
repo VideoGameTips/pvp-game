@@ -37,7 +37,8 @@
 #pk-end small { display: block; font-size: 17px; font-weight: 800; color: #ffc21f; }
 #pk-end b { display: block; font-size: 58px; line-height: 1.1; font-weight: 900; font-variant-numeric: tabular-nums; }
 #pk-end b.name { font-size: 40px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#pk-end div { display: flex; gap: 10px; justify-content: center; margin-top: 16px; }
+#pk-end div { display: flex; flex-wrap: wrap; gap: 8px 10px; justify-content: center; margin-top: 16px; }
+#pk-end div button.main { flex: 1 0 auto; }
 #pk-end div button { font-size: 16px; white-space: nowrap; }
 #pk-end div[hidden] { display: none; }
 #pk-end p { margin: 4px 0 0; font-size: 15px; color: #c7d3ee; }

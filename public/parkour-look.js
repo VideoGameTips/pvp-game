@@ -19,7 +19,7 @@
   function hold(i, x, y, z, { open = false, rx = 0, ry = 0, rz = 0, rate = 16, hang = false } = {}, dt) {
     const g = hands[i], k = 1 - Math.exp(-dt * rate); g._at.lerp(v.set(x, y, z), k); g._q.slerp(turn.setFromEuler(tilt.set(rx, ry, rz)), k);
     g.position.copy(g._at); g.quaternion.copy(g._q); g._open.visible = open; g._fist.visible = !open; g.visible = true;
-    (hang ? elbow.set(g._side * .95, .02, .12) : elbow.set(g._side * .46, -.62, .10)).sub(g._at).applyQuaternion(back.copy(g._q).invert()).normalize(); g._arm.quaternion.setFromUnitVectors(zAxis, elbow);      // (the sleeve runs back to the elbow, wherever the hand is)
+    (hang ? elbow.set(g._side * .95, Math.min(.02, g._at.y - .42), .12) : elbow.set(g._side * .46, -.62, .10)).sub(g._at).applyQuaternion(back.copy(g._q).invert()).normalize(); g._arm.quaternion.setFromUnitVectors(zAxis, elbow);      // (the sleeve runs back to the elbow, wherever the hand is)
   }
   const seen = (x, y, z) => camera.worldToLocal(new THREE.Vector3(x, y, z));
   let phase = 0;
@@ -135,7 +135,7 @@
   C.passed = id => { if (knows.has(id)) return; knows.add(id); try { localStorage.setItem('pvp_parkour_knows', JSON.stringify([...knows])); } catch (e) {} };
   C.hint = () => {
     const thumb = isTouchUI(), net = C.net?.on, T = I18N.t; if (M.phase === 'wait') return knows.size || net ? '' : T(thumb ? 'Push the stick forward to run' : 'W · run     SPACE · jump     SHIFT · slide');
-    if (M.phase === 'over') return net || thumb || !M.won ? '' : T('R · this course again'); if (M.falls === 1 && M.clock - M.fellAt < 2.4 && !net && !thumb) return T('R · from the start again');
+    if (M.phase === 'over') return ''; if (M.falls === 1 && M.clock - M.fellAt < 2.4 && !net && !thumb) return T('R · from the start again');
     const s = C.course.row[M.at + 1]; return s ? knows.has(s.id) && M.here < 2 && !(M.move?.t > 2) ? '' : T(s.tip[+thumb]) : knows.has('end') ? '' : T(thumb ? 'Before you land: SLIDE, and you roll' : 'Before you land: hold SHIFT, and you roll');
   };
 
@@ -143,8 +143,8 @@
   let hud = null, said = {}; const ORDER = ['1ST', '2ND', '3RD', '4TH', '5TH', '6TH'];
   function makeHud() {
     hud = document.createElement('div'); hud.id = 'pk';
-    hud.innerHTML = '<div id="pk-top"><b id="pk-time">0.00</b><span id="pk-gap"></span><div id="pk-line"></div></div><div id="pk-stage"><small></small><b></b></div><div id="pk-score"></div><div id="pk-note"></div><div id="pk-speed"><i></i><span></span></div><div id="pk-count"></div><div id="pk-end" hidden><small></small><b></b><p></p><div><button type="button" class="btn main"></button><button type="button" class="btn"></button></div></div>';
-    document.body.append(hud); const [again, friend] = hud.querySelectorAll('button'); bindTap(again, () => C.again()); bindTap(friend, () => { releasePointer(); C.net.invite(); });
+    hud.innerHTML = '<div id="pk-top"><b id="pk-time">0.00</b><span id="pk-gap"></span><div id="pk-line"></div></div><div id="pk-stage"><small></small><b></b></div><div id="pk-score"></div><div id="pk-note"></div><div id="pk-speed"><i></i><span></span></div><div id="pk-count"></div><div id="pk-end" hidden><small></small><b></b><p></p><div><button type="button" class="btn main"></button><button type="button" class="btn"></button><button type="button" class="btn"></button></div></div>';
+    document.body.append(hud); const [again, other, friend] = hud.querySelectorAll('button'); bindTap(again, () => C.again()); bindTap(other, () => C.again(!M.won)); bindTap(friend, () => { releasePointer(); C.net.invite(); });
   }
   const say = (id, text, prop = 'textContent') => { if (said[id + prop] === text) return; said[id + prop] = text; const el = hud.querySelector(id); if (el) el[prop] = text; };
   const dots = new Map();
@@ -172,7 +172,7 @@
     const T = I18N.t, i = M.at + 1, row = C.course?.row || [], since = M.clock - (M.at < 0 ? .8 : M.splits.at(-1)), fresh = M.phase === 'run' && since > 0 && since < 2.2;
     say('#pk-stage b', !fresh ? said['#pk-stage btextContent'] || '' : i < row.length ? T(row[i].name) : T('FINISH')); say('#pk-stage small', !fresh ? said['#pk-stage smalltextContent'] || '' : i < row.length ? i + 1 + ' / ' + row.length : ''); say('#pk-stage', fresh ? 'on' : '', 'className');
     if (M.phase === 'wait') say('#pk-gap', !N?.on ? T('LEVEL {n}', { n: M.level }) + (C.rival ? ' · ' + C.rival.name + ' ' + C.rival.secs.toFixed(2) : '') : N.round ? T('ROUND {n}', { n: N.round }) : '');
-    const end = hud.querySelector('#pk-end'), net = N?.on, over = net ? !!N.card : M.phase === 'over'; if (end.hidden === over) { end.hidden = !over; if (over) { end.children[1].className = ''; end.children[3].hidden = false; if (net) card(end); else { const [again, friend] = end.querySelectorAll('button'); C.result(end); friend.textContent = T('RACE A FRIEND'); again.textContent = (M.won ? T('LEVEL {n}', { n: M.level + 1 }) : T('AGAIN')) + (isTouchUI() ? '' : T(' (SPACE)')); } } }
+    const end = hud.querySelector('#pk-end'), net = N?.on, over = net ? !!N.card : M.phase === 'over'; if (end.hidden === over) { end.hidden = !over; if (over) { end.children[1].className = ''; end.children[3].hidden = false; if (net) card(end); else { const [again, other, friend] = end.querySelectorAll('button'), key = k => isTouchUI() ? '' : ` (${k})`; C.result(end); friend.textContent = T('RACE A FRIEND'); other.textContent = M.won ? T('AGAIN') + key('R') : T('SKIP') + key('N'); again.textContent = (M.won ? T('LEVEL {n}', { n: M.level + 1 }) : T('AGAIN')) + (isTouchUI() ? '' : T(' (SPACE)')); } } }
   };
   C.hudOff = () => { said = {}; document.body.classList.remove('parkour'); if (hud) { hud.style.display = 'none'; hud.querySelector('#pk-end').hidden = true; } if (other) { scene.remove(other); disposeBody(other); other = null; } for (const m of Object.values(remoteMeshes)) if (m?._pkTag) { m._pkTag.removeFromParent(); m._pkTag = null; } for (const h of hands || []) h.visible = false; if (paper?.parent) { paper.removeFromParent(); paper = null; } };
 })();

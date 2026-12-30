@@ -4,14 +4,14 @@
 // How it is painted: parkour-kit.js. What a course is made of: parkour-things.js. The town: parkour-town.js.
 (() => {
   'use strict';
-  const ID = 'parkour', WEST_SUN = [-2.16, .56, 0xffc68a], END = -127, TOP = 18.4;                    // where the sun stands (behind your left shoulder, low); where the last roof begins, and how high it is
+  const ID = 'parkour', WEST_SUN = [-2.16, .56, 0xffc68a], END = -127, TOP = 18.4, LONGEST = 8;      // where the sun stands (behind your left shoulder, low); where the last roof begins, and how high it is; the most stages before the walls that the street has room for
   const C = window.PVP_PARKOUR;
 
   planMap(ID, function* () {
     const G = MAP_GROUPS[ID], K = PVP_PARKOUR_KIT(G), T = PVP_PARKOUR_TOWN(K, G), P = K.PAINT, { box, mid, rod, quad, sheet, fill } = K, still = MAP_COLLIDERS[ID], B = PVP_PARKOUR_THINGS(K, T, G, still), { house, solid, thing, word, checkpoint } = B;
     G._glowBuilt = true; G._skyColor = 0xf6b98f;
     _ap(ID, { fog: [90, 430], zen: 0x4a74c4, sun: WEST_SUN, cloud: _CL(10, 0xfff1e4), fx: [], gusty: .12, snd: { wind: .1, windF: 420, ev: [] } });
-    setMapBounds(ID, 160, 560); G.userData.viewFar = 460; G.userData.viewNear = .08;
+    setMapBounds(ID, 160, 700); G.userData.viewFar = 460; G.userData.viewNear = .08;
     MAP_VOID[ID] = { rects: [], killY: -40 };                       // no floor anywhere: parkour.js has you back on a roof long before that
 
     // ── the last roof, and down to the finish: roll! ──
@@ -25,9 +25,10 @@
     for (const [x, color] of [[-3, 0x3f8f8b], [3, 0x7a5a8f]]) thing('parasol', x, 10, -168.7, x, [.3, 2.4, .3], color); for (const x of [-.8, .8]) thing('chair', x, 10, -170, Math.PI, null, 0x3f8f8b);
     { const r = K.seeded(404); for (const s of [-1, 1]) { const rope = s * 5.6; solid(rope - .06, 10, -169, rope + .06, 11, -157.4, { noVault: true }); for (let z = -157.4; z > -169.1; z -= 2.9) mid(rope, 10, z, .08, 1, .08, P.iron); rod([rope, 10.97, -169], [rope, 10.97, -157.4], .035, P.white, { sides: 4 }); for (let i = 0; i < 15; i++) T.fan(rope + s * (.55 + r() * 1.5), 10, -157.6 - (i + r() * .6) * .76, -s * 1.5708 + (r() - .5) * .5); } }
     for (const [a, b, n, sag] of [[-7.4, -7.7, 14, 1], [7.4, 7.7, 14, 1], [-7.4, 7.7, 20, 1.2], [7.4, -7.7, 20, 1.2]]) T.things.lamps([a, 15.8, -156.3], [b, 13.4, -171.6], n, sag); for (const x of [-7.7, 7.7]) rod([x, 10, -171.6], [x, 13.5, -171.6], .06, P.iron, { sides: 4 });
+    B.board(9.6, 11.4, -174.6, 21, 17, -174, { faces: [['s', 1, 'eraser']], legs: 2 });                     // (across the road from the crowd: the other game of the house)
     yield .2;
     // the street: a crossing under every stage, wide enough for two railway lines
-    const first = END + C.WALLS.long, crossings = [[-184, -172], [first - 43, first - 24]]; for (let k = 1; k < 8; k++) crossings.push([first + 42 * k - 31, first + 42 * k - 12]); T.town(crossings, { x0: -9, x1: 9, z0: END - 46, z1: 241, top: 22 }); yield .7;
+    const first = END + C.WALLS.long, crossings = [[-184, -172], [first - 43, first - 24]]; for (let k = 1; k <= LONGEST; k++) crossings.push([first + 42 * k - 31, first + 42 * k - 12]); crossings.push([first + 42 * LONGEST + 42, first + 42 * LONGEST + 57]); T.town(crossings, { x0: -9, x1: 9, z0: END - 46, z1: first + 42 * LONGEST + 25, top: 22 }); yield .7;
     K.done(); T.moving(); const fixed = still.slice(); yield .9;
 
     // ── the course ──

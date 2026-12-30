@@ -226,9 +226,10 @@
     return run.done ? { name, skin, track: run.track, secs: run.done } : null;
   }
   function go() { M.phase = 'run'; M.wait = 0; sound('go'); }
-  // R: this course from the start again, whenever you like. (While somebody asks for a race, R is the answer: parkour-online.js)
-  document.addEventListener('keydown', e => { if (e.code === 'KeyR' && !e.repeat && M.going && match?.type === 'parkour' && !C.net?.on && !C.net?.asked && M.phase !== 'wait' && !anyDialogOpen() && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)) restart(); });
-  C.again = () => { if (M.phase !== 'over' || M.after < .5 || C.net?.on) return; if (M.won) M.level++; restart(); };
+  // R: this course from the start again, whenever you like. (While somebody asks for a race, R is the answer: parkour-online.js) · N, at the end: the next level, won or not
+  document.addEventListener('keydown', e => { if (e.code === 'KeyN' && !e.repeat && M.phase === 'over' && match?.type === 'parkour' && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)) { C.again(true); return; } if (e.code === 'KeyR' && !e.repeat && M.going && match?.type === 'parkour' && !C.net?.on && !C.net?.asked && M.phase !== 'wait' && !anyDialogOpen() && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)) restart(); });
+  C.again = next => { if (M.phase !== 'over' || M.after < .5 || C.net?.on) return; if (next ?? M.won) { M.level++; keepLevel(M.level); } restart(); };
+  const kept = () => parseInt(localStorage.getItem('pvp_parkour_level'), 10) || 1, keepLevel = n => { if (n > kept()) try { localStorage.setItem('pvp_parkour_level', n); } catch (e) {} };
 
   const DOES = ['ground', 'air', 'slide', 'over', 'up', 'swing', 'wire', 'wall1', 'wall2', 'wall3', 'wall4'];
   const doing = () => M.move ? M.move.kind === 'onto' ? 'over' : M.move.kind : window._wallRun ? 'wall' + wallRunSide() : window._slideUntil && Date.now() < window._slideUntil ? 'slide' : M.air ? 'air' : 'ground';
@@ -236,7 +237,7 @@
   // The end of a run alone: your time against the other one's. Whoever wins may go on to the next level.
   C.result = el => {
     const run = C.rival, T = I18N.t, n = M.level, [small, big, about] = el.children, key = 'pvp_parkour_times', keep = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }; let times = {}; try { times = JSON.parse(localStorage.getItem(key)) || {}; } catch (e) {}
-    const was = +times[n] || 0, record = !was || M.done < was; M.won = !run || M.done <= run.secs; if (record) { times[n] = +M.done.toFixed(2); keep(key, JSON.stringify(times)); } if (M.won) keep('pvp_parkour_level', Math.max(n + 1, parseInt(localStorage.getItem('pvp_parkour_level'), 10) || 1));
+    const was = +times[n] || 0, record = !was || M.done < was; M.won = !run || M.done <= run.secs; if (record) { times[n] = +M.done.toFixed(2); keep(key, JSON.stringify(times)); } if (M.won) keepLevel(n + 1);
     small.textContent = M.won ? T('LEVEL {n} DONE', { n }) : T('{name} WINS', { name: run.name }); big.textContent = M.done.toFixed(2);
     about.textContent = [run && run.name + ' ' + run.secs.toFixed(2), was && (record ? T('Your best time!') : T('Your best: {b}', { b: was.toFixed(2) }))].filter(Boolean).join(' · ');
   };
