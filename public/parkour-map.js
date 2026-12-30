@@ -34,9 +34,9 @@
     // ── the course ──
     let old = null; const drop = g => { const kept = new Set(thingsOnCard(G)); g.removeFromParent(); const now = thingsOnCard(G); for (const x of thingsOnCard(g)) if (kept.has(x) && !now.has(x)) x.dispose?.(); };
     C.build = plan => {
-      if (C.course?.seed === plan.seed && old?.parent) return; if (old) drop(old); const g = old = new THREE.Group(); g.name = 'course'; G.add(g); for (const list of ['bars', 'zips', 'boards', 'movers', 'checkpoints']) C[list].length = 0;
+      const name = [plan.seed, plan.hot, ...plan.row.map(s => s.id)].join(' '); if (C.course?.name === name && old?.parent) return; if (old) drop(old); const g = old = new THREE.Group(); g.name = 'course'; G.add(g); for (const list of ['bars', 'zips', 'boards', 'movers', 'faces', 'checkpoints']) C[list].length = 0;
       const k2 = PVP_PARKOUR_KIT(g, true), t2 = PVP_PARKOUR_TOWN(k2, g), list = [], b2 = PVP_PARKOUR_THINGS(k2, t2, g, list), { way, starts } = C.lay(plan, b2, k2, END); start(k2, t2, b2, starts[0], plan.tops[0]); C.checkpoints.push(lastRoof); k2.done(); t2.moving(); g.updateMatrixWorld(true);
-      C.start = { x: 0, y: plan.tops[0], z: starts[0] + 17, yaw: 0 }; C.course = { ...plan, starts, way, from: starts[0] + 17, to: C.finish.z, update: t2.update }; still.length = 0; still.push(...fixed, ...list); if (activeMapName === ID) { wallColliders.length = 0; wallColliders.push(...still); } for (const m of C.movers) m.at(0);
+      C.start = { x: 0, y: plan.tops[0], z: starts[0] + 17, yaw: 0 }; C.course = { ...plan, name, starts, way, from: starts[0] + 17, to: C.finish.z, update: t2.update }; still.length = 0; still.push(...fixed, ...list); if (activeMapName === ID) { wallColliders.length = 0; wallColliders.push(...still); } for (const m of C.movers) m.at(0);
     };
     // START: a court with lanes, the gate, and people who came to watch
     function start(K, T, B, z, y) {

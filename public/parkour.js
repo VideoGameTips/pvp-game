@@ -172,6 +172,11 @@
     if (M.on) { step.set(M.on.box.min.x, M.on.box.max.y, M.on.box.min.z).sub(was); if (step.lengthSq() < 4) { p.add(step); lastPlayerPos.add(step); if (M.on.carry && dt > .001) { D.x = step.x / dt * .6; D.z = step.z / dt * .6; } } }
     else if (D.x || D.z) { p.x += D.x * dt; p.z += D.z * dt; lastPlayerPos.x += D.x * dt; lastPlayerPos.z += D.z * dt; const k = 1 - 1.2 * dt; D.x *= k; D.z *= k; }
   }
+  // On the way to a blue wall people look at it, and pressing forward they would cross its line before it begins, and fall down behind it. The line holds them.
+  function toTheWall() {
+    const p = camera.position, feet = playerFeetY();
+    for (const w of C.faces) { const left = p.z - w.from, most = w.x - PLAYER_RADIUS - .06, out = p.x * w.side - most; if (left < 0 || left > 5 || out < 0 || out > .9 || feet < w.low - .5 || feet > w.high - 1.7) continue; p.x = lastPlayerPos.x = most * w.side; if (_extVel.x * w.side > 0) _extVel.x = 0; }
+  }
   // Struck by something: off you go, and you have to find your feet again.
   function knock([vx, up, vz]) {
     if (M.t - M.struck < .6) return; M.struck = M.t; M.move = null; halt(); _extVel.x = vx; _extVel.z = vz; window._blastCarry = true; slamState = { vel: up, type: 'jump' }; M.air = M.thrown = true; M.speed = RUN.from; C.dip?.(2.4); sound('hit');
@@ -194,7 +199,7 @@
       if (!M.kicked) M.kicked = n || { x: 0, z: 0 }; else if (n && (n.x !== M.kicked.x || n.z !== M.kicked.z)) { wallKickUsed = false; window._climbArmed = true; M.kicked = null; }
     } else if (!air) M.kicked = null;
     flow(dt, dir, air);
-    if (!air) M.thrown = false; else if (!M.thrown) holdTheLeap(dir);
+    if (!air) M.thrown = false; else if (!M.thrown) holdTheLeap(dir); if (air && !window._wallRun) toTheWall();
     const held = takeHold(dir); M.space = M.jumps;
     if (held) carry(dt);
     return held;

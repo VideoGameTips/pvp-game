@@ -94,7 +94,7 @@
       tower: (x, f, h, s = .95) => S.house(x - s, f - s, x + s, f + s, h, { wall: 'brick', floor: 'slab', leave: '', hold: 'nsew' }),
       over: (x0, f0, x1, f1, h, tall = 1.05, kind = pick(r, ['wall', 'air', 'plants'])) => B.over(x0, z(f1), x1, z(f0), y(h), tall, kind),
       under: (x0, f0, x1, f1, h, ...how) => B.under(x0, z(f1), x1, z(f0), y(h), ...how),
-      wall: (side, f0, f1, h0, h1, art, near = 2.9) => B.board(side > 0 ? near : -near - .6, y(h0), z(f1), side > 0 ? near + .6 : -near, y(h1), z(f0), { faces: [[side > 0 ? 'w' : 'e', side > 0 ? -1 : 1, art]], legs: 2, heads: Math.max(2, Math.round((f1 - f0) / 4.6)) }),
+      wall: (side, f0, f1, h0, h1, art, near = 2.9) => { C.faces.push({ side, x: near, from: z(f0), low: y(h0), high: y(h1) }); B.board(side > 0 ? near : -near - .6, y(h0), z(f1), side > 0 ? near + .6 : -near, y(h1), z(f0), { faces: [[side > 0 ? 'w' : 'e', side > 0 ? -1 : 1, art]], legs: 2, heads: Math.max(2, Math.round((f1 - f0) / 4.6)) }); },
       bar: (x, f, h, half) => B.bar(x, y(h), z(f), 'x', half), wire: (a, b, low) => B.wire([a[0], y(a[2]), z(a[1])], [b[0], y(b[2]), z(b[1])], low),
       spring: (x, f, h, up, push) => B.spring(x, z(f), y(h), 0, -1, up, push), steam: (x, f, h, ...how) => B.steam(x, z(f), y(h), 0, -1, ...how),
       ball: (x, f, h, o) => B.ball(x, z(f), y(h), o), sweeper: (x, f, h, ...how) => B.sweeper(x, z(f), y(h), ...how), deck: (w, d, path) => B.deck(w, d, t => { const [x, f, h] = path(t); return [x, y(h), z(f)]; }),

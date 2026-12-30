@@ -1,5 +1,5 @@
 // 🏃 PARKOUR: what a course is made of. Each thing is drawn and made solid in one go, and whatever a runner can use is written into the tables of PVP_PARKOUR
-// (bars, zips, boards, movers, checkpoints), which parkour.js reads. PVP_PARKOUR_THINGS(kit, town, group, walls) gives them, in the coordinates of the map; the
+// (bars, zips, boards, movers, faces, checkpoints), which parkour.js reads. PVP_PARKOUR_THINGS(kit, town, group, walls) gives them, in the coordinates of the map; the
 // stages (parkour-stages.js) are put together out of them. The colours: yellow this way, blue run along it, orange slide under it, red it throws or carries you.
 //
 // What moves is a function of the race's clock, so it stands in the same place for everybody, and in every run of the same course. A mover:
@@ -8,7 +8,7 @@
 //   reset()     as if nobody had been here (a plank that has fallen)
 (() => {
   'use strict';
-  const C = window.PVP_PARKOUR = { bars: [], zips: [], boards: [], movers: [], checkpoints: [], start: null, finish: null };
+  const C = window.PVP_PARKOUR = { bars: [], zips: [], boards: [], movers: [], faces: [], checkpoints: [], start: null, finish: null };
   window.PVP_PARKOUR_THINGS = (K, T, G, walls, roofs) => {
   const P = K.PAINT, { box, mid, rod, round, quad, at, sheet, chevron, fill } = K;
 
