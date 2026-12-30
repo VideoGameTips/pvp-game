@@ -7,7 +7,7 @@ function verifyRelay() {
   const start = source.indexOf("socket.on('shoot',");
   const shots = [], player = { id: 'tester', matchId: 'duel', lastShot: 0 };
   let handler, now = 10000;
-  vm.runInNewContext(source.match(/^const (?:near|text|shown) = .*$/gm).join('\n') + '\n' + source.slice(start, source.indexOf('\n  });', start)+7), {
+  vm.runInNewContext(source.match(/^(?:const (?:near|text|shown|ADMIN_SKIN_IDS) = |function cleanSkinId\().*$/gm).join('\n') + '\n' + source.slice(start, source.indexOf('\n  });', start)+7), {
     players: { tester: player }, socket: { id: player.id, on: (_, fn) => handler = fn },
     Date: { now: () => now }, hellfireWeapon: () => false, coldOf: () => null,
     emitToMatch: (room, event, data) => { assert.equal(room, 'duel'); assert.equal(event, 'bulletFired'); shots.push(data); },

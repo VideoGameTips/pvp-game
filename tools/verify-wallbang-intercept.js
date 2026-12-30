@@ -15,7 +15,7 @@ function verifyServer() {
     WEAPON_DAMAGE: { gatecrasher: 5, gatecrasher_beam: 40, pistol: 25 }, WEAPON_HS_MULT: {}, DAMAGE_OVERRIDE_CAPS: {},
     falloffMultiplier: () => 1, dist3: () => 0 };
   vm.createContext(context);
-  vm.runInContext(source.match(/^const (?:near|text|shown) = .*$/gm).join('\n'), context);
+  vm.runInContext(source.match(/^(?:const (?:near|text|shown|ADMIN_SKIN_IDS) = |function cleanSkinId\().*$/gm).join('\n'), context);
   const start = source.indexOf('function canUseHellfire(');
   vm.runInContext(source.slice(start, source.indexOf('// Damage drop-off', start)), context);
   for (const name of ['shoot', 'projectileIntercept']) {
