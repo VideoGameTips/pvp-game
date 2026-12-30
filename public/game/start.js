@@ -373,7 +373,7 @@ function confirmLoadout() {
   sanitizeLoadoutSlots();       // and the right kind in each: a primary in the secondary slot is put right here
 
   document.getElementById('loadout-screen').style.display = 'none';
-  if (loadoutMode === 'own') { window.PVP_EASY.keepHeld(); window.PVP_EASY.play(); return; }      // "Build your own": straight into a match with it
+  if (loadoutMode === 'own') { window.PVP_EASY.keepHeld(); window.PVP_EASY.playChosen(); return; }      // the loadout you just picked: into the match with it
   if(gameStarted&&isDead&&match?.type==='elim'&&!match.over){
     watchEliminationRound();
     showAnnouncement('LOADOUT UPDATED','Active next round','#4cf',1400);return;

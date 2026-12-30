@@ -82,9 +82,20 @@
     QUICK = quick; STARTER = quick.starter; nextMap = ''; paint();
     clearTimeout(lookedAt); lookedAt = setTimeout(prepare, 900);
   }
+  // Every match starts with the loadout screen: you pick (or keep) your weapons, press READY, and only then does it begin (confirmLoadout in start.js
+  // calls playChosen). PLAY, PLAY AGAIN and a room's "play against bots" all come through here.
   function play() {
     if (QUICK.first) { selectMode(QUICK.first); return; }
     if (!gunsReady()) { withGuns(play); return; }                                   // (looks.js: they are a moment behind the page)
+    if (match || gameStarted || inLobby) teardownMatchWorld();
+    closeOtherDialogs();
+    for (const id of ['overlay', 'mode-screen', 'kits-panel', 'shop-screen']) { const el = $(id); if (el) el.style.display = 'none'; }
+    selectedModeConfig = config(); hold(chosen());
+    showLoadoutScreen('own');
+  }
+  function playChosen() {
+    if (QUICK.first) { selectMode(QUICK.first); return; }
+    if (!gunsReady()) { withGuns(playChosen); return; }
     if (match || gameStarted || inLobby) teardownMatchWorld();
     closeOtherDialogs();
     for (const id of ['overlay', 'mode-screen', 'loadout-screen', 'shop-screen']) { const el = $(id); if (el) el.style.display = 'none'; }
@@ -271,5 +282,5 @@
   $('kit-btn')?.addEventListener('click', () => openKits());
   // For what begins with QUICK.first and starts its matches itself: the map that is ready, and one more for the next time.
   const takeMap = () => { const id = nextMap; nextMap = ''; return id; }, prepare = () => { if (!nextMap) drawNext(); };
-  window.PVP_EASY = { takeMap, prepare, turnTo, label, arrive, play, over, openKits, paint, keepHeld, holdMine, get newcomer() { return isNew(); } };
+  window.PVP_EASY = { takeMap, prepare, turnTo, label, arrive, play, playChosen, over, openKits, paint, keepHeld, holdMine, get newcomer() { return isNew(); } };
 })();
