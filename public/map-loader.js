@@ -22,6 +22,7 @@
 
 const MAP_PLANS = {};            // id -> { steps, dress, last (one more, after the passes below), ready, work, undo }
 const HILL_MAPS = new Set(['vastlands', 'volcano_isle', 'island_war', 'hill_country']);
+const WAR_MAPS = new Set([...HILL_MAPS, 'bastion_reach']);   // (plus the one team map that has vehicles: it is dealt in the vote, so it is not a hill map)
 const MAPS_KEPT = 2;             // the map you are on and the one before it
 let recentMaps = [];             // newest first
 
@@ -110,7 +111,7 @@ function buildSomeOfMap(id, ms) {
 // The same with what is parked there: a hill map is six tenths land, and the rest of the bar is for its vehicles.
 let parking = null;                                                     // { id, cars }: the ones that are being made
 function buildSomeOfAll(id, ms) {
-  const land = HILL_MAPS.has(id) ? .6 : 1, at = buildSomeOfMap(id, ms);
+  const land = WAR_MAPS.has(id) ? .6 : 1, at = buildSomeOfMap(id, ms);
   if (at < 1 || land === 1) return at * land;
   if (parking?.id !== id) parking = { id, cars: window.PVP_VEHICLES?.stockUp(id) || [].values() };
   for (const end = performance.now() + ms; ;) {
@@ -251,8 +252,8 @@ async function closeWhenSmooth(cover) {
 // When its files do not come, the player is told, and can try again (it does so by itself when the line is back) or go back to the modes.
 function withMap(id, go) {
   if (!gunsReady()) { withGuns(() => withMap(id, go)); return; }      // (looks.js)
-  if (!HILL_MAPS.has(id) && mapHere(id) && MAP_GROUPS[id] && (mapIsReady(id) || buildSomeOfMap(id, 60) >= 1)) { go(); return; }   // (on a hill map a hundred fighters come in as well, and that is never a blink)
-  const picture = MAP_FEELS[id] || HILL_MAPS.has(id) || id === 'parkour' ? MAP_PREVIEW_DIR + id + '.jpg' : '';       // (those of the vote and of King of the Hill have one)
+  if (!WAR_MAPS.has(id) && mapHere(id) && MAP_GROUPS[id] && (mapIsReady(id) || buildSomeOfMap(id, 60) >= 1)) { go(); return; }   // (on a hill map a hundred fighters come in as well, and that is never a blink)
+  const picture = MAP_FEELS[id] || WAR_MAPS.has(id) || id === 'parkour' ? MAP_PREVIEW_DIR + id + '.jpg' : '';       // (those of the vote and of King of the Hill have one)
   const cover = coverPage(mapCardLabel(id), 'Building the map…', picture), coming = mapHere(id) ? 0 : 0.4;      // (how much of the bar is for its files)
   const build = () => fetchMap(id, at => cover.fill(coming * at)).then(() => buildMapSlowly(id, at => cover.fill(coming + (1 - coming) * at)))
     .then(() => { try { go(); } finally { closeWhenSmooth(cover); } }, e => {

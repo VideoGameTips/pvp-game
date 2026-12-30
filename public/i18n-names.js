@@ -6,7 +6,7 @@
     'Burst Rifle': '点射步枪', 'Lever Rifle': '杠杆步枪', 'Vector SMG': 'Vector 冲锋枪', 'Crossbow': '弩', 'Flamethrower': '喷火器', 'Grenade Launcher': '榴弹发射器', 'Railgun': '磁轨炮',
     'Minigun': '转管机枪', 'Freeze Gun': '冰冻枪', 'Bow': '爆炸弓', 'Swarm Rifle': '蜂群步枪', 'Mortar Rifle': '迫击步枪', 'Harpoon Gun': '鱼叉枪', 'Compressed Air Rifle': '气步枪', 'Twin Barrel AR': '双管步枪',
     'Cyroclasm': '冰爆枪', 'Storm Bloom': '雷暴霰弹枪', 'Chain Gun': '链式机枪', 'Javelin Launcher': '标枪导弹', 'M4 Commando': 'M4 突击步枪', 'M12 Machine Shotgun': 'M12 连发霰弹枪', 'Rad Pulse': '辐射脉冲枪',
-    'Raptor': '猛禽冲锋枪', 'Bulldog': '斗牛犬步枪', 'Gravity Cannon': '重力炮', 'Supernova': '超新星', 'Stellar Launcher': '恒星发射器', 'The Mosquito': '蚊子枪', 'Volt Arc': '电弧枪', 'The Corkscrew': '螺旋枪', 'Thorncaster': '荆棘枪', 'Riftmaker': '裂隙枪', 'Resonator': '共振枪',
+    'Raptor': '猛禽冲锋枪', 'Bulldog': '斗牛犬步枪', 'Gravity Cannon': '重力炮', 'Supernova': '超新星', 'Bastion Reach': '堡垒之境', 'BASTION REACH': '堡垒之境', 'Stellar Launcher': '恒星发射器', 'The Mosquito': '蚊子枪', 'Volt Arc': '电弧枪', 'The Corkscrew': '螺旋枪', 'Thorncaster': '荆棘枪', 'Riftmaker': '裂隙枪', 'Resonator': '共振枪',
     // second guns
     'Pistol': '手枪', 'Revolver': '左轮手枪', 'Flare': '信号枪', 'Cycler': '循环手枪', 'Hand Cannon': '手炮', 'Machine Pistol': '冲锋手枪', 'Gatecrasher': '破门手枪', 'Shorty': '短管霰弹枪', 'Dart Gun': '毒镖枪',
     'Laser Pointer': '激光笔', 'Auto Revolver': '自动左轮', 'Snubnose': '短管左轮', 'Duelist': '决斗手枪', 'Mauser C96': '毛瑟 C96', 'Nail Gun': '钉枪', 'Slingshot': '弹弓', 'Akimbo': '双枪', 'Gunslinger': '快枪手霰弹枪',

@@ -103,7 +103,7 @@ function withPack(name, go) {
 
 // ── what a match needs before it begins ──
 const MATCH_PACKS = {
-  war: () => HILL_MAPS.has(mapOfMatch()),                                       // vehicles, aircraft, manned guns, and a hundred people at once: only the big open maps have them
+  war: () => WAR_MAPS.has(mapOfMatch()),                                       // vehicles, aircraft, manned guns, and a hundred people at once: only the big open maps have them
   squads: () => !!selectedModeConfig.squad,
   nightmare: () => selectedDifficulty === 'nightmare',
   party: () => PVP_SETS.isParty(currentModeId()),

@@ -1,5 +1,7 @@
 // The long sentences in Chinese: what things are for, what the characters say, the story. (Short ones: i18n-words.js.)
 I18N.add({
+  // BASTION REACH
+  "10v10 combined arms. Two full-fleet bases face across a long mountain valley. Four fortified summits command the approaches; defend your airfield and break through the enemy gates.": "10v10 诸兵种合成。两支完整舰队的基地隔着一条长长的山谷对峙。四座设防的山顶控制着各条通路；守住你的机场，攻破敌人的大门。",
   // SUPERNOVA
   "Charge a miniature star. It drifts forward, collapses, then releases an expanding blast. Shoot the star to destroy it.": "蓄能一颗微型恒星。它向前飘行，坍缩后释放不断扩大的冲击波。击中恒星可将其摧毁。",
   // WEAPONS
