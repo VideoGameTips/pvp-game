@@ -474,15 +474,12 @@ function beginSwingAnim(model, prof, cd, share, longest) {
   meleeSwingDur = prof ? Math.min(prof.ms, cd * 0.95) : Math.min(cd * share, longest);
   meleeSwingT = 0;
   if (!model) return;
+  if (model._katana) { katanaCuts(model); return; }
   model._swingAs = null;
   if (meleeSwingType === 'punch') model._punchLeft = !model._punchLeft;
   else if (prof?.alt) model._swingSide = (model._swingSide || 1) * -1;
   else if (meleeSwingType === 'slash') model._slashSide = (model._slashSide || 1) * -1;
   else if (meleeSwingType === 'thrust') model._thrustDir = (model._thrustDir || 1) * -1;
-  if (!prof?.park) return;
-  const sd = model._swingSide || 1, { position: at, rotation: turn } = model;
-  model._swingKeys = [_MS(.001, [(at.x - MELEE_REST_POS.x) * sd, at.y - MELEE_REST_POS.y, at.z - MELEE_REST_POS.z], [turn.x, turn.y * sd, turn.z * sd]), ...prof.keys];
-  model._park = null;
 }
 function tryMelee() {
   if (inLobby) return;   // 🛋️ the lobby's fists cannot hit, shoot or throw anything

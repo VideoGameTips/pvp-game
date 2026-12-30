@@ -909,7 +909,6 @@ function buildEventHorizonKatana() {
   gpBox(g,grip,.022,.024,.158,0,0,.137);
   for(let i=0;i<6;i++)gpBox(g,steel,.024,.025,.006,0,0,.074+i*.024,0,.3);
   gpBox(g,steel,.029,.030,.012,0,0,.217);
-  g.userData.eventHorizonBlade=true;
   g.position.set(.10,-.12,-.20);return g;
 }
 function buildNopeShield() {

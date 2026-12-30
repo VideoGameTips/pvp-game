@@ -300,6 +300,7 @@ function startMeleeEquipAnim(idx, ms) {
     const want = base && equippedMeleeModelSkins[base.id];
     const skin = want && MELEE_MODEL_SKINS.find(s => s.id === want && s.melee === base.id);
     if (skin && skin.equip && skin._model === model) _beginEquip(model, skin, true);
+    else if (model?._katana) { if (ms !== 0) _beginEquip(model, KATANA_DRAW, true); }
     else if (model && base) startDefaultEquip(model, base, 'melee', ms);
   } catch (e) { finishEquip(); }
 }

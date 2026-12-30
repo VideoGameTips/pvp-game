@@ -147,7 +147,7 @@ it up is Job 4 in his server-move doc. Full runbook: `docs/DEPLOY.md` in the pri
 
 ## Where things live
 
-**`public/game.js` is gone.** What it was (some 32,300 lines) stands in 31 files of `public/game/`, none longer than 1,398 lines. The page still asks for `game.js`: the
+**`public/game.js` is gone.** What it was (some 32,300 lines) stands in 35 files of `public/game/`, none longer than 1,398 lines. The page still asks for `game.js`: the
 server joins them in the order of `public/game/files.json` and sends them as ONE script, so everything works as before (a function may be used above the
 file it stands in, all of them share the same names).
 
@@ -186,6 +186,7 @@ file it stands in, all of them share the same names).
 | `online.js` | what the server says and what it is told; several real players in one match |
 | `grenades.js` | what is thrown and what stays lying: grenades, black holes, ice |
 | `swings.js` | how each melee weapon is swung, looked at and used |
+| `katana.js` | the katana: both hands on it, its two cuts, the guards it is thrown into by the shots it meets, and the sparks |
 | `match.js` | a match from the countdown to the end; the message feed; every frame |
 | `start.js` | choosing a loadout, the map vote, signing in, chat, challenges |
 | `lobby-and-shop.js` | display settings, what the lobby offers, buying, chests, the admin panel |

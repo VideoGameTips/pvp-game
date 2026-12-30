@@ -345,7 +345,7 @@ function updateCylinders(dt) {
 function ejectFiredCase(model) {
   if (model?._ironMaiden) return;   // the chamber press ejects its own illuminated hull
   const id = WEAPONS[currentWeaponIdx]?.id;
-  const k = EJECT_ON_FIRE[id];
+  const k = EJECT_ON_FIRE[id] && (model?._caseLight ? 'light' : EJECT_ON_FIRE[id]);
   if (!k || !model || !model._anchors) return;
   // A minigun at 32 ms a round would bury the screen in brass.
   if (_rProps.length > 26) return;

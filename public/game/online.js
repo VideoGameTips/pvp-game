@@ -388,7 +388,7 @@ socket.on('projectileDeflected', data => {
   const end = data.shooterId === myId ? camera.position.clone().add(new THREE.Vector3(0,-.35,0))
     : (remoteMeshes[data.shooterId]?.position.clone().add(new THREE.Vector3(0,1.15,0)) || new THREE.Vector3(shooter.x,shooter.y-.35,shooter.z));
   if (data.defenderId === myId) {
-    flashHitIndicator('guard');triggerDeflectImpact(start);
+    flashHitIndicator('guard');triggerDeflectImpact(start, { from: data.shooterId });
     if (meleeAbilityBuff?.type === 'deflect' && Number.isFinite(data.remainingMs)) {
       meleeAbilityBuff.endTime=Date.now()+data.remainingMs;meleeAbilityBuff.extendLeft=data.extendLeft;
     }
@@ -460,7 +460,7 @@ socket.on('playerHit', data => {
     const oldHp = players[myId]?.hp ?? data.hp;
     const dmgAbsorbed = Math.max(0, oldHp - data.hp);
     flashHitIndicator('guard');
-    triggerDeflectImpact(_bulletWorldPosById(data.bulletId) || _fallbackDeflectWorldPos());
+    triggerDeflectImpact(_bulletWorldPosById(data.bulletId) || _fallbackDeflectWorldPos(), { from: data.shooterId });
     if (dmgAbsorbed > 0) socket.emit('healSelf', { amount: dmgAbsorbed });
     reflectDamageToShooter(data.shooterId, data.weapon, data.bulletId, data.damage??dmgAbsorbed);
     if (data.bulletId) {

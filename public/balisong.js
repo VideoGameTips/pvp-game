@@ -57,14 +57,7 @@ const BALISONG_MOVES = (() => {
       kr: [[0, 0], [.26, 0], [.70, -T], [.78, -T], [1.22, -2 * T], [2.06, -2 * T], [2.64, -3.5 * T], [3.46, -3.5 * T], [4.30, -6 * T], [4.90, -6 * T]],
       A: [[0, 0], [.26, 0], [.38, 1.6], [.54, .6], [.70, 0], [.78, 0], [.90, 2.3], [1.06, .9], [1.22, 0], [2.06, 0], [2.20, 1.8], [2.38, 2.6], [2.64, .07], [3.00, .13], [3.46, .06], [3.58, 2.2], [3.76, .9], [3.92, 2.6], [4.12, .8], [4.30, 0], [4.90, 0]], B: [[0, 0], [.26, 0], [.42, 1.2], [.58, 2.2], [.70, 0], [.78, 0], [.94, 1.0], [1.08, 2.4], [1.22, 0], [2.06, 0], [2.24, .9], [2.42, 2.2], [2.64, .08], [3.00, .16], [3.46, .06], [3.62, 1.0], [3.80, 2.5], [3.96, 1.0], [4.14, 2.1], [4.30, 0], [4.90, 0]] },
   };
-})();
-// Through all the places of a list, without a corner and never past one of them (a cubic with the slopes held back)
-function _glide(keys, t) {
-  const n = keys.length; if (t <= keys[0][0]) return keys[0][1]; if (t >= keys[n - 1][0]) return keys[n - 1][1]; let i = 0; while (keys[i + 1][0] < t) i++;
-  const slope = k => { if (k <= 0 || k >= n - 1) return 0; const h0 = keys[k][0] - keys[k - 1][0], h1 = keys[k + 1][0] - keys[k][0], d0 = (keys[k][1] - keys[k - 1][1]) / h0, d1 = (keys[k + 1][1] - keys[k][1]) / h1; return d0 * d1 <= 0 ? 0 : 3 * (h0 + h1) / ((2 * h1 + h0) / d0 + (h1 + 2 * h0) / d1); };
-  const [ta, a] = keys[i], [tb, b] = keys[i + 1], h = tb - ta, u = (t - ta) / h, u2 = u * u, u3 = u2 * u; return a * (2 * u3 - 3 * u2 + 1) + slope(i) * h * (u3 - 2 * u2 + u) + b * (3 * u2 - 2 * u3) + slope(i + 1) * h * (u3 - u2);
-}
-
+})();// (_glide, which goes through a list of places without a corner: game/katana.js)
 function buildButterflyKnife() {
   const g = new THREE.Group(), V = (x, y, z) => new THREE.Vector3(x, y, z), smooth = o => { o.userData.noSmooth = true; return o; }, put = (to, geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => smooth(gpMesh(to, geo, mat, x, y, z, rx, ry, rz)), side = f => { for (const s of [-1, 1]) f(s); };
   const satin = gpFinish(0xaeb6c0, .34, .92, 'steel'), polish = gpFinish(0xeaf1fa, .10, .96, 'steel'), black = gpFinish(0x15181e, .36, .62, 'steel'), steel = gpFinish(0x8b949f, .28, .86, 'steel'), blue = gpFinish(0x1546e6, .22, .88, 'steel'), dark = gpFinish(0x07080b, .7, .2, 'steel'); blue.emissive.setHex(0x061a66); polish.emissive.setHex(0x10151c);

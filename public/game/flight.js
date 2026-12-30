@@ -662,7 +662,7 @@ function updateBullets(dt) {
       }
     }
     if (b._cork) _corkStep(b, dt); else b.mesh.position.addScaledVector(b.dir, b.speed * dt);   // (the Corkscrew goes round its line instead of along it)
-    if (b.mesh._negative) PVP_NEGATIVE.flies(b, _bulletPrevTrail.set(px0, py0, pz0), b.mesh.position);
+    b.mesh._flies?.(b, _bulletPrevTrail.set(px0, py0, pz0), b.mesh.position);      // (one that leaves a line behind it: negative.js, neko.js)
     if (!b.isOwn && b.mesh.visible && !b._lingerMs) { const past = _trailWay.subVectors(b.mesh.position, camera.position).dot(b.dir); if (past > 0 && _trailWay.lengthSq() - past * past < .16) b.mesh.visible = false; }      // it went by your ear: from that close its tail would fill the screen
     if (b.mesh._growTrail) b.mesh._growTrail.scale.y = 0.08 + 0.92 * Math.min(1, (now - b.createdAt) / 90);
     if (b.mesh._donutTrail) _emitDonutTrail(b.mesh._donutTrail.tint, b.mesh._donutTrail.r, _bulletPrevTrail.set(px0, py0, pz0), b.mesh.position);
@@ -804,7 +804,7 @@ function updateBullets(dt) {
           if (bestT < Infinity && bestT <= wallHitT) {
             const at = new THREE.Vector3(px0 + tDx * bestT, py0 + tDy * bestT, pz0 + tDz * bestT);
             if(b.mesh._apexTrail)_emitApexTrail(_bulletPrevTrail.set(px0,py0,pz0),at);
-            roundBursts(b, at);
+            if (!holdingReflectKatana() || b._booms) roundBursts(b, at);      // (sent back by the katana, it bursts on the blade and not before your eyes: katana.js)
             // Shields and parry are judged HERE, when the round actually
             // arrives, so raising one mid-flight genuinely saves you.
             const piercesDefense = weaponPiercesDefenses(b.weaponId);
@@ -812,7 +812,7 @@ function updateBullets(dt) {
               const _mp = meleeAbilityBuff?.type;
               if ((holdingReflectKatana() || !piercesDefense && _mp === 'deflect') && !b._booms) {
                 flashHitIndicator('guard');
-                triggerDeflectImpact(at);
+                triggerDeflectImpact(at, { from: b.botId });
                 const damage = Math.round(getClientWeaponDamage(b.weaponId) * (b.preciseHeadshot && wasHead ? headshotMultFor(b.weaponId) : 1) * projectileWallDamageScale(b,bestT));
                 reflectDamageToShooter(b.botId, b.weaponId, b.id, damage);
               } else if (piercesDefense || _mp !== 'parry') {

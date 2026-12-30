@@ -19,7 +19,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       const light = new THREE.HemisphereLight(0xffffff, 0x8098aa, 2); scene.add(light);
       camera.position.set(0, 1.65, 0); camera.quaternion.identity();
       camera.aspect = 1280 / 800; camera.fov = 75; camera.updateProjectionMatrix();
-      activeSlot = 'melee'; selectedMeleeIdx = MELEE_ITEMS.findIndex(x => x.id === 'katana');
+      activeSlot = 'melee'; selectedMeleeIdx = MELEE_ITEMS.findIndex(x => x.id === 'tennis_racket');      // (the katana has guards of its own: verify-katana-browser.js)
       const model = meleeModels[selectedMeleeIdx]; model.visible = true;
       let now = 1000; const callbacks = [];
       Object.defineProperty(performance, 'now', { configurable: true, value: () => now });
@@ -59,7 +59,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       };
       return { uniquePoses: poses.size, flashAtBullet: true };
     }));
-    await page.screenshot({ path: '/tmp/pvp-katana-deflect.png' });
+    await page.screenshot({ path: '/tmp/pvp-racket-deflect.png' });
     await page.evaluate(() => window._deflectFinish());
     assert.deepEqual(errors, []);
     console.log('Deflect random poses, smooth response, original guard, contact flash and cleanup passed');

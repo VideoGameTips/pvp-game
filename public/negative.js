@@ -87,7 +87,7 @@ window.PVP_NEGATIVE = (() => {
       o.u.gap.value = 1.5; o.born = b; }
     const o = b._line; if (o && o.born === b) { o.u.to.value.copy(to); const L = o.u.from.value.distanceTo(to); o.u.gap.value = Math.max(1.5, (L - 1.6) / RINGS); }
   }
-  function round(r) { const g = new THREE.Group(); g._negative = true; g._alignToDir = false; return g; }
+  function round(r) { const g = new THREE.Group(); g._negative = true; g._flies = flies; g._alignToDir = false; return g; }
 
   // ── What is left when it has fallen in: light
   function flash(at, size, floor, normal = null) {

@@ -957,7 +957,7 @@ function attachEquipmentHands(model, item, support = false, left = false) {     
   } else {
     const grips = {
       bat: [0,0,0.17], sabre: [0,0,0.112], frying_pan: [0,0,0.16],
-      sledge: [0,0,0.23], spear: [0,0,0.19], katana: [0,0,0.16],
+      sledge: [0,0,0.23], spear: [0,0,0.19],
       baguette: [0,-0.048,0.17], knife: [0,0,0.108],
       chainsaw: [0,0,0.195], lightsabre: [0,0,0.125], riot_shield: [0.055,0,0.025],
       screwdriver: [0,0,0.128], crowbar: [0,0,0.025], fire_axe: [0,0,0.08],
@@ -997,6 +997,7 @@ function attachEquipmentHands(model, item, support = false, left = false) {     
   for (const child of [...model.children]) held.add(child);
   model.add(held);
   model._heldItem = held;
+  if (id === 'katana') { holdLikeKatana(model, held); addViewArms(model); rememberRest(model); return; }      // (katana.js)
   // The weapon keeps its original transform. Only the hand is fitted to it.
   const pose = id === 'fists' || id === 'brass_knuckles' ? 'fist' : ['riot_shield', 'nunchucks', 'air_blaster', 'grapple_hook', 'heal_gun', 'confetti_cannon', 'freeze_ray'].includes(id) ? 'grip'
     : (!support && !['baguette', 'chain_hammer'].includes(id)) || ['stim', 'vampire_syringe', 'berserker_serum', 'adrenaline'].includes(id) ? 'wrap' : 'under';
@@ -1005,7 +1006,6 @@ function attachEquipmentHands(model, item, support = false, left = false) {     
     if (pose === 'under') hand.children[0].position.y = -0.016;      // (it lies in the palm, not in the wrist)
     hand.position.copy(at);
     hand.rotation.set(0.12, 0, left ? -0.12 : 0.12);
-    if (id === 'katana') hand.rotation.set(0.18, 0.90, 0.22);
     if (id === 'riot_shield') hand.rotation.set(0.12, 0, Math.PI / 2);      // (its handle lies across)
     model.add(hand);
     return hand;
@@ -1022,21 +1022,6 @@ function attachEquipmentHands(model, item, support = false, left = false) {     
   }
   addViewArms(model);
   rememberRest(model);
-}
-
-function updateMeleeGripPose() {
-  if (activeSlot !== 'melee' || MELEE_ITEMS[selectedMeleeIdx]?.id !== 'katana') return;
-  const model = meleeModels[selectedMeleeIdx], H = model?._hands;
-  if (!model?._equipmentHands || !H) return;
-  const hand = H.rear;
-  hand.rotation.copy(H.rearRot);
-  // Flex the wrist around the grip, rather than sliding the palm off the hilt.
-  if (meleeAbilityBuff?.type !== 'deflect' && meleeSwingT < 1) {
-    const flex = Math.sin(Math.PI * meleeSwingT), side = model._swingSide || 1;
-    hand.rotateX(-0.28 * flex);
-    hand.rotateY(0.20 * flex * side);
-    hand.rotateZ(-0.30 * flex * side);
-  }
 }
 
 // A phone held upright is narrow: what lies at your right hand on a wide screen is outside it. So a melee weapon or a utility, whatever it is
@@ -1085,7 +1070,7 @@ function updateEquipmentSway() {
   const model = melee ? meleeModels[selectedMeleeIdx] : gun ? weaponModels[currentWeaponIdx] : supportModels[selectedSupportIdx];
   if (!model?.visible) return;
   // The stride is for what hangs in the hands and does nothing (a gun has its own: updateRealismFeedback). A jump moves whatever they hold.
-  const busy = gun || _equip?.model === model || itemInspect || (melee ? meleeSwingT < 1 || model._park || meleeAbilityBuff?.type === 'deflect'
+  const busy = gun || _equip?.model === model || itemInspect || (melee ? meleeSwingT < 1 || meleeAbilityBuff?.type === 'deflect'
       || batCrowdCharge || meleeSlam || meleeDash || scytheDash || chainMaulSwing : grenadeWindupT < 1 || medkitHealChannel);
   const hop = meleeSlam ? 0 : airSwing.y * airSwing.much; if (busy && Math.abs(hop) < 1e-5) return;
   const t = performance.now() * 0.001;

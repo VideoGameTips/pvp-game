@@ -1286,60 +1286,25 @@ const DEFLECT_POSES = [
   [ 0.00, -0.22, -0.30,  0.55,  0.00,  1.57],   // from below: flat and low
   [ 0.12, -0.16, -0.30,  0.25, -0.30,  2.30],   // lower right
 ];
-// The katana's block: a white-out flash, crossed slash flares along the blade, sparks thrown both ways, a camera knock.
-function _katanaDeflectFx(at, sector, violet = false) {
-  flashScreen(violet?'rgba(171,95,255,0.38)':'rgba(235,248,255,0.34)', 120);
-  _fovPunch = Math.max(_fovPunch, 4.5);
-  _slamShakeT = Math.max(_slamShakeT, 0.2); _slamShakeAmp = Math.max(_slamShakeAmp, 0.014);
-  const ang = sector * Math.PI / 4 + Math.PI / 2;                                 // along the blade: across the way the shot came from
-  const along = new THREE.Vector3(Math.cos(ang), Math.sin(ang), 0).applyQuaternion(camera.quaternion);
-  for (const [len, wid, a, op] of [[1.7, 0.07, ang, 1], [0.7, 0.045, ang + Math.PI / 2, 0.8]]) {
-    const mat = new THREE.MeshBasicMaterial({ color: violet?0xb477ff:0xe8f6ff, transparent: true, opacity: op, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(len, wid), mat);
-    m.position.copy(at); m.quaternion.copy(camera.quaternion); m.rotateZ(a); m.renderOrder = 1003;
-    playFor(190, t => { m.scale.set(1 + t * 0.9, 1 + (1 - t) * 1.5, 1); mat.opacity = op * (1 - t) * (1 - t); }, m);
+// A shot has met what you deflect with. pos: where, from: who shot it
+function triggerDeflectImpact(pos, { shield = false, from = null } = {}) {
+  const at = (pos && [pos.x,pos.y,pos.z].every(Number.isFinite)) ? pos.clone() : _fallbackDeflectWorldPos(), model = activeSlot === 'melee' ? meleeModels[selectedMeleeIdx] : null;
+  if (!shield) _deflectExtend();
+  if (!shield && model?._katana) {                         // the sword is thrown into another guard, and the sparks come out of its blade (katana.js)
+    katanaMeets(model, from); model._fangDeflect?.();      // Tidal Fang: the blade flicks round and leaves a ribbon
+    _fovPunch = Math.max(_fovPunch, 1.4); _slamShakeT = Math.max(_slamShakeT, .10); _slamShakeAmp = Math.max(_slamShakeAmp, .005);
+    playSoundEvent('katana_deflect', { volume: 0.9, pitch: 0.95 + Math.random() * 0.3, minGap: 0 }); playSoundEvent('deflect_ping', { volume: 1.05, minGap: 18 }); return;
   }
-  for (let i = 0; i < 18; i++) {
-    const sp = (i % 2 ? 1 : -1) * (3 + Math.random() * 8);
-    _spawnFinisherSpark(at, violet?(i%3?0xc18bff:0xf4ddff):(i%3?0xffffff:0x9fe8ff), { size: 0.028 + Math.random() * 0.02, life: 240 + Math.random() * 260, opacity: 1,
-      vel: along.clone().multiplyScalar(sp).add(new THREE.Vector3((Math.random() - 0.5) * 2, Math.random() * 2, (Math.random() - 0.5) * 2)) });
-  }
-  playSoundEvent('katana_deflect', { volume: 0.9, pitch: 0.95 + Math.random() * 0.3, minGap: 0 });
-}
-function triggerDeflectImpact(pos, opts = {}) {
-  const at = (pos && [pos.x,pos.y,pos.z].every(Number.isFinite)) ? pos.clone() : _fallbackDeflectWorldPos();
-  const katana = !opts.shield && activeSlot === 'melee' && equippedMeleeItem()?.id === 'katana';
-  const violet=katana&&meleeModels[selectedMeleeIdx]?.userData.eventHorizonBlade;
-  let sector = 0;
-  if (!opts.shield) {
-    _deflectExtend();
-    const model=activeSlot==='melee'?meleeModels[selectedMeleeIdx]:null;
-    sector = (pos && [pos.x,pos.y,pos.z].every(Number.isFinite)) ? _deflectSector(at) : Math.floor(Math.random() * 8);   // a shot with no known origin comes from anywhere
-    const P = DEFLECT_POSES[sector], j = () => (Math.random() - 0.5) * 0.14;
-    meleeDeflectKick=katana&&model?._fangDeflect?null:{
-      from:model?[model.position.x,model.position.y,model.position.z,model.rotation.x,model.rotation.y,model.rotation.z]
-        :[...MELEE_GUARD],
-      target:[P[0] + j(), P[1] + j() * 0.5, P[2], P[3] + j(), P[4] + j(), P[5] + j()].map((v, i) => model?._guardPose ? v + model._guardPose[i] - MELEE_GUARD[i] : v),
-      sector
-    };
+  if (!shield) {
+    const sector = pos ? _deflectSector(at) : Math.floor(Math.random() * 8), P = DEFLECT_POSES[sector], j = () => (Math.random() - 0.5) * 0.14;      // a shot with no known origin comes from anywhere
+    meleeDeflectKick = { from: model ? [model.position.x, model.position.y, model.position.z, model.rotation.x, model.rotation.y, model.rotation.z] : [...MELEE_GUARD], target: [P[0] + j(), P[1] + j() * 0.5, P[2], P[3] + j(), P[4] + j(), P[5] + j()], sector };
     meleeDeflectPulseAt = performance.now();
   }
-  playSoundEvent(opts.shield ? 'parry_deflect' : 'deflect_ping', { volume: opts.shield ? 0.85 : 1.05, minGap: 18 });
+  playSoundEvent(shield ? 'parry_deflect' : 'deflect_ping', { volume: shield ? 0.85 : 1.05, minGap: 18 });
   spawnHitParticle(at);
-  if (katana) {
-    _katanaDeflectFx(at, sector, violet);
-    const tape=meleeModels[selectedMeleeIdx];
-    tape?._fangDeflect?.();   // Tidal Fang: the blade flicks round and leaves a ribbon
-    if(tape?._tapeDeflect){
-      tape._tapeDeflect(at);
-      const ctx=getAudioCtx();
-      if(ctx)playTone(ctx,ctx.currentTime,.14,ctx.destination,1160,315,.12,'triangle');
-    }
-  }
-
   const lit = color => new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.135, 0.16, 24), lit(violet ? 0x9753ff : opts.shield ? 0xaaccff : 0xf5fbff));
-  const spark = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), lit(violet ? 0xd4a4ff : opts.shield ? 0x99ddff : 0xffffff));
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.135, 0.16, 24), lit(shield ? 0xaaccff : 0xf5fbff));
+  const spark = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), lit(shield ? 0x99ddff : 0xffffff));
   const shape=new THREE.Shape();
   for(let i=0;i<16;i++){
     const angle=i*Math.PI/8,r=i%2?0.035:(i%4===0?0.27:0.15);
@@ -1350,9 +1315,9 @@ function triggerDeflectImpact(pos, opts = {}) {
   const flare = new THREE.Mesh(new THREE.ShapeGeometry(shape), spark.material.clone());
   [ring, spark, flare].forEach((m, i) => { m.position.copy(at); m.quaternion.copy(camera.quaternion); m.renderOrder = 1000 + i; });
   playFor(180, t => {
-    ring.scale.setScalar(1 + t * (katana ? 5.4 : 2.6)); ring.rotation.z += 0.34; ring.material.opacity = 0.92 * (1 - t);
+    ring.scale.setScalar(1 + t * 2.6); ring.rotation.z += 0.34; ring.material.opacity = 0.92 * (1 - t);
     spark.scale.setScalar(1 + t * 3.2); spark.material.opacity = 0.95 * (1 - t);
-    flare.scale.setScalar(1 + t * (katana ? 3.2 : 1.4)); flare.material.opacity = (1 - t) ** 2;
+    flare.scale.setScalar(1 + t * 1.4); flare.material.opacity = (1 - t) ** 2;
   }, ring, spark, flare);
 }
 

@@ -1095,6 +1095,10 @@ function _makeReloadProp(kind) {
       const c = new THREE.Mesh(_rGeo('case', () => new THREE.CylinderGeometry(0.0055, 0.0062, 0.032, 8)), M(0x9a7a34, 140));
       c.rotation.x = Math.PI / 2; g.add(c);
       break; }
+    case 'light':     // ...of a gun that shoots light: it still glows (neko.js)
+      g.add(new THREE.Mesh(_rGeo('case', () => new THREE.CylinderGeometry(0.0055, 0.0062, 0.032, 8)), new THREE.MeshBasicMaterial({ color: 0xffa3d2, transparent: true, toneMapped: false })));
+      g.children[0].rotation.x = Math.PI / 2;
+      break;
     case 'round': {   // a live round: brass case, copper nose
       const c = new THREE.Mesh(_rGeo('case', () => new THREE.CylinderGeometry(0.0055, 0.0062, 0.032, 8)), M(0x9a7a34, 140));
       c.rotation.x = Math.PI / 2; g.add(c);

@@ -49,7 +49,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       const img=await page.evaluate(side=>{
         document.querySelectorAll('body > :not(canvas)').forEach(e=>e.style.display='none');camera.children.forEach(o=>{if(!o.isLight)o.visible=false;});
         const m=meleeModels[selectedMeleeIdx];activeSlot='melee';m.visible=true;m._punchLeft=side==='left';meleeSwingType='punch';meleeSwingT=0;meleeSwingDur=317;
-        updateMeleeSwing(.145);updateMeleeGripPose();camera.position.set(0,3,20);camera.rotation.set(0,0,0);camera.fov=75;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.render(scene,camera);
+        updateMeleeSwing(.145);camera.position.set(0,3,20);camera.rotation.set(0,0,0);camera.fov=75;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.render(scene,camera);
         return renderer.domElement.toDataURL('image/png');
       },side);fs.writeFileSync('/tmp/fists-'+side+'.png',Buffer.from(img.split(',')[1],'base64'));
     }

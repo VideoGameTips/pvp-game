@@ -377,7 +377,7 @@ const MELEE_ABILITIES = {
     meleeSwingT = 1;
     const model = meleeModels[selectedMeleeIdx];
     if (model) { applyMeleeDeflectPose(model); model._fangDeflect?.(false); }
-    flashScreen('rgba(200,220,255,0.18)', 300);
+    if (!model?._katana) flashScreen('rgba(200,220,255,0.18)', 300);
     playSoundEvent(item.id === 'riot_shield' ? 'parry_deflect' : 'katana_deflect', { volume: 1.0 });   // a bright "shiing", or a heavy parry
   },
   melee_eat(item, ab) {

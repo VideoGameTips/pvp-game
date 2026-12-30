@@ -1034,27 +1034,8 @@ if (ok && process.argv.includes('--equipment-hands')) {
     if (_equip.ps.length < 3) issues.push('grenade: lost individual assembly parts');
     _equipStep(_equip, 0.7); finishEquip();
     if (frag._heldItem.children.length !== children) issues.push('grenade: leaked equip props');
-    const oldSlot = activeSlot, oldIdx = selectedMeleeIdx, oldT = meleeSwingT;
-    activeSlot = 'melee'; selectedMeleeIdx = MELEE_ITEMS.findIndex(x => x.id === 'katana');
-    const katana = meleeModels[selectedMeleeIdx], hand = katana._hands.rear;
-    if (!katana._hands.single || katana._hands.front !== hand) issues.push('katana: must use one hand');
-    const position = hand.position.clone(), home = hand.quaternion.clone();
-    meleeSwingT = 0.5; updateMeleeGripPose();
-    if (home.angleTo(hand.quaternion) < 0.1) issues.push('katana: wrist does not flex during strike');
-    if (position.distanceTo(hand.position) > 1e-8) issues.push('katana: hand slips off grip');
-    meleeSwingT = 1; updateMeleeGripPose();
-    if (home.angleTo(hand.quaternion) > 1e-7) issues.push('katana: wrist does not return to rest');
-    const rootP = katana.position.clone(), rootR = katana.rotation.clone();
-    const pulseAt = meleeDeflectPulseAt, dir = meleeDeflectDir;
-    meleeDeflectPulseAt = performance.now() - 1000; meleeDeflectDir = 1;
-    applyMeleeDeflectPose(katana);
-    if (katana.position.distanceTo(new THREE.Vector3(0.045,-0.075,-0.315)) > 1e-8
-        || Math.abs(katana.rotation.x + 0.32) > 1e-8 || Math.abs(katana.rotation.z - Math.PI/4) > 1e-8) {
-      issues.push('katana: original deflect pose changed');
-    }
-    katana.position.copy(rootP); katana.rotation.copy(rootR);
-    meleeDeflectPulseAt = pulseAt; meleeDeflectDir = dir;
-    activeSlot = oldSlot; selectedMeleeIdx = oldIdx; meleeSwingT = oldT;
+    const katana = meleeModels[MELEE_ITEMS.findIndex(x => x.id === 'katana')];      // (how it moves: verify-katana-browser.js)
+    if (katana._hands.single || katana._hands.front === katana._hands.rear) issues.push('katana: must be held in both hands');
     return issues;
   })()`);
   if (issues.length) { ok = false; console.log('equipment hand failures:\n' + issues.join('\n')); }
@@ -5291,21 +5272,18 @@ if (ok && process.argv.includes('--combo')) {
           // the cooldown after it
           meleeAbilityBuff = null;
         }
-        // eight guards, and a hard flash for the katana only
+        // eight guards for the racket, by where the shot came from (the katana has its own: verify-katana-browser.js); and neither whites out the picture
         camera.position.set(0, 1.65, 0); camera.quaternion.set(0, 0, 0, 1); camera.updateMatrixWorld();
-        const dirs = [[3, 0], [2, 2], [0, 3], [-2, 2], [-3, 0], [-2, -2], [0, -3], [2, -2]], sectors = [], poses = [];
+        const dirs = [[3, 0], [2, 2], [0, 3], [-2, 2], [-3, 0], [-2, -2], [0, -3], [2, -2]], sectors = [], poses = []; selectedMeleeIdx = MELEE_ITEMS.findIndex(m => m.id === 'tennis_racket');
         for (const [x, y] of dirs) {
-          meleeAbilityBuff = { type: 'deflect', endTime: clock + 5000, extendPer: 0, extendLeft: 0 }; flashes.length = 0;
+          meleeAbilityBuff = { type: 'deflect', endTime: clock + 5000, extendPer: 0, extendLeft: 0 };
           triggerDeflectImpact(new THREE.Vector3(x, 1.65 + y, -4));
           sectors.push(meleeDeflectKick.sector); poses.push(meleeDeflectKick.target.slice());
-          if (!flashes.some(f => /0[.]3[0-9]/.test(f))) issues.push('the katana block should flash hard (' + flashes.join(' ') + ')');
         }
-        if (new Set(sectors).size !== 8) issues.push('the katana should guard from eight sides, got ' + sectors.join(','));
+        if (new Set(sectors).size !== 8) issues.push('the racket should guard from eight sides, got ' + sectors.join(','));
         let near = 0; for (let i = 0; i < poses.length; i++) for (let j = i + 1; j < poses.length; j++) if (poses[i].reduce((a, v, q) => a + Math.abs(v - poses[j][q]), 0) < 0.5) near++;
-        if (near) issues.push(near + ' pairs of katana guards look alike');
-        selectedMeleeIdx = MELEE_ITEMS.findIndex(m => m.id === 'tennis_racket'); flashes.length = 0; meleeAbilityBuff = { type: 'deflect', endTime: clock + 5000 };
-        triggerDeflectImpact(new THREE.Vector3(1, 1.65, -3));
-        if (flashes.some(f => /0[.]3[0-9]/.test(f))) issues.push('only the katana flashes that hard');
+        if (near) issues.push(near + ' pairs of the racket guards look alike');
+        for (const id of ['tennis_racket', 'katana']) { selectedMeleeIdx = MELEE_ITEMS.findIndex(m => m.id === id); flashes.length = 0; meleeAbilityBuff = { type: 'deflect', endTime: clock + 5000 }; triggerDeflectImpact(new THREE.Vector3(1, 1.65, -3)); if (flashes.length) issues.push(id + ': a shot that is sent back lights up the whole picture (' + flashes.join(' ') + ')'); }
       }
       // every combo animation gives real numbers, starts and ends at rest
       {

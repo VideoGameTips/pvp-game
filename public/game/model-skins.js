@@ -210,10 +210,10 @@ const MODEL_SKINS = [
     blurb: 'It looks like the AMR, until you load it. What it is loaded with must never touch anything, so the rifle hangs in pieces, and all of it is its own negative. What it hits is turned round, falls in on itself, and is gone.' },
   // 🐾 Neko: four that belong together, for admins only (neko.js; the Katana and the Molotov are further down)
   { id: 'machine_pistol_neko', weapon: 'machine_pistol', name: 'Purr Engine', rarity: 'legendary', raw: true, noMech: true, noMagic: true,
-    sw: ['#f6f4f8', '#ff5fb2', '#15131a'], build: () => buildNekoPistol(), look: { bulletColor: 0xff7cc0 },
+    sw: ['#f6f4f8', '#ff5fb2', '#15131a'], build: () => buildNekoPistol(), look: { projectile: 'neko', bulletColor: 0xff7cc0 },
     blurb: 'White metal in pieces that never touch, with pink light in the gaps. You aim between its ears. The exhaust has wings and a paw of light in it, and throws out white, pink and black smoke, more the longer you hold the trigger.' },
   { id: 'crossbow_neko', weapon: 'crossbow', name: 'Neko Wing', rarity: 'legendary', raw: true, noMech: true, noMagic: true,
-    sw: ['#f6f4f8', '#ff5fb2', '#15131a'], build: () => buildNekoCrossbow(), look: { bulletColor: 0xff7cc0 },
+    sw: ['#f6f4f8', '#ff5fb2', '#15131a'], build: () => buildNekoCrossbow(), look: { projectile: 'neko', bulletColor: 0xff7cc0 },
     blurb: 'Its bow is a pair of metal wings, and they beat when it shoots. Head, body, exhaust and shoulder pad hang in the air one behind the other. In front a cat with a face of little lamps, and under it a tail that is never still.' },
   { id: 'm1_garand_paradox', weapon: 'lever', name: 'Paradox', rarity: 'mythic', raw: true, stockHandling: true, noMagic: true,
     sw: ['#ece6f4','#321b57','#c5cbe3'], ownInspect: true, build: () => buildParadoxGarand(),
@@ -713,7 +713,7 @@ const MELEE_MODEL_SKINS = [
     sw:['#c81e24','#f2f3f5','#9aa1a8'],build:() => buildStopSignAxe(),
     blurb:'A street sign pulled up post and all. The top edge has been ground sharp.',
     equip:'flip',equipMs:850,equipSfx:['whoosh','clink']},
-  {id:'katana_event_horizon',melee:'katana',name:'Event Horizon',rarity:'rare',raw:true,
+  {id:'katana_event_horizon',melee:'katana',name:'Event Horizon',rarity:'rare',raw:true,hands:true,
     sw:['#171124','#a879ff','#e8ecff'],build:() => buildEventHorizonKatana(),
     blurb:'A dark blade full of drifting stars. Every deflect flashes violet at impact.'},
   { id: 'chainsaw_iron_jaws', melee: 'chainsaw', name: 'Iron Jaws', rarity: 'rare', raw: true, hands: true,
@@ -747,7 +747,7 @@ const MELEE_MODEL_SKINS = [
   { id: 'katana_neko', melee: 'katana', name: 'Ninth Life', rarity: 'legendary', raw: true, hands: true,
     sw: ['#f6f4f8', '#ff5fb2', '#15131a'], build: () => buildNekoKatana(),
     blurb: 'The blade is cut in four, and the pieces hang one before the other. The guard is an exhaust: a ring in four parts with ears on it and metal wings round it. Nine paws on the blade, one for every life. Swing it, and the smoke stays behind.',
-    equip: 'flip', equipMs: 850, equipSfx: ['whoosh', 'clink'] },
+    equip: 'own', equipMs: 600, equipBeats: [[.12, 'whoosh'], [.44, 'shing']] },
   { id: 'fists_one_fist', melee: 'fists', name: 'Fist', rarity: 'lame',
     sw: ['#eac39a', '#c83a30'], build: () => buildSingleFist(),
     blurb: 'The normal fist, but only the one. The other one stayed home.' },
@@ -755,7 +755,7 @@ const MELEE_MODEL_SKINS = [
     sw: ['#15181e', '#1546e6', '#aeb6c0'], build: () => buildButterflyKnife(),
     blurb: 'A real balisong: two handles on two pins, and a hand that lets go of them and catches them again. After every cut it goes round, up into the air, and home. Look at it for all it can do.',
     equip: 'own', equipMs: 920 },
-  { id: 'katana_laser', melee: 'katana', name: 'Laser Katana', rarity: 'rare',
+  { id: 'katana_laser', melee: 'katana', name: 'Laser Katana', rarity: 'rare', hands: true,
     sw: ['#16181e', '#ff3ac8'], build: () => buildLaserKatana(),
     blurb: 'Drawn, the blade runs out of the hilt and hums.',
     equip: 'ignite', equipMs: 700, equipSfx: ['ignite', 'hum'] },
@@ -771,7 +771,7 @@ const MELEE_MODEL_SKINS = [
     sw: ['#17121a', '#ff2a1a'], build: () => buildLegendKnife(),
     blurb: 'A black blade with a burning edge and a spine of spikes.',
     equip: 'hellflip', equipMs: 850, equipSfx: ['whoosh', 'snapin'] },
-  { id: 'katana_legend', melee: 'katana', name: 'FFA Legend Katana', rarity: 'legend',
+  { id: 'katana_legend', melee: 'katana', name: 'FFA Legend Katana', rarity: 'legend', hands: true,
     sw: ['#17121a', '#ff2a1a'], build: () => buildLegendKatana(),
     blurb: 'Drawn out of a black tornado of swirling leaves. Raise the guard and three glowing katanas rise to float in front of you as a shield.',
     equip: 'leafstorm', equipMs: 1700, equipSfx: ['whoosh', null], equipBeats: [[.22,'whoosh'],[.62,'shing']] },
@@ -779,15 +779,15 @@ const MELEE_MODEL_SKINS = [
     sw: ['#17121a', '#ff2a1a'], build: () => buildLegendBat(),
     blurb: 'Nails were not enough. Spikes, and fire.',
     equip: 'slam', equipMs: 900, equipSfx: ['whoosh', null], equipBeats: [[.55,'slam']] },
-  { id: 'katana_sakura', melee: 'katana', name: 'Sakura Katana', rarity: 'rare',
+  { id: 'katana_sakura', melee: 'katana', name: 'Sakura Katana', rarity: 'rare', hands: true,
     sw: ['#ffb7d5', '#f6f0f2'], build: () => buildSakuraKatana(),
     blurb: 'Blooms out of a swirl of petals, and keeps shedding them.',
     equip: 'petals', equipMs: 1100, equipSfx: ['bloom', 'shing'] },
-  { id: 'katana_tidal_fang', melee: 'katana', name: 'Tidal Fang', rarity: 'rare',
+  { id: 'katana_tidal_fang', melee: 'katana', name: 'Tidal Fang', rarity: 'rare', hands: true,
     sw: ['#2aa8d8', '#f4ffff'], build: () => buildTidalFang(),
     blurb: 'A captured wave with a hooked tip. Foam crawls the edge and bubbles rise inside; drawn, the water rises up in the blade.',
     equip: 'fill', equipMs: 1000, equipSfx: ['pour', 'bloop'] },
-  { id: 'katana_donut', melee: 'katana', name: 'Ring King', rarity: 'donut',
+  { id: 'katana_donut', melee: 'katana', name: 'Ring King', rarity: 'donut', hands: true,
     sw: ['#ff4fa8', '#e0a45c'], build: () => buildDonutKatana(),
     blurb: 'A frosted ring guard, icing down the blade, and sprinkles circling the swing.',
     equip: 'donutbuild', equipMs: 1600, equipSfx: ['whoosh', 'chime'], equipBeats: [[.88,'snapin'],[.88,'cling']] },
@@ -1092,7 +1092,7 @@ function spawnLocalBullet(origin, dir, id, isOwn, speed, color, size, weaponId, 
   if(weaponId==='flamethrower')window.PVP_FLAMES?.spray(origin,dir,isOwn?myId:opts.ownerId||opts.botId||id);
   if(skinLook?.blackout)window.PVP_BLACKOUT?.projectile(mesh,weaponId);
   // A metal round's drawing can be switched off or thinned out (combat-visuals.js); the round itself still flies and hits exactly the same.
-  if (window.PVP_COMBAT_FX && !skinLook?.shot && projectileKind(weaponId) === 'bullet' && !window.PVP_COMBAT_FX.tracerVisible(weaponId, isOwn, opts.botId || opts.ownerId)) mesh.visible = false;
+  if (window.PVP_COMBAT_FX && !skinLook?.shot && skinLook?.projectile !== 'neko' && projectileKind(weaponId) === 'bullet' && !window.PVP_COMBAT_FX.tracerVisible(weaponId, isOwn, opts.botId || opts.ownerId)) mesh.visible = false;
   if (weaponId === 'spear_throw' && (opts.trident || opts.skinId === 'spear_trident')) { mesh = _shotLook('trident'); opts = Object.assign({}, opts, { trident: true }); }   // the Trident skin: a trident in flight, not a spear
   mesh.position.copy(origin);
   const flightDir = dir.clone();

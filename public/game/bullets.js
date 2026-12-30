@@ -1016,6 +1016,7 @@ function makeBulletMesh(color, size, weaponId, own, lookArg) {
   if (kind === 'water_balloon' && window.PVP_WATER) return PVP_WATER.round(r, own);
   if (kind === 'melon' && window.PVP_MELON) return PVP_MELON.round(r);
   if (kind === 'antimatter' && window.PVP_NEGATIVE) return PVP_NEGATIVE.round(r);
+  if (kind === 'neko' && window.PVP_NEKO) return PVP_NEKO.round(weaponId);
   if (kind === 'iceball') return window.PVP_ICE?.ball(r, color) || _shotLook('ice', color, r * .5);
   if (kind === 'toy_brick') color = [0xd62b2b, 0x1f63c9, 0xf6c71d, 0x2e9e46][Math.floor(Math.random() * 4)];
   if (kind === 'bolt' && weaponId === 'harpoon_gun' && !look) color = 0xf5801a;                       // the harpoon's arrows have the orange vanes of the ones on the rack

@@ -29,6 +29,7 @@
  {"file":"grenades.js","what":"what is thrown and what stays lying: grenades, black holes"},
  {"file":"cold.js","what":"balls of ice: slow, frozen, and how to get out of it again"},
  {"file":"swings.js","what":"how each melee weapon is swung, looked at and used"},
+ {"file":"katana.js","what":"the katana: both hands on it, its two cuts, the guards it is thrown into by the shots it meets, and the sparks"},
  {"file":"match.js","what":"a match from the countdown to the end; the message feed; every frame"},
  {"file":"start.js","what":"choosing a loadout, the map vote, signing in, chat, challenges"},
  {"file":"lobby-and-shop.js","what":"display settings, what the lobby offers, buying, chests, the admin panel"},

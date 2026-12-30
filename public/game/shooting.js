@@ -779,7 +779,6 @@ function startBatCrowdClear(item, ab) {
   cancelInspect();
   const direction = new THREE.Vector3(-Math.sin(euler.y), 0, -Math.cos(euler.y));
   const model = meleeModels[selectedMeleeIdx];
-  model._park = null;
   batCrowdCharge = { item, ab, model, direction, elapsed: 0, epoch: matchEpoch, hit: new Set(), stopped: false,
     id: `bat_charge_${myId}_${Date.now()}` };
   meleeSwingT = 1;
@@ -852,7 +851,6 @@ function startMeleeSlam(item, ab, opts = {}) {
   cancelInspect();
   const model = meleeModels[selectedMeleeIdx];
   if (!model) return;
-  model._park = null;
   // Already in the air (a jump, a launch pad)? Skip the crouch and the climb: hang, then drive down from here.
   const airborne = !!slamState && !pilotedVehicle;
   meleeSlam = { item, ab, model, dir: _meleeForwardXZ(), phase: airborne ? 'hang' : 'crouch', t: 0, epoch: matchEpoch, flip: !!opts.flip, home: !!opts.home };
@@ -1092,7 +1090,6 @@ function startMeleeDash(item, ab, weaponId, now, skip, dirOverride) {
   cancelInspect();
   const model = meleeModels[selectedMeleeIdx];
   if (!model) return false;
-  model._park = null;
   const dist = ab.distance || 6;
   meleeDash = { item, ab, model, weaponId, dir: dirOverride || _meleeForwardXZ(), left: dist, speed: dist / (ab.dashTime || 0.2),
     elapsed: 0, hit: new Set(skip || []), stopped: false, epoch: matchEpoch, now, carried: [], flung: false };

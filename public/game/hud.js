@@ -613,7 +613,7 @@ function applyBotDamageToPlayer(weaponId, botId, damageOverride, reflectedDamage
   }
   if (!isDead && !reflectedDamage && players[myId]?.hp > 0 && holdingReflectKatana() && botId && projectileWeaponSpec(weaponId) && !EXPLOSIVE_KINDS.has(projectileKind(weaponId))) {
     const damage=damageOverride??Math.round(getClientWeaponDamage(weaponId)*(_botHitHead?headshotMultFor(weaponId):1));
-    triggerDeflectImpact(_fallbackDeflectWorldPos());reflectDamageToShooter(botId,weaponId,null,damage);return;
+    triggerDeflectImpact(_fallbackDeflectWorldPos(), { from: botId });reflectDamageToShooter(botId,weaponId,null,damage);return;
   }
   // ⚡ Admin god mode: no damage taken
   if (!reflectedDamage && adminCheats.godMode && currentUser?.isAdmin) { flashHitIndicator(); return; }
@@ -653,7 +653,7 @@ function applyBotDamageToPlayer(weaponId, botId, damageOverride, reflectedDamage
   if (!selfInflicted && !reflectedDamage && !piercesDefense && (meleeAbilityBuff?.type === 'parry' || meleeAbilityBuff?.type === 'deflect')) {
     flashHitIndicator('guard');
     if (meleeAbilityBuff?.type === 'deflect') {
-      triggerDeflectImpact(_fallbackDeflectWorldPos());
+      triggerDeflectImpact(_fallbackDeflectWorldPos(), { from: botId });
       reflectDamageToShooter(botId, weaponId, null, damageOverride);
     }
     return;

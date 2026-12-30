@@ -966,15 +966,14 @@ function updateGrenadeWindup(dt) {
 
 // ── Melee swing animation ──────────────────────────────────────────────────
 const MELEE_REST_POS = new THREE.Vector3(0.10, -0.12, -0.20);
-const MELEE_GUARD = [0.045, -0.075, -0.315, -0.32, 0.20, Math.PI / 4];      // how a blade is held while it deflects: where it is, how it is turned. A model may have a way of its own (_guardPose)
+const MELEE_GUARD = [0.045, -0.075, -0.315, -0.32, 0.20, Math.PI / 4];      // how the racket is held while it deflects: where it is, how it is turned. (The katana: katana.js)
 
 function applyMeleeDeflectPose(model) {
-  if (!model) return;
+  if (!model || model._katana && !model._fangDeflect) return;
   const age = Math.max(0, performance.now() - (meleeDeflectPulseAt || 0));
   const pulse = age < 180 ? (1 - age / 180) : 0;
   const side = meleeDeflectDir || 1;
   if(model._fangDeflect){
-    model._park=null;
     const fan=model._fangFrame(performance.now());
     const halfView=Math.tan(THREE.MathUtils.degToRad(camera.getEffectiveFOV()/2))*Math.min(1,camera.aspect);
     const depth=.16+.49*Math.max(model.scale.x,model.scale.y,model.scale.z)/Math.max(.1,halfView*.84);
@@ -982,7 +981,7 @@ function applyMeleeDeflectPose(model) {
     model.rotation.set(-.32,.20*side,side*Math.PI/4);
     return;
   }
-  const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);}, own=model._guardPose, G=own||MELEE_GUARD.map((v,i)=>i===0||i>3?v*side:v);
+  const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);}, G=MELEE_GUARD.map((v,i)=>i===0||i>3?v*side:v);
   if(meleeDeflectKick && age<260){
     const recovery=age>105,s=recovery?smooth((age-105)/155):smooth(age/45);
     const a=recovery?meleeDeflectKick.target:meleeDeflectKick.from;
@@ -993,6 +992,5 @@ function applyMeleeDeflectPose(model) {
   meleeDeflectKick=null;
   model.position.set(G[0], G[1] - pulse * 0.018, G[2] - pulse * 0.055);
   model.rotation.set(G[3] - pulse * 0.18, G[4], G[5] + side * pulse * 0.35);
-  if (own && meleeAbilityBuff) { const k = smooth((performance.now() - (meleeAbilityBuff.raised ??= performance.now())) / 90); if (k < 1) { model.position.lerp(MELEE_REST_POS, 1 - k); model.rotation.set(model.rotation.x * k, model.rotation.y * k, model.rotation.z * k); } }      // (raised in a moment, not all at once)
 }
 

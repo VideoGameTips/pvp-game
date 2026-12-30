@@ -39,6 +39,12 @@ const HAND_POSES = {
     ...[-25.5, -8.5, 8.5, 25.5].flatMap(z => [armBlock([0, -21, z], [50, 13, 15.5], 'finger'), armBlock([-22, -6, z], [12, 28, 15.5], 'tip')]),
     armBlock([0, 20, -10], [44, 13, 16], 'finger', [0, 0.30, -0.10]),
   ],
+  // round a grip that stands up, all four fingers, the thumb over them: a sword
+  hilt: () => [
+    armBlock([21, 0, -2], [14, 70, 44], 'back'), armBlock([6, 0, 25], [36, 68, 16], 'back'),
+    ...[25.5, 8.5, -8.5, -25.5].flatMap(y => [armBlock([0, y, -25], [50, 15.5, 14], 'finger'), armBlock([-20, y, -8], [13, 15, 27], 'tip')]),
+    armBlock([-19, 24, 14], [13, 14, 34], 'finger', [0.10, -0.20, 0]),
+  ],
   // closed on nothing
   fist: () => [
     armBlock([1, 0, 6], [52, 46, 56], 'back'),
@@ -204,8 +210,9 @@ function aimArms() {
     if (!m?.visible) continue;
     if (m._soloHand) aimArm(m._soloHand, ELBOW.right);
     if (!m._hands) continue;
-    aimArm(m._hands.rear, off ? ELBOW.left : activeSlot === 'primary' && !m._akimbo ? ELBOW.out : ELBOW.right);
-    if (m._hands.front !== m._hands.rear) aimArm(m._hands.front, ELBOW.left);
+    const own = m._hands.elbows;                                     // (a sword held in both hands: its elbows are nearer together)
+    aimArm(m._hands.rear, own?.rear || (off ? ELBOW.left : activeSlot === 'primary' && !m._akimbo ? ELBOW.out : ELBOW.right));
+    if (m._hands.front !== m._hands.rear) aimArm(m._hands.front, own?.front || ELBOW.left);
   }
 }
 
