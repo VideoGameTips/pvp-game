@@ -1,5 +1,5 @@
 // 🏃 PARKOUR: the stages, and the course that is dealt out of them. A course is a row of roofs, each a checkpoint, 42 m apart; what lies between two of them is a
-// stage. Seven different ones are dealt from a number (the seed), the easier ones first, so whoever has the same number has the same course. The last stretch is
+// stage. Five to eight different ones are dealt from a number (the seed), the easier ones first, so whoever has the same number has the same course. The last stretch is
 // always the same: wall after wall over nothing (WALLS), and behind it the finish.
 //
 // Inside a stage everything is said from its own roof: x to the right, f how far ahead, h how high. A stage:
