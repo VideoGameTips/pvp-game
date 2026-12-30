@@ -3,15 +3,17 @@
 //
 //   npm test                         all of them
 //   npm test -- --only shop,ranked   only those with one of these words in their name (what they print is shown)
-//   npm test -- --jobs 2             how many browsers at once (3)
+//   npm test -- --changed            only those that speak of what you have changed (against what is live; --changed HEAD: against the last commit)
 //   npm test -- --quick              only those that need no browser
+//   npm test -- --list               says which it would be, and runs none (together with any of these)
+//   npm test -- --jobs 3             so many at once. One, if you say nothing: somebody works on this computer. And all of them stand back behind whatever else runs
 //
 // First the ones that need no browser, then the others; what failed gets a second try by itself at the end, for a busy computer (it says so when that helped). A check passes when it ends with exit code 0; what it needs from here it reads from
 // PVP_TEST_URL (the page) and PVP_URL (the same without the last slash). The browser ones want Playwright: npm install, npx playwright install chromium.
 const fs = require('fs'), net = require('net'), os = require('os'), path = require('path'), { spawn } = require('child_process');
 const ROOT = path.join(__dirname, '..'), LIMIT = 150_000;                                  // a check that takes longer than this is stuck
 const option = name => { const i = process.argv.indexOf('--' + name); return i < 0 ? '' : process.argv[i + 1] || ''; };
-const only = option('only').split(',').filter(Boolean), jobs = Number(option('jobs')) || 3, quick = process.argv.includes('--quick');
+const only = option('only').split(',').filter(Boolean), jobs = Number(option('jobs')) || 1, quick = process.argv.includes('--quick');
 
 // verify-boot is many checks in one file: every switch it knows is a run of its own. Left out: one that writes a file, one that only leaves the archive out.
 const NOT_CHECKS = ['--dump-stats', '--only-living'];
@@ -27,6 +29,20 @@ const checks = files.flatMap(file => (file === 'verify-boot.js' ? BOOT : PARTS[f
   .filter(c => !quick || !c.browser)
   .filter((c, _, all) => !only.length || only.some(word => all.some(o => o.name === word) ? c.name === word : c.name.includes(word)));      // a whole name is that one only
 
+// --changed: which checks speak of what is different? By the names of the functions and constants that were touched, the files, and the checks themselves. A name that every third check knows (camera, scene) says nothing.
+function changed() {
+  const git = (...a) => require('child_process').execFileSync('git', a, { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28 }), given = option('changed'), base = given && !given.startsWith('--') ? given : git('merge-base', 'HEAD', 'origin/main').trim();
+  const names = new Set(), files = new Set([...git('diff', '--name-only', base).split('\n'), ...git('ls-files', '--others', '--exclude-standard').split('\n')].filter(Boolean)), code = f => /\.js$/.test(f) && !/three\.min|socket\.io|^tools\//.test(f);
+  const touched = [...files].filter(code); for (const line of touched.length ? git('diff', '-U0', base, '--', ...touched).split('\n') : []) for (const m of line.startsWith('@@') ? [line.match(/@@.*@@.*?(?:function|const|let|var) ([\w$]{4,})/)] : /^[-+][^-+]/.test(line) ? line.matchAll(/^[-+](?:async )?(?:function|const|let|var|class) ([\w$]{4,})/g) : []) if (m) names.add(m[1]);
+  for (const f of files) { if (code(f)) names.add(path.basename(f)); if (/^public\/[\w-]+\.js$/.test(f) && !fs.existsSync(path.join(ROOT, f))) names.delete(path.basename(f)); }
+  const boot = text('verify-boot.js'), parts = boot.split(/\nif \(ok && process\.argv\.includes\('/).slice(1).reduce((m, s) => m.set(s.slice(0, s.indexOf("'")), (m.get(s.slice(0, s.indexOf("'"))) || '') + s), new Map()), of = c => c.file !== 'verify-boot.js' ? text(c.file) : parts.get(c.args[0]) || '';
+  const words = new Map(checks.map(c => [c, new Set(of(c).match(/[\w$.-]*[\w$]/g))])), said = [...names].filter(n => { const k = checks.filter(c => words.get(c).has(n)).length; return k && k <= checks.length / 9; });
+  const list = checks.filter(c => c.name === 'boot' || files.has('tools/' + c.file) && c.file !== 'verify-boot.js' || said.some(n => words.get(c).has(n)));
+  console.log(`${files.size} files are different from ${base.slice(0, 9)}: ${list.length} of ${checks.length} checks speak of that.`); return list;
+}
+if (process.argv.includes('--changed')) checks.splice(0, checks.length, ...changed());
+if (process.argv.includes('--list')) { console.log(checks.map(c => c.name + (c.browser ? '  (browser)' : '')).join('\n')); process.exit(0); }
+
 const freePort = () => new Promise((done, fail) => { const s = net.createServer().once('error', fail).listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => done(port)); }); });
 const wait = ms => new Promise(done => setTimeout(done, ms));
 
@@ -36,6 +52,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => process.exi
 process.on('exit', stopAll);
 function start(args, env, heard) {                       // in a group of its own: a check that is stuck goes away together with its browser
   const child = spawn(process.execPath, args, { cwd: ROOT, env: { ...process.env, ...env }, detached: true });
+  try { os.setPriority(child.pid, 12); } catch {}                                          // (its browser inherits that)
   running.add(child); child.on('close', () => running.delete(child));
   for (const stream of [child.stdout, child.stderr]) stream.on('data', heard);
   return child;
@@ -74,7 +91,7 @@ async function several(list, n, env) { const left = [...list]; await Promise.all
     try { await fetch(url + '/'); break; } catch { await wait(200); }
   }
   const env = { PVP_TEST_URL: url + '/', PVP_URL: url }, slow = c => SLOW.findIndex(s => c.name.includes(s)) >>> 0;
-  await several(checks.filter(c => !c.browser), Math.max(jobs, 4), env);
+  await several(checks.filter(c => !c.browser), jobs, env);
   await several(checks.filter(c => c.browser).sort((a, b) => slow(a) - slow(b)), jobs, env);
   const again = checks.filter(c => !c.ok);
   if (again.length && !only.length && !gone) { console.log('\nOnce more, one by one:'); await several(again, 1, env); }

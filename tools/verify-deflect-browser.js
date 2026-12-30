@@ -19,7 +19,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       const light = new THREE.HemisphereLight(0xffffff, 0x8098aa, 2); scene.add(light);
       camera.position.set(0, 1.65, 0); camera.quaternion.identity();
       camera.aspect = 1280 / 800; camera.fov = 75; camera.updateProjectionMatrix();
-      activeSlot = 'melee'; selectedMeleeIdx = MELEE_ITEMS.findIndex(x => x.id === 'tennis_racket');      // (the katana has guards of its own: verify-katana-browser.js)
+      activeSlot = 'melee'; selectedMeleeIdx = MELEE_ITEMS.findIndex(x => x.id === 'tennis_racket');      // (the katana has guards of its own: verify-katana.js)
       const model = meleeModels[selectedMeleeIdx]; model.visible = true;
       let now = 1000; const callbacks = [];
       Object.defineProperty(performance, 'now', { configurable: true, value: () => now });

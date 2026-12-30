@@ -1034,7 +1034,7 @@ if (ok && process.argv.includes('--equipment-hands')) {
     if (_equip.ps.length < 3) issues.push('grenade: lost individual assembly parts');
     _equipStep(_equip, 0.7); finishEquip();
     if (frag._heldItem.children.length !== children) issues.push('grenade: leaked equip props');
-    const katana = meleeModels[MELEE_ITEMS.findIndex(x => x.id === 'katana')];      // (how it moves: verify-katana-browser.js)
+    const katana = meleeModels[MELEE_ITEMS.findIndex(x => x.id === 'katana')];      // (how it moves: verify-katana.js)
     if (katana._hands.single || katana._hands.front === katana._hands.rear) issues.push('katana: must be held in both hands');
     return issues;
   })()`);
@@ -5272,7 +5272,7 @@ if (ok && process.argv.includes('--combo')) {
           // the cooldown after it
           meleeAbilityBuff = null;
         }
-        // eight guards for the racket, by where the shot came from (the katana has its own: verify-katana-browser.js); and neither whites out the picture
+        // eight guards for the racket, by where the shot came from (the katana has its own: verify-katana.js); and neither whites out the picture
         camera.position.set(0, 1.65, 0); camera.quaternion.set(0, 0, 0, 1); camera.updateMatrixWorld();
         const dirs = [[3, 0], [2, 2], [0, 3], [-2, 2], [-3, 0], [-2, -2], [0, -3], [2, -2]], sectors = [], poses = []; selectedMeleeIdx = MELEE_ITEMS.findIndex(m => m.id === 'tennis_racket');
         for (const [x, y] of dirs) {

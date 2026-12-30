@@ -76,10 +76,13 @@ built with `./tools/build-itch.sh`.
 ## Checks
 
 `npm test` runs every check of the game (`tools/verify-*.js`). It starts a server of its own on a free port, with an empty data folder, and stops it
-again: nothing has to be running. First the ones that need no browser, then the others, three browsers at a time. One line for each: ✓ or ✗, how long it
+again: nothing has to be running. First the ones that need no browser, then the others, one at a time and behind whatever else the computer does (somebody works on it). One line for each: ✓ or ✗, how long it
 took, and why it failed. What failed gets a second try by itself at the end, for a busy computer; the last lines say what stayed red.
 
-- `npm test -- --only shop,ranked` runs those with one of these words in their name and shows all they print. `--jobs 2`: two browsers at a time.
+- `npm test -- --only shop,ranked` runs those with one of these words in their name and shows all they print. `--jobs 3`: three at a time, for a
+  computer that has nothing else to do.
+- **While you work: `npm test -- --changed HEAD`**, only the checks that speak of what you have just changed; `--changed` alone: everything that is different from what is live.
+  `--list` with it says which that would be, and runs none.
 - **Before a launch everything is green.** A red one means the game broke or the check is out of date: find out which. Never make a check softer just
   to get it green, and when a thing leaves the game its check leaves too.
 - The browser ones want Playwright, some want `socket.io-client`: `npm install`, then once `npx playwright install chromium`.
