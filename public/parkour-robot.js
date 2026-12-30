@@ -1,7 +1,7 @@
 // 🏃 PARKOUR: somebody who runs a course by themselves, in no time and unseen: the game's own movement, with a clock and keys of their own. PVP_PARKOUR.robot.run()
 // gives you the one you race against when you are alone, and it proves that a course that has been dealt can be run at all. (The checks in tools/ use it as well.)
-//   run({ most, slow, rough, grip, dt, max, log })  ->  { done, falls, fell: [[stage, x, f] …], at, count, track }
-//     most: never faster than that (m/s) · slow: so long until they see that the way is free · rough: 0 to 1, how badly they aim and time it · grip: how far in front (radians) they let go of a bar · dt(n): how long picture n takes (1/60) · log(what): is told what happens
+//   run({ most, slow, rough, grip, roll, dt, max, log })  ->  { done, falls, fell: [[stage, x, f] …], at, count, track }
+//     most: never faster than that (m/s) · slow: so long until they see that the way is free · rough: 0 to 1, how badly they aim and time it · grip: how far in front (radians) they let go of a bar · roll: false, and they land hard at the end, and stumble · dt(n): how long picture n takes (1/60) · log(what): is told what happens
 // The way is a list the stages have written (parkour-stages.js): { x, z, act, when, stage, arm, dodge }; x may be a function of the clock.
 (() => {
   'use strict';
@@ -37,13 +37,13 @@
   }
 
   // Everything the movement would tell the world is held back meanwhile (sounds, sparks, words to the server), and the clocks are ours.
-  function run({ most = C.RUN.best, slow = 0, rough = 0, grip = undefined, dt = () => 1 / 60, max = 150, log = null, way = C.course.way } = {}) {
+  function run({ most = C.RUN.best, slow = 0, rough = 0, grip = undefined, roll = true, dt = () => 1 / 60, max = 150, log = null, way = C.course.way } = {}) {
     const usual = { ...C.RUN }, kept = { match, keys: { ...keys }, now: Date.now, perf: performance.now, going: M.going, dead: isDead, down: countdownActive, joy: joyActive, sound: C.sound, dip: C.dip, lampOn: C.lampOn, passed: C.passed }, perf = Object.getOwnPropertyDescriptor(performance, 'now'), line = Object.getOwnPropertyDescriptor(socket, 'emit'), quiet = [playSoundEvent, playEquipSound, flashScreen, spawnHitParticle, spawnAbilityAOEFX, dustUnderfoot], none = () => {};
     let T = kept.now.call(Date), n = 0; const start = T, fell = []; let falls = 0, seen = '';
     try {
       Date.now = () => T; Object.defineProperty(performance, 'now', { value: () => T, configurable: true, writable: true }); [playSoundEvent, playEquipSound, flashScreen, spawnHitParticle, spawnAbilityAOEFX, dustUnderfoot] = Array(6).fill(none); socket.emit = () => socket; C.sound = C.dip = C.lampOn = C.passed = null;
       match = { type: 'parkour', cfg: GAME_MODE_CONFIGS.parkour, active: true, roundActive: true, ffaKills: {} }; isDead = countdownActive = joyActive = false; M.going = true; for (const k of Object.keys(keys)) keys[k] = false;
-      Object.assign(C.RUN, { full: Math.min(usual.full, most), best: most }); C.begin(); M.phase = 'run'; const say = log && (what => log(M.clock, what, camera.position, playerFeetY(), M)), think = brain(way, slow, rough, say, grip); let where = { x: 0, z: 0 };
+      Object.assign(C.RUN, { full: Math.min(usual.full, most), best: most }); C.begin(); M.phase = 'run'; const say = log && (what => log(M.clock, what, camera.position, playerFeetY(), M)), think = brain(roll ? way : way.map(w => w.act === 'duck' ? { ...w, act: '' } : w), slow, rough, say, grip); let where = { x: 0, z: 0 };
       while (M.phase === 'run' && M.clock < max && M.falls < (rough ? 60 : 12)) {
         const s = Math.min(.1, dt(n++)); think(s); where.x = camera.position.x; where.z = camera.position.z; T += s * 1000; updateMovement(s); C.advance(s);
         if (say) { const now = M.move?.kind || (window._wallRun ? 'wall' : ''); if (now && now !== seen) say(now.toUpperCase()); seen = now; } if (M.falls !== falls) { falls = M.falls; fell.push([C.course.row[M.at + 1]?.id || 'finish', Math.round(where.x * 10) / 10, Math.round(((C.course.starts[M.at + 1] ?? 0) - where.z) * 10) / 10]); }

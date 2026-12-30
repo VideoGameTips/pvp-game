@@ -223,12 +223,18 @@
   const LEVEL = n => ({ seed: 'level ' + n + (PICKED[n - 1] || ''), hot: Math.min(1, .1 + (n - 1) * .1), hard: n < 3 ? [1, 3, 2] : n < 6 ? [1, 4, 2] : n < 9 ? [1, 3, 3] : [0, 4, 4] }), RIVALS = [['TUMBLE', 'ember'], ['DASH', 'pixel'], ['ROOK', 'cipher'], ['BLINK', 'nova']];
   function restart() {
     const net = !!C.net?.on, how = net ? C.net.how || C.course : LEVEL(M.level); if (how && C.course?.seed !== how.seed) { C.build(C.deal(how.seed, how)); C.rival = null; }
-    if (!net && !C.rival && M.going) C.rival = rivalOf(M.level); begin0(); C.newRun?.();
+    search = !net && !C.rival && M.going ? rivalOf(M.level) : null; begin0(); C.newRun?.();
   }
-  // Alone you run against somebody who has really run this course, on this computer, a moment ago (parkour-robot.js): quicker, and surer of their feet, from level to level.
-  function rivalOf(n) {
-    const [name, skin] = RIVALS[(n - 1) % RIVALS.length], how = { most: Math.min(10.7, 8.6 + n * .2), slow: Math.max(.08, .55 - n * .05) }, a = C.robot.run({ ...how, rough: Math.max(0, 1.1 - n * .1) }), run = a.done ? a : C.robot.run(how);
-    return run.done ? { name, skin, track: run.track, secs: run.done } : null;
+  // Somebody to race is looked for while you wait for the GO, one run a picture (on a slow phone each of them takes a tenth of a second). all: now, to the end (tools/)
+  let search = null;
+  C.findRival = all => { while (search) { const { x, y } = euler, left = M.wait, { done, value } = search.next(); if (done) { C.rival = value; search = null; } begin0(); M.wait = left; euler.set(x, y, 0); camera.quaternion.setFromEuler(euler); if (!all) return; } };
+  // Alone you run against somebody who has really run this course, on this computer, a moment ago (parkour-robot.js). First it finds out how quickly it can be done; then, among several who
+  // run it more or less well, it takes the one who is a quarter slower than that on level 1, and four hundredths slower from level 10 on. (How long a run takes is also a matter of luck: trains
+  // do not wait. So nobody can be told beforehand how fast to run.) Before level 10 none of them can roll: they stumble on the last roof, and whoever rolls there may still get past them.
+  function* rivalOf(n) {
+    const [name, skin] = RIVALS[(n - 1) % RIVALS.length], young = Math.max(0, (10 - n) / 9); let best = 999, got = null; for (const most of [10.2, 10.8, 11.4]) { best = Math.min(best, C.robot.run({ most }).done || 999); yield; }
+    const want = best * (1.04 + .22 * young); for (const most of [8.4, 9, 9.6, 10.2, 10.8, 11.4]) { const r = C.robot.run({ most, slow: .15 + .3 * young, rough: 1.1 * young, roll: !young }); if (r.done && r.done > best * 1.03 && (!got || Math.abs(r.done - want) < Math.abs(got.done - want))) got = r; yield; }
+    return got && { name, skin, track: got.track, secs: got.done, best };
   }
   function go() { M.phase = 'run'; M.wait = 0; sound('go'); }
   // R: this course from the start again, whenever you like. (While somebody asks for a race, R is the answer: parkour-online.js) · N, at the end: the next level, won or not
@@ -261,7 +267,7 @@
     C.net?.tick(dt); if (!match || match.over) return;
     C.follow?.(dt); C.hud?.(); C.hear?.();
     if (isDead || !M.going) return;
-    if (M.phase === 'wait') { const was = Math.ceil(M.wait); M.wait -= dt; if (M.wait <= 0) go(); else if (was <= 3 && Math.ceil(M.wait) !== was || was > 3 && Math.ceil(M.wait) === 3) sound('count'); return; }
+    if (M.phase === 'wait') { C.findRival(); const was = Math.ceil(M.wait); M.wait -= dt; if (M.wait <= 0) go(); else if (was <= 3 && Math.ceil(M.wait) !== was || was > 3 && Math.ceil(M.wait) === 3) sound('count'); return; }
     if (M.phase === 'over') { M.after += dt; if (keys['Space'] && M.after > .8) C.again(); else if (playerFeetY() < spot().y - 14) backTo(spot()); return; }      // (you may walk about)
     advance(dt); if (M.phase === 'over') { C.confetti?.(); sound('end'); if (C.net?.on) C.net.finished(M.done); }
   }

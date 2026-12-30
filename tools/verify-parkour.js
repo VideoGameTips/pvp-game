@@ -10,7 +10,7 @@ const stages = run('PVP_PARKOUR.STAGES.map(s => s.id)'); assert.ok(stages.length
 for (const id of stages) for (const hot of [0, 1]) for (const most of [8, 10.6, 11.4]) through(`${id}, heat ${hot}, ${most} m/s`, { seed: 's' + most, hot, only: [id] }, { most, max: 60 });
 // the levels: the first twenty without a fall, and somebody to race on every one of them, who can be beaten
 const level = run('n => PVP_PARKOUR.level(n)'), times = []; for (let n = 1; n <= 45; n++) { const r = through('level ' + n, level(n), { most: 11.4 }, n > 20 ? 3 : 0); if (n <= 20) times.push(r.done); }
-for (const n of [1, 2, 5, 8, 10, 14, 20, 30]) { const [secs, own] = run(`(() => { const C = PVP_PARKOUR, was = C.me.level; C.me.level = ${n}; C.me.going = true; C.rival = null; C.restart(); C.me.level = was; return [C.rival?.secs, C.robot.run({ most: 11.4 }).done]; })()`); assert.ok(secs > own - .01, `level ${n}: the rival takes ${secs}, the best there is ${own}`); }
+for (const n of [1, 2, 5, 8, 10, 14, 20, 30]) { const [secs, own] = run(`(() => { const C = PVP_PARKOUR, was = C.me.level; C.me.level = ${n}; C.me.going = true; C.rival = null; C.restart(); C.findRival(true); C.me.level = was; return [C.rival?.secs, C.rival?.best]; })()`); assert.ok(secs > own * 1.03 && secs < own * 1.6, `level ${n}: the rival takes ${secs}, the best there is ${own}`); }
 // what is dealt against real people, round by round
 const HOW = run('n => PVP_PARKOUR.net ? PVP_PARKOUR.net.HOW(n) : null'); for (let k = 0; k < 60; k++) through('a race', { seed: 'race' + k, ...HOW(1 + k % 5) }, { most: 10 }, 3);
 // slow computers, uneven pictures, somebody slow to see

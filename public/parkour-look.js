@@ -19,7 +19,7 @@
   function hold(i, x, y, z, { open = false, rx = 0, ry = 0, rz = 0, rate = 16, hang = false } = {}, dt) {
     const g = hands[i], k = 1 - Math.exp(-dt * rate); g._at.lerp(v.set(x, y, z), k); g._q.slerp(turn.setFromEuler(tilt.set(rx, ry, rz)), k);
     g.position.copy(g._at); g.quaternion.copy(g._q); g._open.visible = open; g._fist.visible = !open; g.visible = true;
-    (hang ? elbow.set(g._side * .95, Math.min(.02, g._at.y - .42), .12) : elbow.set(g._side * .46, -.62, .10)).sub(g._at).applyQuaternion(back.copy(g._q).invert()).normalize(); g._arm.quaternion.setFromUnitVectors(zAxis, elbow);      // (the sleeve runs back to the elbow, wherever the hand is)
+    g._hung = hang ? 1 : Math.max(0, (g._hung || 0) - dt * 4.5); elbow.set(g._side * .46, -.62, .10).lerp(v.set(g._side * .95, Math.min(.02, g._at.y - .42), .12), g._hung).sub(g._at).applyQuaternion(back.copy(g._q).invert()).normalize(); g._arm.quaternion.setFromUnitVectors(zAxis, elbow);      // (the sleeve runs back to the elbow, wherever the hand is)
   }
   const seen = (x, y, z) => camera.worldToLocal(new THREE.Vector3(x, y, z));
   let phase = 0;
