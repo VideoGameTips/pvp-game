@@ -136,6 +136,6 @@
       S.house(-half, i ? 0 : -21, half, deep, 0, { wall, hold: i ? 's' : '', rail: deep > PAD ? 'ew' : '', bare: s.bare, ...(i ? {} : { floor: 'slab' }) }); if (i) B.checkpoint(-half, S.z(6), half, S.z(1), S.y(0), 0, 0, S.z(2.6)); way.push({ x: 0, z: S.z(.6), act: '', stage: i });
       s.build(S); if (i) { const [what, ...size] = pick(r, [['ac', 1.7, 1.2, 1.1], ['vent', .5, 1, .5], ['pot', .8, .6, .8], ['barrel', .6, .9, .6], ['crate', 1.1, 1.1, 1.1], ['elbow', .6, 1.1, .8]]); B.thing(what, either(r) * (half - 1.1), S.y(0), S.z(4.6), 0, size); }
     });
-    way.push({ x: 0, z: zEnd - 9.6, act: 'jump' }, { x: 0, z: zEnd - 13, act: 'duck' }, { x: 0, z: zEnd - 44, act: '' }); return { way, starts };
+    way.push({ x: 0, z: zEnd - .6, act: '', stage: row.length }, { x: 0, z: zEnd - 9.6, act: 'jump' }, { x: 0, z: zEnd - 13, act: 'duck' }, { x: 0, z: zEnd - 44, act: '' }); return { way, starts };
   };
 })();
