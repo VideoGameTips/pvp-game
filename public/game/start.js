@@ -922,7 +922,7 @@ function openModeMenu() {
 
 // Modes whose kit is built inside selectMode() (forced weapons / infinite ammo) replay
 // through it; every other mode keeps the loadout you just played with.
-const SELF_KIT_MODES = ['dday', 'range', 'aim_trainer', 'obby', 'wave_dash', 'lobby13', 'm4_tower', 'm4_tower_big', 'm4_tower_super'];
+const SELF_KIT_MODES = ['dday', 'range', 'aim_trainer', 'obby', 'parkour', 'wave_dash', 'lobby13', 'm4_tower', 'm4_tower_big', 'm4_tower_super'];
 // The GAME_MODE_CONFIGS key being played (configs are shared objects: match by identity).
 function currentModeId() {
   if (selectedModeConfig?.of) return selectedModeConfig.of;            // the mode with other numbers in it (easy-start.js)

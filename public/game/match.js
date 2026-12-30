@@ -1026,7 +1026,7 @@ function endMatch(winner, reason, hostMvp) {
 // ── The tally of a match ─────────────────────────────────────────────────────────────────────────────────────────────
 // On match.stats: shots (a shotgun blast is its pellets), real hits, headshots, damage dealt and taken, kills, and all of it per weapon.
 // When the match is over it is boiled down to one line; match-analysis.js (fetched then) keeps it and draws the report.
-const MATCH_NO_ANALYSIS = new Set(['range', 'lobby', 'obby', 'wave_dash', 'builder']);
+const MATCH_NO_ANALYSIS = new Set(['range', 'lobby', 'obby', 'parkour', 'wave_dash', 'builder']);
 function newMatchStats() { return { shots: 0, hits: 0, heads: 0, damage: 0, taken: 0, kills: 0, byWeapon: {}, lastHp: null }; }
 const _mw = (S, id) => S.byWeapon[id] || (S.byWeapon[id] = { shots: 0, hits: 0, heads: 0, damage: 0, kills: 0 });
 function _matchStats() { return match && !match.over && match.stats && !MATCH_NO_ANALYSIS.has(match.type) ? match.stats : null; }

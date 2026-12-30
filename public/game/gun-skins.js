@@ -830,7 +830,7 @@ function contractsCheck() {
 let _ctLast = { id: null, t: 0 };
 function _contractsCount() {
   const t = match && match.type;
-  return !!match && !inLobby && t !== 'range' && t !== 'obby' && t !== 'wave_dash' && t !== 'lobby' && t !== 'builder';
+  return !!match && !inLobby && t !== 'range' && t !== 'obby' && t !== 'parkour' && t !== 'wave_dash' && t !== 'lobby' && t !== 'builder';
 }
 // One kill of yours. The weapon, the head and the tags come from the same record the killfeed reads.
 function contractsOnKill(targetId) {

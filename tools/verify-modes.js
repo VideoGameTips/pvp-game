@@ -6,7 +6,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const openGame = require('./open-game');
 
 const FASTER = 3;                                           // the page's clock: nobody here waits for a countdown at its own speed
-const NO_END = new Set(['range', 'aim_trainer', 'obby', 'lobby13', 'wave_dash']);      // you leave these when you like
+const NO_END = new Set(['range', 'aim_trainer', 'obby', 'parkour', 'lobby13', 'wave_dash']);      // you leave these when you like
 const NO_DEATH = new Set(['range', 'aim_trainer', 'lobby13', 'wave_dash']);
 
 // What the page is given: a hand that ends a life or a match by the mode's own rules.

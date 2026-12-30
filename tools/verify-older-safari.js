@@ -16,8 +16,8 @@ const URL = process.env.PVP_TEST_URL || 'http://localhost:3001/';
   };
   try {
     const page = await older(); await require('./open-game')(page);
-    const built = await page.evaluate(async () => { const out = {}; for (const id of ['zombie_tower', 'boss_arena', 'obby']) { try { await needMap(id); out[id] = MAP_GROUPS[id].children.length > 3; } catch (e) { out[id] = e.message; } } return out; });
-    assert.deepEqual(built, { zombie_tower: true, boss_arena: true, obby: true }); await page.close();
+    const built = await page.evaluate(async () => { const out = {}; for (const id of ['zombie_tower', 'boss_arena', 'obby', 'parkour']) { try { await needMap(id); out[id] = MAP_GROUPS[id].children.length > 3; } catch (e) { out[id] = e.message; } } return out; });
+    assert.deepEqual(built, { zombie_tower: true, boss_arena: true, obby: true, parkour: true }); await page.close();
     const first = await older(); await require('./open-game').ownMouse(first); await first.goto(URL, { waitUntil: 'load', timeout: 60_000 });
     await first.waitForFunction(() => typeof startGame === 'function' && !!myId, null, { timeout: 40_000 }); await first.click('#play-btn');
     await first.waitForFunction(() => gameStarted && !!match && !inLobby, null, { timeout: 40_000 });

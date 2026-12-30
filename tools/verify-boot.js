@@ -6262,7 +6262,7 @@ if (ok && process.argv.includes('--music')) {
     for (const [map, id] of Object.entries(MUSIC_FOR_MAP)) if (!MUSIC_TRACKS[id]) issues.push(map + ' asks for a track that does not exist: ' + id);
     for (const m of ['sky_arena', 'shipyard', 'battleground', 'atoll']) if (!MUSIC_FOR_MAP[m]) issues.push(m + ' should have music of its own');
     // every map has music, and there is a good deal of variety in what they get
-    { const extra = ['zombie_tower', 'base_raid', 'obby', 'm4_tower', 'm4_tower_big', 'm4_tower_super'];
+    { const extra = ['zombie_tower', 'base_raid', 'obby', 'parkour', 'm4_tower', 'm4_tower_big', 'm4_tower_super'];
       const maps = [...MAP_IDS.filter(m => !ARCHIVED_MAP_IDS.has(m)), ...extra], none = maps.filter(m => !MUSIC_FOR_MAP[m]);   // (archived maps need no track)
       if (none.length) issues.push('maps with no music: ' + none.join(', '));
       const used = new Set([...MAP_IDS, ...extra].map(m => MUSIC_FOR_MAP[m]).filter(Boolean)); if (used.size < 15) issues.push('the maps should share out at least fifteen different tracks, they use ' + used.size);

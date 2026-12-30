@@ -24,6 +24,7 @@
     duel: ['ONE AGAINST ONE', 'Just the two of you', 'duel', 2, 2],
     team: ['ONE TEAM', 'All of you together against 5 bots', 'team', 2, 5],
     sides: ['TWO TEAMS', 'Friends against friends. Bots fill up the teams', 'flag', 2, 10],
+    race: ['PARKOUR', 'Race over the rooftops. No guns', 'climb', 2, 6],
     farm: ['HOLD THE FARM', 'All of you against waves of zombies', 'farm', 2, 4],
     ffa: ['EVERYONE FOR THEMSELVES', 'The most kills wins', 'ffa', 2, 10],
     pies: ['PIE FIGHT', 'Nothing but cream pies', 'pie', 2, 10],
@@ -62,8 +63,8 @@
   // ── In and out ──
   function say(words, vars) { says = words ? T(words, vars) : ''; saidAt = performance.now(); const line = $('fr-say'); if (line) line.textContent = says; }
   const sayWhy = why => say(WHY[why] || WHY.line);
-  async function make() {
-    const r = await ask('roomMake', { play: ORDER[0] });
+  async function make(play = ORDER[0]) {
+    const r = await ask('roomMake', { play });
     if (r.why) sayWhy(r.why);
     draw();
   }
@@ -80,9 +81,9 @@
   function leave() { socket.emit('roomLeave'); out(''); closeDialog(PANEL); }
   function out(why) { room = null; address(null); says = why ? T(WHY[why]) : ''; chip(); }
   // From the button, or from the first screen of somebody who came by a link.
-  function enter(code) {
+  function enter(code, play) {                          // (play: what the room begins with)
     say('');
-    if (room) draw(); else if (code) join(code); else make();
+    if (room) draw(); else if (code) join(code); else make(play);
   }
   socket.on('roomState', data => {
     const first = !room, { what, name, gone } = data.news || {};

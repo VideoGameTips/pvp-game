@@ -20,6 +20,7 @@ const PLAYS = {
   team: { mode: '5v5', from: 2, to: 5, team: () => 'ally', bots: n => [5 - n, 5] },
   sides: { mode: '5v5', from: 2, to: 10, team: two, bots: n => [5 - Math.ceil(n / 2), 5 - Math.floor(n / 2)] },
   farm: { mode: 'laststand', map: 'battlefield', from: 2, to: 4, team: () => 'ally', bots: n => [4 - n, 0] },
+  race: { mode: 'parkour', map: 'parkour', from: 2, to: 6, team: each, bots: () => [0, 0] },
   // everybody for themselves: each a side of their own, and bots until there are enough of them
   ffa: { mode: 'ffa5', from: 2, to: 10, team: each, bots: upTo(8) },
   pies: { mode: 'piefight', from: 2, to: 10, team: each, bots: upTo(8) },

@@ -114,7 +114,7 @@
 
   // The site's rankings: every game has boards of its own (api/config.js over there). What a match is worth on them; null: nothing.
   // Matches against waves of soldiers or zombies have no place on the board of kills: hundreds of them there, ten in a duel.
-  const HORDES = ['laststand', 'dday', 'boss'], PRACTICE = ['range', 'aim_trainer', 'obby', 'wave_dash', 'lobby'];
+  const HORDES = ['laststand', 'dday', 'boss'], PRACTICE = ['range', 'aim_trainer', 'obby', 'parkour', 'wave_dash', 'lobby'];
   const wins = game => ({ wins: window.PVP_PLAYER_RECORD?.winsOf(game) || 0 }), fights = game => (m, kills) => HORDES.includes(m.type) || m.arcade === 'zombie' ? wins(game) : { ...wins(game), kills };
   const WORTH = {
     arena: fights('arena'), hill: fights('hill'), party: () => wins('party'),
