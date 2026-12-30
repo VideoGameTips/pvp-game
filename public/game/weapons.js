@@ -82,7 +82,7 @@ const WEAPONS = [
     mag: 16,  reserve: 16,  damage: 60, fireRate: 125,  reloadTime: 1600,
     headshotMult: 1,   // (a splat is a splat: a head hit does the same 60)
     auto: true,  pellets: 1, spread: 0.018, adsZoom: 52, bulletSpeed: 50, noReload: false,
-    randomBulletColor: true, bulletSize: 0.2,
+    randomBulletColor: true, bulletSize: 0.2, afterTrailMs: 90, trailScale: 0.42,
     visionHit: { duration: 3000 }, // a splotch of paint left on the screen (color, most: see applyVisionHitEffect)
     ability: { name: 'Splat Bomb', cd: 5000, desc: 'Launch a paint bomb · explodes on impact · 4m AOE', type: 'throwbomb', radius: 4, color: 0xff44ff, noADS: true },
   },

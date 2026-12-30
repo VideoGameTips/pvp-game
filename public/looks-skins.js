@@ -2208,7 +2208,7 @@ function buildLegendBow() {
     gpBox(arrow, hot, 0.003, 0.024, 0.026, Math.cos(a) * 0.010, Math.sin(a) * 0.010, 0.140, 0, 0, a);
   }
   gpCyl(arrow, bright, 0.0075, 0.0075, 0.012, 8, 0, 0.000, 0.158);
-  const flash = gpBall(g, gpGlow(0xff4422), 0.026, 0, 0, -0.222, 8, 7); flash.visible = false;
+  const flash = gpFlashBall(0xff4422, 0.026); flash.position.set(0, 0, -0.222); g.add(flash); flash.visible = false;
   g._flash = flash; g._kickZ = 0.012; g._legendMats = M; g._greebled = true; g._handDetailed = true;
   g._tick = (dt, now, assembling) => { if (!assembling) stringMat.color.setHSL(0.02, 1, 0.6 + 0.12 * Math.sin(now * 5)); };
   // Aimed just over the upper wing: its red tip stood in the middle of the view.
@@ -3373,7 +3373,7 @@ function buildNeonAnarchy() {
   gpCyl(rig, blk, 0.0118, 0.0118, 0.020, 8, 0, 0.010, -0.238);
   gpCyl(rig, accent, 0.0123, 0.0123, 0.003, 8, 0, 0.010, -0.222);
   for (const sd of [-1, 1]) box(cr, 0.003, 0.012, 0.014, sd * 0.0130, 0.010, -0.240);
-  const flash = gpBall(rig, gpGlow(0xff2a6a), 0.018, 0, 0.010, -0.262, 5, 4); flash.visible = false;
+  const flash = gpFlashBall(0xff2a6a, 0.018); flash.position.set(0, 0.010, -0.262); rig.add(flash); flash.visible = false;
   g._flash = flash; g._kickZ = 0.008; g._greebled = true; g._handDetailed = true;
   // ── The hologram counter: a screen on a stalk, left of the sight line, turned to face you ──
   box(blk, 0.003, 0.020, 0.003, -0.030, 0.060, 0.034); box(cr, 0.012, 0.003, 0.012, -0.030, 0.0485, 0.034);
@@ -3608,7 +3608,7 @@ function buildDiscoInferno() {
   // ── Confetti the muzzle throws ──
   const confetti = [];
   for (let i = 0; i < 24; i++) { const c = gpMesh(g, new THREE.BoxGeometry(0.007, 0.007, 0.002), PAL[i % 6]); c.visible = false; confetti.push({ c, v: new THREE.Vector3(), life: 0 }); }
-  const flash = gpBall(g, gpGlow(0xff2bb0), 0.038, 0, 0.014, -0.300, 6, 5); flash.visible = false;
+  const flash = gpFlashBall(0xff2bb0, 0.038); flash.position.set(0, 0.014, -0.300); g.add(flash); flash.visible = false;
   g._flash = flash; g._kickZ = 0.004; g._greebled = true; g._handDetailed = true;
   gpFlatFaces(g);
   // ── Motion ──
@@ -3957,7 +3957,7 @@ function buildAbyssalSovereign() {
   const fins = [-1, 1].map(sd => { const f = gpMesh(g, new THREE.ShapeGeometry(finShape), addGlow(0x6af0ff, 0.26), sd * 0.030, 0.006, 0.090, 0, sd * Math.PI / 2 + sd * 0.3); f._sd = sd; return f; });
   const dorsal = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(0.040, 0.034), new THREE.Vector2(0.050, 0), new THREE.Vector2(0.026, -0.006)])), addGlow(0x6af0ff, 0.22));
   dorsal.position.set(0, 0.056, 0.100); dorsal.rotation.set(0, Math.PI / 2, 0); g.add(dorsal);
-  const flash = gpBall(g, gpGlow(0x7ffff0), 0.030, 0, 0.020, -0.376, 6, 5); flash.visible = false;
+  const flash = gpFlashBall(0x7ffff0, 0.030); flash.position.set(0, 0.020, -0.376); g.add(flash); flash.visible = false;
   g._flash = flash; g._kickZ = 0.025; g._greebled = true; g._handDetailed = true;
   gpFlatFaces(g);
   // ── Motion ──
@@ -4204,7 +4204,7 @@ function buildGravitysEnd() {
   flare.position.copy(C); flare.visible = false; g.add(flare);
   const shock = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.004, 4, 18), addGlow(0xe8d0ff, 0)); shock.position.copy(C); shock.visible = false; g.add(shock);
   const tether = gpMesh(g, new THREE.BoxGeometry(0.0036, 0.0036, 1), addGlow(0xb06aff, 0.85));
-  const flash = gpBall(g, gpGlow(0xb06aff), 0.026, 0, 0, -0.230, 6, 5); flash.visible = false;
+  const flash = gpFlashBall(0xb06aff, 0.026); flash.position.set(0, 0, -0.230); g.add(flash); flash.visible = false;
   g._flash = flash; g._kickZ = 0.012; g._greebled = true; g._handDetailed = true;
   // ── Motion ───────────────────────────────────────────────────────────────
   const S = { aimK: 0, half: 0.85, R: 0.15, tilt: 0, spin: 0, pull: 0, bhz: 1, bhxy: 1, rc: 0, tether: 0.12 };
@@ -5426,7 +5426,7 @@ function buildBlackoutPaintball() {
   for(const x of [.042,.050])gpBox(g,rubber,.003,.007,.006,x,.050,.036);
   gpBox(g,armor,.003,.008,.004,.046,.049,-.207);
   g._sightLine={space:g,rear:new THREE.Vector3(.046,.053,.036),front:new THREE.Vector3(.046,.053,-.207)};
-  const flash=new THREE.Mesh(new THREE.SphereGeometry(.018,8,7),new THREE.MeshBasicMaterial({color:0xff66cc}));
+  const flash = gpNoFlash();
   flash.position.set(0,.008,-.328);flash.visible=false;g.add(flash);
   g._flash=flash;g._kickZ=.006;g._greebled=true;g._handDetailed=true;g._hasDefaultAimer=true;
   g.position.set(.12,-.1,-.25);return g;

@@ -8,6 +8,7 @@
 //     v      metres a second         fall  how much of that it loses to the ground every second          spin  turns, in radians a second, about x and z
 //     grow   its size at the end (1: stays)   glow  lights up what is behind it      hold  the share of its life before it starts to fade
 //     streak it lies along its flight and is as long as the way it makes in so many seconds (a spark)
+//     run    its height grows from nothing in so many seconds, fast at first (paint that runs down)          roll  how a flat one is turned (by itself it lies anyhow)
 window.PVP_SPECKS = (() => {
   const MOST = 700, SIZE = 64;
   const picture = (draw, size = SIZE) => { const c = document.createElement('canvas'); c.width = c.height = size; draw(c.getContext('2d'), size / 2); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
@@ -55,11 +56,11 @@ window.PVP_SPECKS = (() => {
     mesh.frustumCulled = false; mesh.raycast = () => {}; mesh.userData.noSmooth = true; mesh.count = 0; scene.add(mesh);
     sorts.set(key, k = { mesh, fade, live: [], faces: kind.faces }); return k;
   }
-  function add(shape, { at, v = null, size = 0.02, color = 0xffffff, alpha = 1, life = 0.3, fall = 0, spin = 0, turn = null, grow = 1, glow = false, hold = 0, streak = 0, floor = -Infinity }) {
+  function add(shape, { at, v = null, size = 0.02, color = 0xffffff, alpha = 1, life = 0.3, fall = 0, spin = 0, turn = null, grow = 1, glow = false, hold = 0, streak = 0, floor = -Infinity, run = 0, roll = null }) {
     if (window.PVP_BATTLE_SIM?.lowEffects) return;
     const { live } = sort(shape, glow); if (live.length >= MOST) live.shift();
     live.push({ x: at.x, y: at.y, z: at.z, vx: v ? v.x : 0, vy: v ? v.y : 0, vz: v ? v.z : 0, size: Array.isArray(size) ? size : [size, size, size],
-      color, alpha, life, fall, spin, turn, grow, hold, streak, floor, age: 0, rx: Math.random() * 3.14, ry: Math.random() * 3.14, rz: Math.random() * 3.14 });
+      color, alpha, life, fall, spin, turn, grow, hold, streak, floor, age: 0, run, rx: Math.random() * 3.14, ry: Math.random() * 3.14, rz: roll ?? Math.random() * 3.14 });
   }
   function tick(dt) {
     camera.getWorldQuaternion(YOU);
@@ -73,7 +74,7 @@ window.PVP_SPECKS = (() => {
         if (p.streak) { const speed = way.set(p.vx, p.vy, p.vz).length() || 1; T.setFromUnitVectors(Z, way.divideScalar(speed)); long = Math.max(p.size[0], speed * p.streak); }
         else if (p.turn || faces) T.copy(p.turn || YOU).multiply(ROLL.setFromAxisAngle(Z, p.rz));
         else T.setFromEuler(E.set(p.rx + p.spin * p.age, p.ry, p.rz + p.spin * p.age * 0.7));
-        mesh.setMatrixAt(n, M.compose(where.set(p.x, p.y, p.z), T, S.set(p.size[0] * big, p.size[1] * big, long * big)));
+        mesh.setMatrixAt(n, M.compose(where.set(p.x, p.y, p.z), T, S.set(p.size[0] * big, p.size[1] * big * (p.run ? Math.min(1, p.age / p.run) ** .45 : 1), long * big)));
         mesh.setColorAt(n, C.set(p.color)); fade.array[n] = p.alpha * (t <= p.hold ? 1 : (1 - t) / (1 - p.hold));
         live[n++] = p;
       }
@@ -87,30 +88,41 @@ window.PVP_SPECKS = (() => {
 })();
 
 // ── Wet rounds ───────────────────────────────────────────────────────────────────
-// Paint, foam and cream strike no sparks: they burst into drops, and a splat of their own colour stays on the wall or the floor.
+// Paint, foam and cream strike no sparks: they burst into drops, and a splat of their own colour stays on the wall or the floor. Paint runs down a wall.
 //   burst(b, at)            the drops where round b landed. true: it was a wet one
 //   leave(b, at, normal)    the splat it leaves there. true: it was a wet one
 window.PVP_SPLATS = (() => {
-  const WET = {              // r: how far the splat reaches (m), life: how long it stays (s), of: the colours of its drops (none: the colour it flew in)
+  const WET = {              // r: how far the splat reaches (m), life: how long it stays (s), of: the colours of its drops (none: the colour it flew in), runs: how many tears run down, shell: it was a ball with a skin
     cream_pie:     { r: .5,  life: 26, color: 0xfffaf0, of: [0xfff6e4, 0xfff6e4, 0xffffff, 0xe2ab5a, 0xc9222e] },
-    paintball:     { r: .24, life: 16 },
-    gravity_paint: { r: .26, life: 16 },
+    paintball:     { r: .4,  life: 20, runs: 4, shell: true },
+    gravity_paint: { r: .3,  life: 16, runs: 2 },
     foam_cannon:   { r: .3,  life: 16 },
   };
-  const Z = new THREE.Vector3(0, 0, 1), some = (a, b) => a + Math.random() * (b - a);
+  const Z = new THREE.Vector3(0, 0, 1), UP = new THREE.Vector3(0, 1, 0), some = (a, b) => a + Math.random() * (b - a), mixed = (c, to, k) => new THREE.Color(c).lerp(new THREE.Color(to), k).getHex();
+  // One tear of paint: thin where it left the splat, a fat drop at its end, with light on it. It hangs from its upper edge.
+  PVP_SPECKS.more({ tear: { shape: () => new THREE.PlaneGeometry(1, 1).translate(0, -.5, 0), flat: true, look: () => {
+    const c = document.createElement('canvas'); c.width = 48; c.height = 256; const g = c.getContext('2d'), side = (wide, color) => { g.fillStyle = color; g.beginPath(); g.moveTo(24 - wide * .9, 0); g.bezierCurveTo(24 - wide * .35, 60, 24 - wide * .45, 150, 24 - wide, 222); g.arc(24, 230, wide, Math.PI, 0, true); g.bezierCurveTo(24 + wide * .45, 150, 24 + wide * .35, 60, 24 + wide * .9, 0); g.closePath(); g.fill(); };
+    side(21, '#c4c4c4'); side(17, '#efefef'); g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.ellipse(18, 224, 4, 11, .2, 0, 7); g.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; } } });
   function burst(b, at) {
     const wet = WET[b.weaponId]; if (!wet) return false;
-    const color = wet.color ?? b.color ?? 0xffffff, big = wet.r / .5;
-    for (let i = 0; i < 12; i++) PVP_SPECKS.add('chip', { at, size: some(.03, .075) * Math.max(.5, big), color: wet.of ? wet.of[i % wet.of.length] : color, life: some(.35, .6), hold: .6, fall: 11, spin: 8,
-      v: new THREE.Vector3(some(-1, 1), some(-.1, 1), some(-1, 1)).normalize().multiplyScalar(some(1.6, 4.4)) });
-    PVP_SPECKS.add('puff', { at, size: .3 * big + .06, color, alpha: .75, life: .2, grow: 2 });
+    const color = wet.color ?? b.color ?? 0xffffff, big = wet.r / .5, add = PVP_SPECKS.add, way = (up = -.1) => new THREE.Vector3(some(-1, 1), some(up, 1), some(-1, 1)).normalize();
+    const drops = wet.of || [color, color, mixed(color, 0xffffff, .28), mixed(color, 0x000000, .2)];
+    for (let i = 0; i < (wet.shell ? 22 : 12); i++) add(wet.shell ? 'bead' : 'chip', { at, size: wet.shell ? some(.012, .042) : some(.03, .075) * Math.max(.5, big), color: drops[i % drops.length], life: some(.4, .8), hold: .75, fall: 11, spin: 8, v: way().multiplyScalar(some(1.6, wet.shell ? 6 : 4.4)) });
+    if (wet.shell) for (let i = 0; i < 5; i++) add('chip', { at, size: [some(.05, .09), .008, some(.04, .07)], color: mixed(color, 0xffffff, .4), life: some(.6, 1), hold: .7, fall: 9, spin: 16, v: way(.1).multiplyScalar(some(1.5, 3.6)) });      // (what is left of its skin)
+    add('puff', { at, size: .3 * big + .06, color, alpha: wet.shell ? .55 : .75, life: wet.shell ? .3 : .2, grow: 2 });
     playSoundEvent('splat', { position: at, remote: !b.isOwn, minGap: 45 });
     return true;
   }
   function leave(b, at, normal) {
     const wet = WET[b.weaponId]; if (!wet) return false;
-    const turn = new THREE.Quaternion().setFromUnitVectors(Z, normal), color = wet.color ?? b.color ?? 0xffffff;
-    PVP_SPECKS.add('splat', { at: at.clone().addScaledVector(normal, .014), turn, size: [wet.r * some(.8, 1.1), wet.r * some(.8, 1.1), 1], color, life: wet.life, hold: .85 });
+    const turn = new THREE.Quaternion().setFromUnitVectors(Z, normal), color = wet.color ?? b.color ?? 0xffffff, add = PVP_SPECKS.add, on = (x = 0, y = 0, off = .014) => new THREE.Vector3(x, y, 0).applyQuaternion(turn).add(at).addScaledVector(normal, off);
+    add('splat', { at: on(), turn, size: [wet.r * some(.8, 1.1), wet.r * some(.8, 1.1), 1], color, life: wet.life, hold: .85 });
+    if (!wet.runs) return true;
+    for (let i = 0; i < 5; i++) { const a = some(0, 6.28), far = wet.r * some(1, 1.9), size = wet.r * some(.08, .24); add('splat', { at: on(Math.cos(a) * far, Math.sin(a) * far, .011), turn, size, color, life: wet.life, hold: .85 }); }      // what flew farther
+    if (Math.abs(normal.y) > .5) return true;
+    const upright = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(UP, normal).normalize(), UP, normal));      // on a wall it runs: straight down
+    const side = new THREE.Vector3(1, 0, 0).applyQuaternion(upright);
+    for (let i = 0; i < wet.runs; i++) add('tear', { at: at.clone().addScaledVector(normal, .013).addScaledVector(side, wet.r * some(-.62, .62)).addScaledVector(UP, wet.r * some(-.3, .1)), turn: upright, roll: 0, size: [some(.03, .055), wet.r * some(.8, 2.1), 1], run: some(1.4, 4), color, life: wet.life, hold: .85 });
     return true;
   }
   return { burst, leave };

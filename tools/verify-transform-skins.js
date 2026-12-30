@@ -83,10 +83,10 @@ if (!skins.length) skins.push('sandstorm', 'thunderbird', 'iron_maiden');
           hasLineOfSight = (x, z, tx) => Math.abs(tx - point.x - .5) > .001;
           friendlyFireBlocked = id => id === 'pulse_ally';
           inLobby = false;
-          const effects = _muzzleFx.length;
+          PVP_ARCS.clear(); let zaps = 0; const zap = PVP_ARCS.zap; PVP_ARCS.zap = (...a) => { zaps++; return zap(...a); };
           pulseStormBloom(pellets[0], 'pulse_direct', point);
           pulseStormBloom(pellets[0], 'pulse_direct', point);
-          check(hits.length === 1 && hits[0][0] === 'pulse_near' && _muzzleFx.length === effects + 1, 'A pellet must burst once, catching only the one beside it');
+          PVP_ARCS.zap = zap; check(hits.length === 1 && hits[0][0] === 'pulse_near' && zaps === 1 && PVP_ARCS.count.bolts > 0, 'A pellet must burst once, in lightning, catching only the one beside it');
           check(currentWeapon.ability.cd === 15000, 'Wrong Ball Lightning timing');
           emitHit = emit; hasLineOfSight = los; friendlyFireBlocked = ff;
           } else if (which === 'thunderbird') {

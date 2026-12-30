@@ -4186,7 +4186,7 @@ function buildPaintballDefault() {
   g._sightLine = { space: g, rear: new THREE.Vector3(0.045, 0.058, 0.070), front: new THREE.Vector3(0.045, 0.058, -0.158) };
   g._anchorOverride = { breech: { x: 0, y: 0.154, z: -0.020 } };                                // fresh paint is poured in through the lid
   g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; });                               // low-poly: the finishing pass must not round it off
-  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 7), new THREE.MeshBasicMaterial({ color: 0xff66cc }));
+  const flash = gpNoFlash();
   flash.visible = false; g._blended = g._precisionFinish = true;
                          g._hasDefaultAimer = true;
                          return gpDone(g, { muzzle: [BORE, -0.446], kick: 0.006, flash });
@@ -4753,7 +4753,7 @@ function buildCyroclasm() {
     poly(mat, w, [[1644, 232 - t], [1748, 276 - t], [1748, 276 + t], [1644, 232 + t]]);
     poly(mat, w, [[1748 - t, 272], [1748 + t, 272], [1768 + t, 362], [1768 - t, 362]]);
   }
-  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.030, 8, 7), lit(0x87eaff));
+  const flash = gpFlashBall(0x87eaff, 0.030);
   flash.visible = false; flash.position.set(0, muzzleY, front - 0.03); g.add(flash);
   g._flash = flash; g._kickZ = 0.012;
   g._greebled = true; g._handDetailed = true; g._blended = g._precisionFinish = true;   // no auto plates over the ice,
@@ -4868,7 +4868,7 @@ function buildStormBloom() {
   const back = at(1702, 0)[0] + 0.0022, yy = py => at(0, py)[1];
   for (const side of [-1, 1]) gpBox(g, energy, 0.0042, 0.030, 0.0012, side * 0.0088, yy(262), back, 0, 0, side * -0.66);      // the Y on the back
   gpBox(g, energy, 0.0044, 0.036, 0.0012, 0, yy(346), back); gpBox(g, core, 0.0018, 0.032, 0.0006, 0, yy(346), back + 0.0008);
-  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.038, 8, 7), new THREE.MeshBasicMaterial({ color: 0xd9a8ff }));
+  const flash = gpFlashBall(0xd9a8ff, 0.038);
   flash.visible = false; flash.position.set(0, 0.002, front - 0.020); g.add(flash);
   g._flash = flash; g._kickZ = 0.018; g._greebled = true; g._handDetailed = true; g._blended = g._precisionFinish = true;   // (no added joint plates or receiver hardware: the blocks and the lightning are the design)
   const rest = new THREE.Color(0xb34dff), surge = new THREE.Color(0xdc9cff);
@@ -5506,7 +5506,7 @@ function buildEnergyRifle() {
   poly(light, 0.046, [[1446, 184], [1601, 186], [1601, 236], [1466, 236]]);
   poly(light, 0.042, [[1410, 306], [1444, 300], [1444, 262], [1492, 262], [1492, 326], [1608, 396], [1600, 420], [1412, 328]]);
   poly(frame, 0.051, [[1599, 182], [1656, 180], [1656, 436], [1612, 441], [1599, 420]]);
-  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.034, 8, 7), new THREE.MeshBasicMaterial({ color: 0x9ff6ff }));
+  const flash = gpFlashBall(0x9ff6ff, 0.034);
   flash.visible = false; flash.position.set(0, 0.008, -0.352); g.add(flash);
   g._flash = flash; g._kickZ = 0.010; g._greebled = true; g._handDetailed = true;
   const rest = new THREE.Color(0x00e5ff), bright = new THREE.Color(0x7af4ff), lenses = g.children.filter(m => m.material === lens);
@@ -5585,7 +5585,7 @@ function buildVoltArc() {
   gpBox(g, bright, 0.005, 0.016, 0.005, 0, -0.026, 0.038, 0.2);
   gpBox(g, white, 0.036, 0.046, 0.118, 0, 0.010, 0.176);                         // the stock starts inside the body
   gpBox(g, navy, 0.038, 0.048, 0.014, 0, 0.010, 0.238, 0.08);
-  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.030, 8, 7), new THREE.MeshBasicMaterial({ color: 0xc8f6ff }));
+  const flash = gpFlashBall(0xc8f6ff, 0.030);
   flash.visible = false; flash.position.set(0, 0.012, -0.266); g.add(flash);
   g._flash = flash; g._kickZ = 0.016; g._greebled = true; g._handDetailed = true;
   g._tick = (dt, now, assembling) => {
@@ -5625,7 +5625,7 @@ function buildCorkscrew() {
   gpBox(g, dark, 0.038, 0.048, 0.120, 0, 0.010, 0.176);                          // the stock starts inside the body
   gpBox(g, orange, 0.040, 0.050, 0.012, 0, 0.010, 0.240, 0.08);
   gpBox(g, dark, 0.012, 0.016, 0.030, 0, 0.048, 0.050); gpBox(g, hot, 0.006, 0.006, 0.004, 0, 0.058, 0.066);   // a sight that means less than usual
-  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 7), new THREE.MeshBasicMaterial({ color: 0xffd27a }));
+  const flash = gpFlashBall(0xffd27a, 0.026);
   flash.visible = false; flash.position.set(0, 0.012, -0.300); g.add(flash);
   g._flash = flash; g._kickZ = 0.012; g._greebled = true; g._handDetailed = true;
   let spin = 0, rate = 3;
@@ -5679,7 +5679,7 @@ function buildThorncaster() {
   gpBox(g, bright, 0.005, 0.016, 0.005, 0, -0.026, 0.038, 0.2);
   gpBox(g, body, 0.036, 0.046, 0.124, 0, 0.010, 0.179);                          // the stock starts inside the body
   gpBox(g, vine2, 0.038, 0.048, 0.012, 0, 0.010, 0.246, 0.08);
-  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 7), new THREE.MeshBasicMaterial({ color: 0xd2ff9a }));
+  const flash = gpFlashBall(0xd2ff9a, 0.024);
   flash.visible = false; flash.position.set(0, 0.010, -0.300); g.add(flash);
   g._flash = flash; g._kickZ = 0.010; g._greebled = true; g._handDetailed = true;
   let heat = 0;
@@ -5885,7 +5885,7 @@ function buildSwapGun() {
   plate(orange, 0.0090, [[0.011, -0.006], [0.031, -0.002], [0.029, -0.014], [0.022, -0.024], [0.025, -0.039], [0.016, -0.039], [0.009, -0.022]]);
   gpHandRing(g, -0.030, 0.016);   // hidden: the hand is placed by it
   g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; });                               // low-poly: the finishing pass must not round it off
-  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 7), new THREE.MeshBasicMaterial({ color: 0x8fd4ff }));
+  const flash = gpFlashBall(0x8fd4ff, 0.026);
   flash.visible = false; flash.position.set(0, Y, -0.292); g.add(flash);
   g._flash = flash; g._kickZ = 0.010;
   // The core breathes, and flares with each shot.
@@ -6977,8 +6977,7 @@ function buildMinigun() {
   gpBox(g, steel, 0.070, 0.010, 0.014, 0, 0.010, 0.184);               // spade bar
   gpBox(g, bright, 0.006, 0.014, 0.006, 0, -0.008, 0.176, 0.2);        // trigger
   gpBox(g, inner, 0.040, 0.020, 0.014, 0, 0.042, 0.120);              // rear sight block
-  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 7),
-    new THREE.MeshBasicMaterial({ color: 0xffcc00 }));
+  const flash = gpFlashBall(0xffcc00, 0.026);
   addBeltAndCover(g, { topY: 0.040, trayZ: 0.040, coverW: 0.060, coverLen: 0.085, beltZ: 0.070, drop: 0.140, side: 1 });
   flash.visible = false; return gpDone(g, { muzzle: [0.004, -0.348], kick: 0.006, flash });
 }
