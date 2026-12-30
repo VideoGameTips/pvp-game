@@ -4,7 +4,7 @@
 //   matchEvent { t: 'pk', … }   here: I stand on the start · go: this round begins · done: my time in this round · won: the host's word on it, with the score
 (() => {
   'use strict';
-  I18N.add({ 'YOU': '你', 'YOU WIN': '你赢了', 'FINISH': '到终点了', 'ROUND {n}': '第 {n} 回合', 'The first to {n} rounds wins': '先赢 {n} 回合的赢', 'Waiting for the others…': '等其他人…', '{name} is running here too': '{name} 也在这里跑', 'RACE!': '比一场！', 'Waiting for {name}…': '等 {name}…',
+  I18N.add({ 'W · run     SPACE · jump     SHIFT · slide': 'W · 跑     空格 · 跳     Shift · 滑铲', 'Push the stick forward to run': '摇杆往前推就跑', 'R · from the start again': 'R · 从头再来', 'YOU': '你', 'YOU WIN': '你赢了', 'FINISH': '到终点了', 'ROUND {n}': '第 {n} 回合', 'The first to {n} rounds wins': '先赢 {n} 回合的赢', 'Waiting for the others…': '等其他人…', '{name} is running here too': '{name} 也在这里跑', 'RACE!': '比一场！', 'Waiting for {name}…': '等 {name}…',
     '{name} wants to race you!': '{name} 想和你比！', 'NOBODY': '没有人', 'nobody got there': '没有人跑到', '{name} wins {score}': '{name} 赢了，{score}', 'RACE A FRIEND': '和朋友比', 'YOUR BEST': '你最快的一次', 'AGAIN': '再来', 'Your first time!': '第一次跑完！', 'NEXT: {name}': '下一个：{name}',
     'SPACE · jump': '空格 · 跳', 'JUMP · over the gap': '点跳 · 跳过去', 'SHIFT · slide under it': 'Shift · 从下面滑过去', 'SLIDE · under it': '点滑铲 · 从下面过去', 'SPACE · jump along the blue wall': '空格 · 贴着蓝墙跳，会在墙上跑', 'JUMP · along the blue wall': '点跳 · 贴着蓝墙，会在墙上跑', 'SPACE · jump at the wall, you climb by yourself': '空格 · 朝墙跳，会自己爬上去', 'JUMP · at the wall, you climb by yourself': '点跳 · 朝墙跳，会自己爬上去',
     'SPACE · jump to the red bar': '空格 · 跳向红杆，会荡过去', 'JUMP · to the red bar': '点跳 · 跳向红杆，会荡过去', 'Turn right, over the yellow beam. Mind the ball!': '右转，走黄色的梁。小心铁球！', 'SPACE · jump to the red wire': '空格 · 跳起来抓红色的滑索', 'JUMP · to the red wire': '点跳 · 抓红色的滑索', 'Before you land: hold SHIFT, and you roll': '落地前按住 Shift，会翻滚', 'Before you land: SLIDE, and you roll': '落地前点滑铲，会翻滚' });
@@ -73,7 +73,7 @@
   function yes() { if (!ask || ask.yes) return; ask.yes = true; socket.emit('raceAnswer', { id: ask.id, yes: true }); pill(); }
   let el = null;
   function pill() {
-    if (!ask) { if (el) el.hidden = true; return; }
+    N.asked = !!ask; if (!ask) { if (el) el.hidden = true; return; }
     if (!el) { el = document.createElement('div'); el.id = 'pk-ask'; el.innerHTML = '<span></span><button type="button" class="btn main"></button>'; document.body.append(el); bindTap(el.querySelector('button'), yes); }
     el.hidden = false; el.querySelector('span').textContent = T(ask.yes ? 'Waiting for {name}…' : ask.waits ? '{name} wants to race you!' : '{name} is running here too', { name: ask.name });
     const b = el.querySelector('button'); b.hidden = !!ask.yes; b.textContent = T('RACE!') + (isTouchUI() ? '' : ' (R)');

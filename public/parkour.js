@@ -86,7 +86,7 @@
     if (m.kind === 'wire') {
       m.v = Math.min(16, m.v + 6 * dt); m.s += m.v * dt;
       const k = Math.min(1, dt * 14), at = m.a.clone().addScaledVector(m.way, m.s); at.y -= 1.05; camera.position.lerp(at, m.t < .25 ? k : 1);
-      if (m.s >= m.long - .5 || (m.t > .2 && keys['Space'] && !M.space)) finishMove();
+      if (m.s >= m.long - .5 || (m.t > .2 && M.jumps && !M.space)) finishMove();
     } else { const u = Math.min(1, m.t / m.dur); m.u = u; STEP[m.kind](m, u); if (u >= 1) finishMove(); }
     if (dt > .001) playerVelocity.set((camera.position.x - was.x) / dt, 0, (camera.position.z - was.z) / dt);
     lastPlayerPos.copy(camera.position);
@@ -158,7 +158,7 @@
     if (M.phase === 'wait') { halt(); put(C.start.x, C.start.y, C.start.z); lastPlayerPos.copy(camera.position); playerVelocity.set(0, 0, 0); return true; }      // (3, 2, 1: you may look round)
     const duck = !!(keys['ShiftLeft'] || keys['ShiftRight'] || keys['ControlLeft'] || keys['KeyC'] || window._mobileCrouch || window._mobileSlide), jump = !!(keys['Space'] || window._mobileJump);
     if (duck) { M.duck = M.t; if (!M.ducks) M.askSlide = M.t; } M.ducks = duck; if (jump && !M.jumps) M.askJump = M.t; M.jumps = jump;
-    if (M.move) { carry(dt); M.space = !!keys['Space']; return true; }
+    if (M.move) { carry(dt); M.space = M.jumps; return true; }
     const air = !isPlayerGrounded(), up = slamState ? slamState.vel : playerYVel;
     if (M.air && !air) { landed(M.fell); if (M.t - M.askJump < SOON) doJump(false); else if (M.t - M.askSlide < SOON * 2 && M.fell > -HARD) { window._mobileSlide = true; window._mobileSlideAt = Date.now(); } }      // (asked for a moment too early: it counts)
     const slides = !!window._slideUntil && Date.now() < window._slideUntil; if (slides && !M.slides && M.t - M.slid > 1) M.slid = M.t;
@@ -171,7 +171,7 @@
     } else if (!air) M.kicked = null;
     flow(dt, dir, air);
     if (!air) M.thrown = false; else if (!M.thrown) holdTheLeap(dir);
-    const held = takeHold(dir); M.space = !!keys['Space'];
+    const held = takeHold(dir); M.space = M.jumps;
     if (held) carry(dt);
     return held;
   }
@@ -187,9 +187,11 @@
     halt(); M.move = null; M.speed = RUN.from; M.air = false; M.fell = M.stumble = M.roll = 0; M.bars.clear(); M.wired = -9; window._crouchEye = PLAYER_EYE_HEIGHT;
     put(s.x, s.y, s.z); euler.set(0, s.yaw, 0); camera.quaternion.setFromEuler(euler); lastPlayerPos.copy(camera.position); playerVelocity.set(0, 0, 0);
   }
-  function fall() { M.falls++; flashScreen('rgba(20,24,40,.85)', 260); sound('fall'); backTo(spot()); C.backOnLine?.(); }
+  function fall() { M.falls++; M.fellAt = M.clock; flashScreen('rgba(20,24,40,.85)', 260); sound('fall'); backTo(spot()); C.backOnLine?.(); }
   function restart() { Object.assign(M, { clock: 0, at: -1, falls: 0, done: null, splits: [], count: {}, side: 1, phase: 'wait', wait: 3, after: 0, track: [] }); C.pick = whoIsNext(); backTo(C.start); C.backOnLine?.(); C.lampsOff?.(); }
   function go() { M.phase = 'run'; M.wait = 0; sound('go'); }
+  // R: from the start again, whenever you like. (While somebody asks for a race, R is the answer: parkour-online.js)
+  document.addEventListener('keydown', e => { if (e.code === 'KeyR' && !e.repeat && M.going && match?.type === 'parkour' && !C.net?.on && !C.net?.asked && M.phase !== 'wait' && !anyDialogOpen() && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)) restart(); });
   C.again = () => { if (M.phase === 'over' && M.after > .5 && !C.net?.on) restart(); };
 
   // Alone you run against the slowest of the three you have not beaten yet, and after them against the best run of your own.
@@ -202,7 +204,7 @@
   function keepTrack() { const p = camera.position; while (M.track.length <= M.clock * 15) M.track.push([Math.round(p.x * 100), Math.round(playerFeetY() * 100), Math.round(p.z * 100), Math.round(Math.atan2(Math.sin(euler.y), Math.cos(euler.y)) * 100), DOES.indexOf(doing())]); }
   // The end of a run alone: your time, against the other one's and against your own best.
   C.result = el => {
-    const run = C.against(), theirs = run ? secondsOf(run) : Infinity, won = M.done <= theirs, record = !M.best || M.done < M.best, [small, big, about] = el.children, was = M.best;
+    const run = C.against(), theirs = !run ? Infinity : run === C.own ? M.best : secondsOf(run), won = M.done <= theirs, record = !M.best || M.done < M.best, [small, big, about] = el.children, was = M.best;
     if (record) { M.best = M.done; C.own = { name: 'YOUR BEST', track: M.track }; try { localStorage.setItem('pvp_parkour_best', M.done.toFixed(2)); localStorage.setItem(OWN, JSON.stringify(M.track)); } catch (e) {} }
     const next = (C.rivals || [])[whoIsNext()]; small.textContent = !run ? 'FINISH' : won ? 'YOU WIN' : run === C.own || run.name === 'YOUR BEST' ? 'FINISH' : run.name + ' WINS'; big.textContent = M.done.toFixed(2);
     const T = I18N.t; about.textContent = [record ? T(was ? 'Your best time!' : 'Your first time!') : T('Your best: {b}', { b: M.best.toFixed(2) }), run && run.name !== 'YOUR BEST' ? run.name + ' ' + theirs.toFixed(2) : '', won && next && next !== run ? T('NEXT: {name}', { name: next.name }) : ''].filter(Boolean).join(' · ');

@@ -91,10 +91,10 @@
   const lamp = (c, on) => c.lamps?.forEach((m, i) => { m.material.color.setHex(on ? 0x5cff9a : 0x2f9c57); if (!i) m.material.opacity = on ? .85 : .5; });
   C.lampOn = i => { if (C.checkpoints[i]) lamp(C.checkpoints[i], true); };
   C.lampsOff = () => C.checkpoints.forEach(c => lamp(c, false));
-  // Across the line: paper flies.
+  // Across the line: paper flies, from both sides and a little ahead of you (you are still running).
   C.confetti = () => {
-    if (paper?.parent) paper.removeFromParent(); const n = 150, geo = new THREE.PlaneGeometry(.13, .09); paper = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), n); paper.frustumCulled = false; const colour = new THREE.Color(), f = C.finish;
-    paper._bits = Array.from({ length: n }, (_, i) => { const s = i % 2 ? 1 : -1; paper.setColorAt(i, colour.set([0xffc21f, 0xf7f4ee, 0x3f8f8b, 0xf0473a, 0x4fb4ff][i % 5])); return { p: new THREE.Vector3((f.x0 + f.x1) / 2 + s * 7, f.y + 1.2, f.z - 1.8), v: new THREE.Vector3(-s * (2 + Math.random() * 6), 7 + Math.random() * 7, -4 + Math.random() * 7), t: Math.random() * 9 }; }); paper._t = 0; MAP_GROUPS.parkour.add(paper);
+    if (paper?.parent) paper.removeFromParent(); const n = 220, geo = new THREE.PlaneGeometry(.16, .11); paper = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), n); paper.frustumCulled = false; const colour = new THREE.Color(), f = C.finish;
+    paper._bits = Array.from({ length: n }, (_, i) => { const s = i % 2 ? 1 : -1; paper.setColorAt(i, colour.set([0xffc21f, 0xf7f4ee, 0x3f8f8b, 0xf0473a, 0x4fb4ff][i % 5])); return { p: new THREE.Vector3((f.x0 + f.x1) / 2 + s * 6.4, f.y + .8, Math.min(f.z, camera.position.z) - 8), v: new THREE.Vector3(-s * (2 + Math.random() * 7), 6 + Math.random() * 6, -4 + Math.random() * 9), t: Math.random() * 9 }; }); paper._t = 0; MAP_GROUPS.parkour.add(paper);
   };
   const bit = new THREE.Matrix4(), flip = new THREE.Quaternion(), flat = new THREE.Vector3(1, 1, 1);
   function paperFalls(dt) {
@@ -111,20 +111,22 @@
   const handsUp = (mesh, does) => { if (mesh?._rig) for (const [arm, side] of [[mesh._rig.armL, 1], [mesh._rig.armR, -1]]) arm?.rotation.set(does === 'up' ? -2.5 : -3.02, 0, side * .12); };
   function tag(name, colour) {
     const cv = document.createElement('canvas'), c = cv.getContext('2d'), font = '700 44px Arial, sans-serif'; c.font = font; const w = Math.min(460, c.measureText(name).width + 40); cv.width = w; cv.height = 64; c.fillStyle = 'rgba(12,18,34,.72)'; c.fillRect(0, 0, w, 64); c.fillStyle = colour; c.fillRect(0, 58, w, 6); c.font = font; c.textAlign = 'center'; c.fillStyle = '#fff'; c.fillText(name, w / 2, 46, w - 20);
-    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, fog: false })); s.scale.set(w / 64 * .42, .42, 1); s.position.y = 2.45; s.renderOrder = 20; return s;
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, fog: false })); s.position.y = 2.25; s.renderOrder = 20; s._wide = w / 64; return s;
   }
   C.follow = function (dt) {
     paperFalls(dt); if (M.phase === 'run') steamRises(dt); const net = C.net?.on, run = net ? null : C.against(); line = (C.rivals || [])[1]?.track || null;
     if (net) { if (other) other.visible = false; for (const o of pvpMatch?.opponents || []) { const mesh = remoteMeshes[o.socketId]; if (mesh && !mesh._pkTag) mesh.add(mesh._pkTag = tag(C.net.name(o.socketId), colourOf(o.socketId))); } return; }
     if (!run) { if (other) other.visible = false; return; }
-    if (other?._run !== run) { if (other) { scene.remove(other); disposeBody(other); } other = makePlayerMesh(run.name, false, 'enemy', run.skin || mySkin || 'default'); other._run = run; other.add(tag(I18N.t(run.name), '#ff4a55')); scene.add(other); }
+    if (other?._run !== run) { if (other) { scene.remove(other); disposeBody(other); } other = makePlayerMesh(run.name, false, 'enemy', run.skin || mySkin || 'default'); other._run = run; other.add(other._pkTag = tag(I18N.t(run.name), '#ff4a55')); scene.add(other); }
     const s = rivalAt(run, M.phase === 'run' || M.phase === 'over' ? M.clock + (M.after || 0) : 0); other.position.set(s.x, s.y, s.z); other.visible = true; other.rotation.y = s.yaw + Math.PI; other._onWall = onAWall(s.does);
     animateCharacterMesh(other, dt, s.does === 'over' ? .5 : 0, s.does === 'slide' ? 1 : 0, ['air', 'swing', 'wire', 'over'].includes(s.does) ? 1 : 0, 0); if (['swing', 'wire', 'up'].includes(s.does)) handsUp(other, s.does);
   };
-  // Just before the picture: the arms of the real ones, and nobody is seen from inside their head.
+  // Just before the picture: names as large as they can be read, the arms of the real ones, and nobody is seen from inside their head.
+  const sized = (t, body) => { if (!t) return; const h = clamp(camera.position.distanceTo(body.position) * .045, .17, 1.9); t.scale.set(h * t._wide, h, 1); t.position.y = 2.05 + h * .75; };
   function others() {
+    if (other) sized(other._pkTag, other);
     const near = m => m.visible && camera.position.distanceTo(v.set(m.position.x, m.position.y + 1.2, m.position.z)) < 1.55; if (other && near(other)) { other.visible = false; V.hidden.push(other); }
-    if (C.net?.on) for (const o of pvpMatch?.opponents || []) { const mesh = remoteMeshes[o.socketId], does = players[o.socketId]?.does; if (!mesh) continue; if (does === 1 || does === 2) handsUp(mesh, does === 2 ? 'up' : 'wire'); if (near(mesh)) { mesh.visible = false; V.hidden.push(mesh); } }
+    if (C.net?.on) for (const o of pvpMatch?.opponents || []) { const mesh = remoteMeshes[o.socketId], does = players[o.socketId]?.does; if (!mesh) continue; sized(mesh._pkTag, mesh); if (does === 1 || does === 2) handsUp(mesh, does === 2 ? 'up' : 'wire'); if (near(mesh)) { mesh.visible = false; V.hidden.push(mesh); } }
   }
 
   // ── who is where ── how far along the course somebody is (a place on the line of a recorded run), and when they were at each place
@@ -148,7 +150,8 @@
     [-9, 9, -27, -20.5, 'SPACE · jump to the red bar', 'JUMP · to the red bar'], [-9, 10, -60, -50.5, 'Turn right, over the yellow beam. Mind the ball!', 'Turn right, over the yellow beam. Mind the ball!'], [30, 36.6, -62, -46, 'SHIFT · slide under it', 'SLIDE · under it'], [38.4, 48, -62, -48, 'SPACE · jump to the red wire', 'JUMP · to the red wire'],
     [34, 52, -122, -119.8, 'SPACE · jump', 'JUMP · over the gap'], [36, 50, -137, -131.5, 'Before you land: hold SHIFT, and you roll', 'Before you land: SLIDE, and you roll']];
   C.hint = () => {
-    if (M.best || M.phase !== 'run' || C.net?.on) return ''; const p = camera.position, h = PLACES.find(([x0, x1, z0, z1]) => p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1); return h ? I18N.t(h[isTouchUI() ? 5 : 4]) : '';
+    if (C.net?.on) return ''; if (M.phase === 'wait') return M.best ? '' : I18N.t(isTouchUI() ? 'Push the stick forward to run' : 'W · run     SPACE · jump     SHIFT · slide'); if (M.phase !== 'run') return ''; if (M.falls && M.clock - M.fellAt < 2.6) return isTouchUI() ? '' : I18N.t('R · from the start again'); if (M.best) return '';
+    const p = camera.position, h = PLACES.find(([x0, x1, z0, z1]) => p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1); return h ? I18N.t(h[isTouchUI() ? 5 : 4]) : '';
   };
 
   // ── the clock, the line, the end ──

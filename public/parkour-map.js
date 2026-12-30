@@ -50,12 +50,17 @@
       for (let k = 0, i = 0; k < long - .01; k += .5, i++) cut(k, Math.min(.5, long - k), 0, .16, .08, i % 2 ? 0xfff3e4 : 0x33302f);      // (the edge you have to stay under)
       const feet = X ? [[x0 + .18, (z0 + z1) / 2], [x1 - .18, (z0 + z1) / 2]] : [[(x0 + x1) / 2, z0 + .18], [(x0 + x1) / 2, z1 - .18]]; for (const [x, z] of feet) { solid(x - .15, floor, z - .15, x + .15, y0, z + .15, { noVault: true }); mid(x, floor, z, .3, gap, .3, P.iron); mid(x, floor, z, .55, .06, .55, 0x2c3447); }
     }
+    // white arrow heads on it, cut out and not painted: you run past them at arm's length
+    function heads(c, w, h, way, n) {
+      const [o, r, , l] = c.map(p => new THREE.Vector3(...p)), U = r.clone().sub(o).divideScalar(w), V = l.clone().sub(o).divideScalar(h), out = U.clone().cross(V).multiplyScalar(.012), s = h * .34, q = (cx, a, b) => o.clone().add(out).addScaledVector(U, cx + a * s * way).addScaledVector(V, h / 2 + b * s).toArray();
+      for (let i = 0; i < n; i++) { const cx = (i + .5) * w / n; for (const f of [[[.05, 0], [.55, 0], [-.05, 1], [-.55, 1]], [[-.55, -1], [-.05, -1], [.55, 0], [.05, 0]]]) { const p = f.map(([a, b]) => q(cx, a, b)); quad(K.glow, ...(way > 0 ? p : [p[1], p[0], p[3], p[2]]), 0xeaf0fb); } }
+    }
     // a wall to run along: a great blue board on a steel frame, lit from above. pictures: which faces carry one, and which way its arrows go
     function board(x0, y0, z0, x1, y1, z1, { faces = '', legs = 0, art = 'arrows' } = {}) {
       solid(x0, y0, z0, x1, y1, z1, { noVault: true }); const X = x1 - x0 > z1 - z0, o = .07;
       box(x0, y0, z0, x1, y1, z1, 0x1a63b0, { skip: '' }); for (const y of [y0, y1 - .22]) box(x0 - o, y, z0 - o, x1 + o, y + .22, z1 + o, 0xe9eef5, { skip: '' }); if (X) for (const x of [x0 - o, x1 - .22 + o]) box(x, y0, z0 - o, x + .22, y1, z1 + o, 0xe9eef5, { skip: '' }); else for (const z of [z0 - o, z1 - .22 + o]) box(x0 - o, y0, z, x1 + o, y1, z + .22, 0xe9eef5, { skip: '' });
-      const w = X ? x1 - x0 : z1 - z0, h = y1 - y0, of = side => art === 'logo' && side === 'w' ? 2048 : 1024; for (const [side, way] of faces) { const px = of(side), py = Math.round(px * h / w);
-        const c = { w: [[x0 - .02, y0, z0], [x0 - .02, y0, z1], [x0 - .02, y1, z1], [x0 - .02, y1, z0]], e: [[x1 + .02, y0, z1], [x1 + .02, y0, z0], [x1 + .02, y1, z0], [x1 + .02, y1, z1]], s: [[x0, y0, z1 + .02], [x1, y0, z1 + .02], [x1, y1, z1 + .02], [x0, y1, z1 + .02]] }[side]; poster(sheet(g => ART[art](g, px, py, way), w, h, px, py, c, { shine: .42 }), art, px, py, way);
+      const w = X ? x1 - x0 : z1 - z0, h = y1 - y0, px = 1024, py = Math.round(px * h / w); for (const [side, way, look = art] of faces) {
+        const c = { w: [[x0 - .02, y0, z0], [x0 - .02, y0, z1], [x0 - .02, y1, z1], [x0 - .02, y1, z0]], e: [[x1 + .02, y0, z1], [x1 + .02, y0, z0], [x1 + .02, y1, z0], [x1 + .02, y1, z1]], s: [[x0, y0, z1 + .02], [x1, y0, z1 + .02], [x1, y1, z1 + .02], [x0, y1, z1 + .02]] }[side]; poster(sheet(g => ART[look](g, px, py, way), w, h, px, py, c, { shine: .42 }), look, px, py, way); if (look !== 'logo' && look !== 'eraser') heads(c, w, h, way, look === 'cloth' ? 4 : 5);
         for (let k = 1.5; k < w - 1; k += 3.4) { const lamp = side === 's' ? [x0 + k, z1, 0, 1] : [side === 'w' ? x0 : x1, z0 + k, side === 'w' ? -1 : 1, 0], [lx, lz, nx, nz] = lamp; rod([lx, y1, lz], [lx + nx * .9, y1 + .5, lz + nz * .9], .035, P.iron, { sides: 4 }); mid(lx + nx * .95, y1 + .38, lz + nz * .95, nx ? .22 : .7, .12, nx ? .7 : .22, 0xfff0cc, { mat: K.glow }); }
       }
       if (legs) for (let k = 1; k < w; k += (w - 2) / Math.max(1, legs - 1)) { const x = X ? x0 + k : (x0 + x1) / 2, z = X ? (z0 + z1) / 2 : z0 + k; for (const [a, b] of [[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]]) rod([x + a, 0, z + b], [x + a, y0, z + b], .09, P.iron, { sides: 4 }); for (let y = 0; y < y0 - 2; y += 2.4) { rod([x - .5, y, z - .5], [x + .5, y + 2.4, z - .5], .04, 0x566076, { sides: 4 }); rod([x + .5, y, z + .5], [x - .5, y + 2.4, z + .5], .04, 0x566076, { sides: 4 }); rod([x - .5, y, z + .5], [x - .5, y + 2.4, z - .5], .04, 0x566076, { sides: 4 }); rod([x + .5, y, z - .5], [x + .5, y + 2.4, z + .5], .04, 0x566076, { sides: 4 }); } }
@@ -63,9 +68,9 @@
     const blue = (g, w, h) => { const k = g.createLinearGradient(0, 0, 0, h); k.addColorStop(0, '#3aa2ff'); k.addColorStop(1, '#1565c4'); g.fillStyle = k; g.fillRect(0, 0, w, h); };
     const arrows = (g, w, h, way, n, alpha) => { g.fillStyle = `rgba(255,255,255,${alpha})`; const s = h * .34; for (let i = 0; i < n; i++) { const x = (i + .5) * w / n; g.beginPath(); for (const [a, b] of [[-.55, -1], [-.05, -1], [.55, 0], [-.05, 1], [-.55, 1], [.05, 0]]) g.lineTo(x + a * s * way, h / 2 + b * s); g.fill(); } };
     const ART = {
-      arrows(g, w, h, way) { blue(g, w, h); arrows(g, w, h, way, 5, .9); fill(g, 'rgba(10,40,90,.18)', 0, h * .5, w, 2); },
+      arrows(g, w, h) { blue(g, w, h); for (let i = 1; i < 6; i++) { fill(g, 'rgba(8,40,95,.30)', i * w / 6 - 2, 0, 4, h); fill(g, 'rgba(255,255,255,.16)', i * w / 6 + 2, 0, 3, h); } },
       logo(g, w, h, way) { blue(g, w, h); g.save(); g.translate(0, h * .19); arrows(g, w, h, way, 6, .92); g.restore(); },
-      cloth(g, w, h, way) { blue(g, w, h); for (let x = 0; x < w; x += w / 8) { fill(g, 'rgba(8,40,95,.35)', x, 0, 4, h); fill(g, 'rgba(255,255,255,.18)', x + 4, 0, 3, h); for (let y = 14; y < h; y += 62) { g.fillStyle = 'rgba(230,240,255,.8)'; g.beginPath(); g.arc(x + 14, y, 4, 0, 7); g.fill(); } } arrows(g, w, h, way, 4, .92); },
+      cloth(g, w, h) { blue(g, w, h); for (let x = 0; x < w; x += w / 8) { fill(g, 'rgba(8,40,95,.35)', x, 0, 4, h); fill(g, 'rgba(255,255,255,.18)', x + 4, 0, 3, h); for (let y = 14; y < h; y += 62) { g.fillStyle = 'rgba(230,240,255,.8)'; g.beginPath(); g.arc(x + 14, y, 4, 0, 7); g.fill(); } } },
       eraser(g, w, h, way) { blue(g, w, h); arrows(g, w, h, way, 7, .16); g.save(); g.translate(w * .16, h * .53); g.rotate(-.13); fill(g, 'rgba(10,30,70,.3)', -70, -58, 152, 132); fill(g, '#ff9db8', -78, -68, 150, 88); fill(g, '#f7f4ee', -78, 8, 150, 54); fill(g, '#23293a', -34, -34, 13, 20); fill(g, '#23293a', 16, -34, 13, 20); g.strokeStyle = '#23293a'; g.lineWidth = 6; g.beginPath(); g.arc(-3, -10, 13, .2, 2.9); g.stroke(); g.restore(); g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = '900 118px "Arial Black", Arial, sans-serif'; g.fillText('SUPER EASY', w * .28, h * .47, w * .68); g.fillStyle = '#ffd23f'; g.fillText('GAME', w * .28, h * .76, w * .5); },
     };
     // the logo comes a moment later than the wall
@@ -117,7 +122,7 @@
     solid(-8, 18.6, 31, -2.5, 21.6, 36); box(-8, 18.6, 31, -2.5, 21.4, 36, 0xf3eadb, { skip: 'b' }); box(-8.2, 21.4, 30.8, -2.3, 21.6, 36.2, 0xb9ad9d, { skip: '' }); box(-6.2, 18.6, 36, -4.9, 20.8, 36.05, 0x5d7f86, { skip: 'n' }); box(-6.35, 18.6, 36, -4.75, 20.95, 36.03, 0xb9ad9d, { skip: 'n' }); mid(-5.55, 21.1, 36.12, .4, .12, .2, 0xffe0a0, { mat: K.glow }); box(-4.2, 19.5, 36, -3.1, 20.6, 36.04, 0xffdc94, { mat: K.glow, skip: 'n' }); T.put('ac', -4.4, 21.6, 32.6, 0); T.put('antenna', -7, 21.6, 34.8, 0, 3.6);
     over(-2.5, 33.2, 8, 33.8, 18.6, 1);
     thing('parasol', 5.6, 18.6, 38.4, .4, [.3, 2.4, .3], 0x3f8f8b); thing('planter', 6.9, 18.6, 31, Math.PI / 2, [.9, .95, 2.4], 2.4, .9, 8); thing('pot', -6.9, 18.6, 38.6, 0, [.8, .6, .8], 3); thing('pot', -6.9, 18.6, 28.4, 0, [.8, .6, .8], 5);
-    board(2.7, 15, 5, 3.3, 25.5, 28.6, { faces: [['w', -1], ['e', 1]], legs: 3, art: 'logo' });
+    board(2.7, 15, 5, 3.3, 25.5, 28.6, { faces: [['w', -1, 'arrows'], ['e', 1]], legs: 3, art: 'logo' });
     for (const [z0, z1, top] of [[17.2, 20, 18.2], [9.8, 12.6, 17.8]]) { house(-6.4, z0, -3.6, z1, top, { wall: 'brick', floor: 'slab', hold: 'nsew' }); }
     // ── 4 · up the wall ──
     house(-8, -9, 8, 4.5, 17.4, { wall: 'sand', floor: 'deck', hold: 's', rail: 'ew' }); solid(4.4, 17.4, -9, 8, 19.4, -6.4); for (const [x, y, z, s] of [[5.4, 17.4, -8, 1.8], [7.2, 17.4, -7.9, 1.5], [5.5, 19.2, -8, .2], [7.1, 18.9, -8, 1]]) if (s > .5) T.put('crate', x, y, z, .02, s);
