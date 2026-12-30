@@ -35,9 +35,10 @@
     burns.set(id,{until:Date.now()+duration,epoch:matchEpoch,fx:null});
   }
   function removeBurn(id){const b=burns.get(id);if(b?.fx){b.fx.removeFromParent();b.fx.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});}burns.delete(id);}
-  function contact(id){
+  function contact(id,sourceId=myId){
+    if(id===sourceId)return false;
     const now=Date.now(),state=PVP_FLAME_RULES.touch(contacts.get(id),now);
-    if(!state)return false;contacts.set(id,state);show(id);return true;
+    if(!state)return false;state.sourceId=sourceId;contacts.set(id,state);show(id);return true;
   }
   function clear(){for(const f of jets.values()){f.mesh.removeFromParent();f.mesh.material.dispose();}jets.clear();
     for(const g of gusts){g.mesh.removeFromParent();g.mat.dispose();}gusts.length=0;
@@ -75,7 +76,7 @@
       const dummy=TRAINING_DUMMIES.find(d=>d.id===id);
       if(socket.connected&&!window.PVP_BATTLE_SIM?.active&&!dummy)continue;
       const damage=PVP_FLAME_RULES.tick(s,now);if(!damage)continue;
-      if(id===myId){damagePlayerDOT(damage,'flamethrower_burn');continue;}
+      if(id===myId){damagePlayerDOT(damage,'flamethrower_burn',s.sourceId);continue;}
       const m=remoteMeshes[id];if(!m)continue;
       if(dummy)handleDummyHit(dummy,m,{damage,weaponId:'flamethrower_burn',periodic:true},m.position.clone());
       else emitHit(id,'flame_local_'+now+'_'+id,'flamethrower_burn',m.position.clone(),false,{damageOverride:damage,periodic:true});

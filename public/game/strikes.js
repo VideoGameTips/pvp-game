@@ -73,6 +73,7 @@ function tryShoot() {
   if (MISSILE_CAM.active) return;                                                // your hands are on the missile
   if ((!pointerLocked && !gameStarted) || isDead) return;
   if (currentWeapon?.id==='fission_disc') { withPack('disc', () => window.PVP_FISSION_DISC.fire()); return; }
+  if (currentWeapon?.id==='supernova') { window.PVP_SUPERNOVA?.startCharge(); return; }
   if (currentWeapon?.id==='harpoon_gun' && window.PVP_TETHER_WEAPONS?.full) { dryFire();return; }
   weaponReadyUntil = performance.now()+220;
   if (reloading) {

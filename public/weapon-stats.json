@@ -1316,15 +1316,15 @@
    "archived": false,
    "price": 0,
    "tier": "normal",
-   "damage": 85,
+   "damage": 0,
    "pellets": 1,
    "headshotMult": 2,
-   "headDamage": 170,
-   "damagePerShot": 85,
+   "headDamage": 0,
+   "damagePerShot": 0,
    "fireRateMs": 200,
    "shotsPerSec": 5,
    "auto": false,
-   "dps": 425,
+   "dps": 0,
    "magazine": 1,
    "reserve": 6,
    "reloadSec": 2.5,
@@ -1339,36 +1339,36 @@
     "minPct": 100
    },
    "damageByRange": [
-    85,
-    85,
-    85,
-    85,
-    85,
-    85,
-    85,
-    85,
-    85,
-    85,
-    85
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
    ],
    "shotsToKill": {
-    "body": 4,
-    "head": 2
+    "body": null,
+    "head": null
    },
-   "ttkBodySec": 0.6,
+   "ttkBodySec": null,
    "scatterDeg": 0,
    "bloom": null,
    "recoil": {
-    "kickPerShotDeg": 0.502,
-    "sideKickDeg": 0.288,
-    "climbPerShotPct": 10,
-    "climbMaxX": 1.598,
-    "steadyKickDeg": 0.802,
-    "shotsToMaxClimb": 7,
+    "kickPerShotDeg": 0.238,
+    "sideKickDeg": 0.145,
+    "climbPerShotPct": 7,
+    "climbMaxX": 1.413,
+    "steadyKickDeg": 0.336,
+    "shotsToMaxClimb": 6,
     "recoverPerSec": 9.5,
     "adsKickPct": 13
    },
-   "screenKick": 1.768,
+   "screenKick": 0.45,
    "ability": {
     "name": "Signal Flare",
     "desc": "Reveal all enemies 4 s + AOE 50 dmg"
@@ -8485,6 +8485,72 @@
    "traits": [
     "Base movement while equipped: 97%"
    ]
+  },
+  {
+   "id": "supernova",
+   "name": "Supernova",
+   "type": "Stellar Launcher",
+   "slot": "primary",
+   "archived": false,
+   "price": 150000,
+   "tier": "p2w",
+   "damage": 480,
+   "pellets": 1,
+   "headshotMult": 1,
+   "headDamage": 480,
+   "damagePerShot": 480,
+   "fireRateMs": 3200,
+   "shotsPerSec": 0.313,
+   "auto": false,
+   "dps": 150,
+   "magazine": 1,
+   "reserve": 3,
+   "reloadSec": 3.2,
+   "reloadStyle": "magazine",
+   "noReload": false,
+   "timeToEmptySec": 0,
+   "bulletSpeed": 6,
+   "adsZoom": 50,
+   "falloff": {
+    "nearM": 9999,
+    "farM": 9999,
+    "minPct": 100
+   },
+   "damageByRange": [
+    480,
+    480,
+    480,
+    480,
+    480,
+    480,
+    480,
+    480,
+    480,
+    480,
+    480
+   ],
+   "shotsToKill": {
+    "body": 1,
+    "head": 1
+   },
+   "ttkBodySec": 0,
+   "scatterDeg": 0,
+   "bloom": null,
+   "recoil": {
+    "kickPerShotDeg": 0.802,
+    "sideKickDeg": 0.301,
+    "climbPerShotPct": 8,
+    "climbMaxX": 1.5,
+    "steadyKickDeg": 1.203,
+    "shotsToMaxClimb": 7,
+    "recoverPerSec": 6.8,
+    "adsKickPct": 13
+   },
+   "screenKick": 2.4,
+   "ability": null,
+   "traits": [
+    "Base movement while equipped: 84%"
+   ]
   }
  ],
  "melees": [
@@ -9636,7 +9702,7 @@
  "bundles": [
   {
    "name": "Field Kit",
-   "price": 328,
+   "price": 628,
    "items": [
     "AK20",
     "Revolver",

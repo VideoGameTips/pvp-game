@@ -259,6 +259,7 @@ function outside(K, T, clear) {
   const sites = T.sites ? Object.values(T.sites).flat() : [], used = [];
   const open = (x, z, gap) => !mid.some(S => S.x !== undefined && [1, -1].some(q => Math.hypot(x - q * S.x, Math.max(0, Math.abs(z - q * S.z) - S.strip / 2)) < S.R + gap))
     && (!T.airfield || T.airfield(x, z) > gap)
+    && (!T.waterClear || (T.waterClear(x, z, gap) && T.waterClear(-x, -z, gap)))
     && !used.some(p => Math.hypot(p[0] - x, p[1] - z) < gap + p[2] || Math.hypot(p[0] + x, p[1] + z) < gap + p[2])
     && !sites.some(p => Math.hypot(p[0] - x, p[1] - z) < 60 || Math.hypot(p[0] + x, p[1] + z) < 60) && Math.abs(x - road(z)) > 30;
   const KINDS = ['jeep', 'heli', 'tank', 'jeep', 'gunheli', 'jeep', 'tank', 'howitzer', 'heli', 'aagun', 'jeep', 'gunheli', 'tank', 'cannon'];

@@ -696,7 +696,7 @@ const WEAPON_COSTS = {
   // Batch-4 secondaries
   snub_revolver: 140, duelist_pistol: 280, mauser: 200,
   nail_gun: 180, boomstick: 220, signal_pistol: 200, throwing_axes: 240,
-   boomerang: 180, slingshot: 100, fission_disc: 480,
+   boomerang: 180, slingshot: 100, fission_disc: 480, supernova:150000,
   // 🌌 Sci-fi P2W secondaries
   pulse_needle: 12000,
   // Melees

@@ -1,5 +1,6 @@
 // The Chinese words of the game: buttons, titles, short lines. (Long sentences: i18n-texts.js. Names of weapons, gear, skins and maps: i18n-names.js.)
 I18N.add({
+  'CHARGING STAR': '恒星充能中', 'STAR READY': '恒星已就绪', 'SEWERUM': '下水道血清',
   // did you know (game.js FUN_FACTS)
   'Aim before you shoot: every gun hits better that way.': '先瞄准再开枪，什么枪都会更准。', 'Out of bullets with somebody in front of you? Your pistol is quicker than a new magazine.': '面前有人又没子弹了？换手枪比换弹快。', 'A hit on the head does more damage.': '打中头，伤害更高。',
   'Hurt? Get behind a wall, take the medkit, then fight on.': '受伤了先躲到墙后面，用医疗包回血，再接着打。', 'The ones with a blue arrow are on your team. Stay near them.': '头上有蓝箭头的是队友，跟着他们走。', 'You can try most weapons in the Shooting Range. Nobody shoots back there.': '大部分武器都能在靶场试，那里没人打你。',

@@ -59,6 +59,7 @@
   const tierById=Object.fromEntries(Object.entries(tierGroups).flatMap(([tier,ids])=>ids.map(id=>[id,tier])));
   tierById.rad_pulse='prime';
   tierById.thorncaster='prime';
+  tierById.sewerum='prime';
   tierById.volt_arc='exclusive';
   tierById.mosquito='prime';
   tierById.asmg9='prime';
@@ -87,7 +88,7 @@
     bat:200,sabre:600,baguette:150,knife:1400,crowbar:300,screwdriver:100,
     umbrella:450,yoyo:900,shock_baton:1400,tennis_racket:350,golf_club:600,
     stim:250,smoke:200,molotov:500,air_grenade:400,air_blaster:1200,ammo_fountain:800,
-    bounce_pad:1400,bear_trap:1600,flashbang_basic:900,tripwire:700,hamburger:350,acid_grenade:900,bee_jar:1000,
+    bounce_pad:1400,bear_trap:1600,sewerum:4500,flashbang_basic:900,tripwire:700,hamburger:350,acid_grenade:900,bee_jar:1000,
     p90:4200,energy_rifle:4800,gravity_cannon:5600,vector:5000,mmg:4500,burst:3500,srx:6500,lever:3900,rpd:6000,rpg:8500,bazooka:10000,
     crossbow:3000,flamethrower:5500,grenade_launcher:7500,freeze_gun:6000,boombow:4500,
     mortar_rifle:7000,air_rifle:3200,hand_cannon:4000,gatecrasher:9000,
@@ -128,7 +129,7 @@
     },
     p2w:{
       continuum:60000,cyroclasm:60000,riftmaker:90000,storm_bloom:90000,volt_arc:90000,black_hole_seed:150000,
-      javelin_launcher:150000,
+      javelin_launcher:150000,supernova:150000,
     },
   };
   for(const [tier,list] of Object.entries(ownerList))for(const [id,cost] of Object.entries(list)){tierById[id]=tier;weaponPrices[id]=cost;}
@@ -143,7 +144,9 @@
   // whoever owns one keeps it on the account. An archived skin leaves the picker, the cases and the bundles, and anyone
   // wearing one sees the default gun. A skin made from now on is NOT in this list, so it is live without doing anything.
   // To bring one back, take its id out. (Read by both public/game.js and server.js.)
+  // These two models are now the weapon defaults; keep legacy ownership records but stop offering duplicate skins.
   const archivedSkins=new Set(`
+    crossbow_compound minigun_m134_classic
     srx_railbreaker ak20_phantom_protocol javelin_ghost_lance
     lever_afterimage srx_glass_cathedral sg8_twin_paradox crossbow_axiom
     srx_dead_frequency hand_cannon_hourglass ak20_paper_kingdom rpg_false_sun flamethrower_dragons_maw crossbow_permafrost
@@ -162,7 +165,7 @@
     sawed_off_baguette freeze_gun_lava_lamp cycler_smartphone mk44_keytar amr_pool_net amr_cerberus laser_pointer_flashlight
     duelist_candlestick duelist_checkmate gau19_pipe_organ m134_lawn_sprinkler auto_revolver_rotary_phone auto_revolver_machine snub_revolver_egg_timer
     boombow_harp glassmaker_squeegee machine_revolver_projector painter_beam_roller seismic_pogo_stick traffic_stop_sign switchblade_pocket_knife
-    frost_blaster_window_ac ak20_ak47_wood burst_m4a1 ak20_aks74u m4a1_arena_hk416 m1_garand_fal srx_m24 flechette_bullpup vector_mp5
+    frost_blaster_window_ac burst_m4a1 ak20_aks74u m4a1_arena_hk416 m1_garand_fal srx_m24 flechette_bullpup vector_mp5
     rpd_m249 lever_winchester94 rpg_black_hole srx_absolute_zero sg8_tectonic
     pistol_m9 sg8_remington870 srx_dragunov revolver_python
     grenade_launcher_mgl flamethrower_m2

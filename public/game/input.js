@@ -660,6 +660,7 @@ document.addEventListener('mouseup', e => {
 document.addEventListener('mouseup', e => {
   if (e.button !== 0) return;
   shooting = false;
+  window.PVP_SUPERNOVA?.release();
   releaseBowDraw();
   resetMinigunSpool();
   if (crossbowCharging) {

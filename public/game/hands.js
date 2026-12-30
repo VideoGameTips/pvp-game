@@ -192,6 +192,7 @@ function _eqStepProps(e, t) {
 // default for each slot for anything new.
 const EQUIP_MS_MAX = 1500;
 const EQUIP_MS = {
+  supernova:950,
   guardian: 320, ironclad: 480, sidewinder: 360, phantom: 310,
   vanguard: 700, sentinel: 850, enforcer: 760, warden: 1100, longbow: 1250, spectre: 540, outlaw: 640, breach: 700,
   tempest: 340, raptor: 520, bulldog: 700,
@@ -1034,6 +1035,7 @@ function resetCombatResources() {
   if(match)match.liveKitUses=null;
   window.PVP_TETHER_WEAPONS?.clear(true);
   window.PVP_FISSION_DISC?.clear();
+  window.PVP_SUPERNOVA?.clear(true);
   window.PVP_FLAMES?.clear();
   clearRifts();
   fistStrike = null;

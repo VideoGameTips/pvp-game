@@ -636,6 +636,7 @@ function updateBullets(dt) {
       scene.remove(b.mesh);
       localBullets.splice(i, 1);
     };
+    if(b.weaponId==='flare'&&window.PVP_FLARES){if(!window.PVP_FLARES.fly(b,dt,now))removeBullet();continue;}
     // What kind of round this is: looked up once, on its first frame.
     const spec = b._spec || (b._spec = projectileWeaponSpec(b.weaponId) || {});
     if (b._booms === undefined) b._booms = EXPLOSIVE_KINDS.has(projectileKind(b.weaponId, WEAPONS.find(w => w.id === b.weaponId)));
@@ -677,6 +678,7 @@ function updateBullets(dt) {
     if (_rifts.length && !b._boosted) _riftStep(b, _bulletPrevTrail.set(px0, py0, pz0));
     if (b.isOwn && _hwachas.size) _hwachaShot(_bulletPrevTrail.set(px0, py0, pz0), b.mesh.position);
     if (b._wave) _waveStep(b, b._wave, now);
+    if(window.PVP_SUPERNOVA?.stars.size&&window.PVP_SUPERNOVA.intercept(b,new THREE.Vector3(px0,py0,pz0),b.mesh.position)){removeBullet();continue;}
     _bpos.copy(b.mesh.position);
     if (b._grav) _gravPull(b, dt);                                                      // (the Gravity Cannon: it drags what is near it)
     if (b._ice) iceFlies(b, _bulletPrevTrail.set(px0, py0, pz0));                       // (a ball of ice: cold comes off it, cold.js)

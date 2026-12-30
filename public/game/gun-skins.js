@@ -179,6 +179,7 @@ const GUN_BUILDERS = [
   () => buildGunIronclad(),  // ironclad
   () => buildGunSidewinder(),  // sidewinder
   () => buildGunPhantom(),  // phantom
+  () => buildSupernova(),   // supernova
 ];
 const _baseWeaponModels = modelsOnDemand(GUN_BUILDERS.length, i => finishStockModel('gun', GUN_BUILDERS[i](), i));   // as they come
 const weaponModels = modelsOnDemand(GUN_BUILDERS.length, i => modelInHand('gun', i));                                // as you hold them: your skin, your wrap

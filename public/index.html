@@ -65,6 +65,12 @@
       border-radius: 7px; transition: width 0.2s;
     }
     #health-num { font-size: 18px; font-weight: bold; margin-top: 4px; }
+    #sewerum-status { position:fixed; bottom:86px; left:30px; width:220px; max-width:calc(100vw - 32px); color:#9bf2bf; font-size:11px; }
+    body.touch-ui #sewerum-status { bottom:142px; left:16px; width:120px; }
+    #sewerum-status[hidden] { display:none; }
+    #sewerum-status .sewerum-label { display:flex; justify-content:space-between; gap:8px; }
+    #sewerum-track { height:4px; margin-top:4px; background:#172d24; }
+    #sewerum-fill { height:100%; width:0; background:#67e6a0; box-shadow:0 0 7px #67e6a055; }
 
     #ammo {
       position: absolute; bottom: 30px; right: 30px; text-align: right;
@@ -781,6 +787,7 @@
     <div id="dmg-edge"></div>
     <div id="suppression-edge" aria-hidden="true"></div>
 
+    <div id="sewerum-status" hidden><div class="sewerum-label"><span id="sewerum-value">SEWERUM</span><span id="sewerum-time"></span></div><div id="sewerum-track"><div id="sewerum-fill"></div></div></div>
     <div id="health-bar">
       <div id="health-label">HEALTH</div>
       <div id="health-track"><div id="health-fill"></div></div>
@@ -1016,7 +1023,7 @@
   <script src="frame.js"></script>   <!-- the table of what is done every frame -->
   <script src="walls-near.js"></script>   <!-- the walls near a place or a line, so that nobody looks at all of them -->
   <script src="game-sets.js"></script>   <!-- the modes, their groups, what PLAY starts, the ready kits; makes the mode cards -->
-  <script src="shop-catalog.js?v=37860d43dc30"></script>
+  <script src="shop-catalog.js?v=15fe001aaae8"></script>
   <script src="weapon-finish.js?v=39f750e0a4ec"></script>
   <script src="stealth-showroom.js?v=c602f701ccb1"></script>
   <script src="player-record.js?v=d4d03c911b26"></script>
@@ -1050,7 +1057,11 @@
   <script src="gun-parts.js"></script>   <!-- the parts guns are drawn with -->
   <script src="sound-recipes.js"></script>   <!-- what every sound is made of, and how loud it is meant to be -->
   <script src="sound.js"></script>   <!-- the desk they all go through: volumes, left and right, near and far -->
+  <script src="sewerum-rules.js?v=1"></script>
+  <script src="supernova-rules.js?v=1"></script>
   <script src="game.js?v=ce9d8408b835"></script>
+  <script src="flare-system.js?v=1"></script>
+  <script src="supernova-system.js?v=1"></script>
   <script src="bot-squad.js"></script>  <!-- who the bots are: names, clothes, places, the start of a match -->
   <script src="bot-ways.js"></script>   <!-- where bots walk: round walls, up stairs, behind cover, to look for somebody -->
   <script src="bot-brain.js"></script>   <!-- how they think, aim and shoot -->

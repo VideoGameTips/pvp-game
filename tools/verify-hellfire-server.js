@@ -6,7 +6,7 @@ const context={fs,path,__dirname:path.join(__dirname,'..'),Set,Map,users:{regula
   socket:{id:'self',on:(name,fn)=>handlers[name]=fn},Date,Math,Number,String,
   emitToMatch:(room,event,data)=>events.push({room,event,data}),shielded:()=>false,blocksFriendlyFire:()=>false,
   creditFfaDamage:()=>{},cleanKillTags:()=>[],cleanSkinId:()=>undefined,nextSpawn:()=>({x:0,y:1,z:0}),maxHpForMode:()=>300,maxHpFor:()=>300,SPAWN_SHIELD_MS:1500,
-  radiation:{clear(){},apply(){}},flames:{clear(){},contact:()=>true},fieldUtilities:{reset(){},resetPlayer(){}},validJavelinHit:()=>true,validFissionHit:()=>true,SEASON_SKIN_IDS:[],
+  radiation:{clear(){},apply(){}}, SEWERUM:{reset(){},tick:()=>({shield:0}),damage:(p,a)=>({taken:a}),snapshot:()=>({}),capacity:0,activate:()=>false},applySewerumDamage:(p,a)=>{p.hp=Math.max(0,p.hp-a);},flames:{clear(){},contact:()=>true},flares:{clear(){},update(){},event(){}},supernova:{clear(){},update(){},recordShot(){},event:()=>true},fieldUtilities:{reset(){},resetPlayer(){}},validJavelinHit:()=>true,validFissionHit:()=>true,SEASON_SKIN_IDS:[],
   WEAPON_DAMAGE:{hellfire:8,hellfire_burn:7,hellfire_pool:10},WEAPON_HS_MULT:{},DAMAGE_OVERRIDE_CAPS:{},
   falloffMultiplier:()=>1,dist3:()=>5};
 vm.createContext(context);

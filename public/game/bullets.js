@@ -998,7 +998,17 @@ function _hackFlicker(el, real, style = 'hack') {                // real: a stri
   };
   step();
 }
+function _buildFlare(tint, r) {                                  // a burning flare: a red body, a white-hot tip and a glow
+  const P=_projCache('burning-flare',()=>({
+    body:new THREE.CylinderGeometry(.047,.047,.20,10),tip:new THREE.CylinderGeometry(.049,.047,.042,10),
+    shell:new THREE.MeshPhongMaterial({color:0x953420,shininess:65}),hot:new THREE.MeshBasicMaterial({color:0xfff3d2,toneMapped:false}),
+    glow:new THREE.SpriteMaterial({map:_glowSpriteTex(),color:0xff4a14,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false})}));
+  const g=new THREE.Group(),body=new THREE.Mesh(P.body,P.shell),tip=new THREE.Mesh(P.tip,P.hot);tip.position.y=.12;g.add(body,tip);
+  const glow=new THREE.Sprite(P.glow);glow.position.y=.14;glow.scale.setScalar(.8);g.add(glow);g._flareGlow=glow;
+  g._alignToDir=true;g.userData.burningFlare=true;return g;
+}
 function makeBulletMesh(color, size, weaponId, own, lookArg) {
+  if (weaponId === 'flare') return _buildFlare(color, size);
   if (weaponId === 'spear_throw') return _shotLook('spear');
   const r = size || 0.04;
   const weapon = (typeof WEAPONS !== 'undefined') ? WEAPONS.find(w => w.id === weaponId) : null;

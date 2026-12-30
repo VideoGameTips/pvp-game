@@ -7,7 +7,7 @@ const ctx = {fs,path,__dirname:root,players,Math,Number,String,Set,Map,Object,In
   socket:{id:'defender',on:(name,fn)=>handlers[name]=fn},HUB_MATCH:'lobby',
   emitToMatch:(room,event,data)=>events.push({room,event,data}),emitToMatchExcept:(room,except,event,data)=>events.push({room,event,data,except}),shielded:p=>!!p.shield,
   blocksFriendlyFire:(a,b)=>a.team===b.team,creditFfaDamage:()=>{},cleanKillTags:()=>[],cleanSkinId:()=>undefined,
-  radiation:{clear(){},apply(){}},flames:{clear(){},contact:()=>true},fieldUtilities:{reset(){},resetPlayer(){}},validJavelinHit:()=>true,validFissionHit:()=>true,SEASON_SKIN_IDS:[],
+  radiation:{clear(){},apply(){}}, SEWERUM:{reset(){},tick:()=>({shield:0}),damage:(p,a)=>({taken:a}),snapshot:()=>({}),capacity:0,activate:()=>false},applySewerumDamage:(p,a)=>{p.hp=Math.max(0,p.hp-a);},flares:{clear(){},update(){},event(){}},supernova:{clear(){},update(){},recordShot(){},event:()=>true},flames:{clear(){},contact:()=>true},fieldUtilities:{reset(){},resetPlayer(){}},validJavelinHit:()=>true,validFissionHit:()=>true,SEASON_SKIN_IDS:[],
   hellfireWeapon:()=>false,canUseHellfire:()=>false,isFrozen:()=>false,coldOf:()=>null,coldHit:()=>{},validIceHit:()=>true,
   WEAPON_DAMAGE:Object.fromEntries([...stats.guns,...stats.melees].map(w=>[w.id,w.damage])),WEAPON_HS_MULT:{},DAMAGE_OVERRIDE_CAPS:{},
   falloffMultiplier:()=>1,dist3:()=>10};

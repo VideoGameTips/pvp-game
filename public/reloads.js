@@ -2617,3 +2617,7 @@ function updateReloadAnim() {
 
 eachFrame('reload-anim', updateReloadAnim, 'equip-anim');
 eachFrame('reload-props', updateReloadProps, 'equip-anim');       // the parts the hands moved go on moving
+
+// ☀️ the Supernova reloads like the Gravity Cannon, with its own two beats
+RELOAD_KEYS.supernova=RELOAD_KEYS.gravity_cannon;
+RELOAD_PROPS.supernova=[RP(.32,'mag'),RP(.60,'mag','arrive')];

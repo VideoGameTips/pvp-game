@@ -76,8 +76,8 @@ function verifyRelay() {
 
         ready('frag_stopwatch');mouse('mousedown');now+=GRENADE_FUSE;updateGrenadeWindup(.016);mouse('mouseup');
         check(!fragCook&&!activeGrenades.length&&shots().length===1&&shots()[0].fragFuseMs===0,'Expired fuse produced a late throw');
-        check(me.hp===220&&explosions.length===1&&explosions[0].theme?.stopwatch,'In-hand explosion lost damage or skin');
-        check(events.some(e=>e.event==='environmentDamage'&&e.data.amount===80),'In-hand damage was not synced');
+        check(me.hp===300&&explosions.length===1&&explosions[0].theme?.stopwatch,'In-hand explosion damaged its owner or lost its skin');
+        check(!events.some(e=>e.event==='environmentDamage'),'In-hand explosion reported self-damage');
 
         ready('frag_spider');touch('touchstart',7);now+=750;touch('touchend',8);
         check(fragCook&&!shots().length,'An unrelated touch released the grenade');
@@ -121,12 +121,12 @@ function verifyRelay() {
         activeSlot='support';me.hp=300;
         primeFrag(Date.now());
         await new Promise(resolve=>setTimeout(resolve,GRENADE_FUSE+100));
-        if(fragCook||bursts!==1||me.hp!==220||activeGrenades.length)throw Error('Fuse did not expire exactly once without animation frames');
+        if(fragCook||bursts!==1||me.hp!==300||activeGrenades.length)throw Error('Fuse did not expire harmlessly exactly once without animation frames');
       } finally {
         resetFragWindup();socket.emit=emit;spawnExplosion=explosion;
       }
     });
     assert.deepEqual(errors,[]);
-    console.log('Frag: mouse and touch cooking, deadline-preserving release, in-hand damage, safe reset, skins and multiplayer fuse relay');
+    console.log('Frag: mouse and touch cooking, deadline-preserving release, harmless in-hand explosion, safe reset, skins and multiplayer fuse relay');
   } finally { await browser.close(); }
 })().catch(e=>{ console.error(e);process.exitCode=1; });

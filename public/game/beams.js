@@ -827,6 +827,7 @@ function fireHitscanShot(origin, dir, weaponId, wStats) {
   if(weaponId==='hellfire'){fireHellfireBeam(origin,dir,true);return;}
   if (weaponId === 'volt_arc') { fireVoltArc(origin, dir, null, true); return; }
   const range = wStats.hitscanRange || 70;
+  if(window.PVP_SUPERNOVA?.rayShot(origin,dir,range,weaponId))return;
   const hit = _nearestAbilityRayHit(origin, dir, range, 0.6);
   const end = beamEnd(hit, origin, dir, range);
   _spawnAbilityBeam(origin, end, wStats.bulletColor || 0xff3333, 0.016, 90);
@@ -921,6 +922,7 @@ function fireRailgunCharge() {
   aimFromMuzzle(muzzleWorld, dir);
   socket.emit('shoot', { x: muzzleWorld.x, y: muzzleWorld.y, z: muzzleWorld.z, dx: dir.x, dy: dir.y, dz: dir.z, weapon: 'railgun' });
   playWeaponSound('railgun', { baseWeapon: currentWeapon, volume: 1.1 + t * 0.4 });
+  if(window.PVP_SUPERNOVA?.rayShot(muzzleWorld,dir,90,'railgun')){crossbowChargeStart=0;return;}
   const range = 90;
   const hit = _nearestAbilityRayHit(muzzleWorld, dir, range, 0.65);
   const end = beamEnd(hit, muzzleWorld, dir, range);

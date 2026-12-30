@@ -17,8 +17,6 @@ const W = 960, H = 600, OUT_W = 400, OUT_H = 250;
 // Hand-placed views for the maps whose corner is indoors, walled in, or has nothing to look at. { from: [x, y, z],
 // to: [x, y, z], fov } in metres. Everything else gets the computed corner.
 const VIEWS = {
-  legion: { from: [112, 136, 134], to: [0, 4, 0], fov: 58, far: 650 },
-  fortress: { from: [124, 150, 152], to: [0, 5, 0], fov: 58, far: 650 },
   warfield: { from: [108, 136, 142], to: [0, 3, 0], fov: 58, far: 600 },
   downtown: { from: [104, 140, 138], to: [0, 4, 0], fov: 58, far: 600 },
   nexus: { from: [112, 132, 126], to: [0, 4, 0], fov: 58, far: 600 },

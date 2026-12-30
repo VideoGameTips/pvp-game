@@ -312,7 +312,6 @@
       if (onGround && (wantHeight || wantClose) && bot.hp > maxHp * 0.3) {           // the grenade jump: throw it at the feet, ride the blast
         const tx = (g ? g.x : rp ? rp.x : bot.x) - bot.x, tz = (g ? g.z : rp ? rp.z : bot.z) - bot.z, tl = Math.hypot(tx, tz) || 1;
         launch(bot, now, wantHeight ? 19 : 14, tx / tl, tz / tl, wantHeight ? 8 : 13);
-        bot.hp = Math.max(1, bot.hp - 14);                                          // the self-damage of a blast at its own feet
         try { spawnAbilityAOEFX(new THREE.Vector3(bot.x, 0.2, bot.z), 2.4, 0xffa040); playSoundEvent('explosion', { position: new THREE.Vector3(bot.x, 0.5, bot.z), volume: 0.6, remote: true, minGap: 60 }); } catch (e) {}
         use(6500); return;
       }

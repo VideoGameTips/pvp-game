@@ -11,7 +11,7 @@ const context = {
   emitToMatch: (room, event, data) => events.push({ room, event, data, to: 'all' }),
   emitToMatchExcept: (room, except, event, data) => events.push({ room, event, data, to: 'others' }),
   hellfireWeapon: () => false, canUseHellfire: () => false, blocksFriendlyFire: () => false,
-  radiation: { clear() {}, apply() {} }, flames: { clear() {}, contact: () => true }, fieldUtilities: { reset() {}, resetPlayer() {} }, validJavelinHit: () => true, validFissionHit: () => true, tryDeflectPlayerHit: () => false,      // (other checks look at these)
+  radiation: { clear() {}, apply() {} }, SEWERUM:{reset(){},tick:()=>({shield:0}),damage:(p,a)=>({taken:a}),snapshot:()=>({}),capacity:0,activate:()=>false},applySewerumDamage:(p,a)=>{p.hp=Math.max(0,p.hp-a);}, flames: { clear() {}, contact: () => true }, flares: { clear() {}, update() {}, event() {} }, supernova: { clear() {}, update() {}, recordShot() {}, event: () => true }, fieldUtilities: { reset() {}, resetPlayer() {} }, validJavelinHit: () => true, validFissionHit: () => true, tryDeflectPlayerHit: () => false,      // (other checks look at these)
   nextSpawn: () => ({ x: 0, y: 1, z: 0 }), maxHpFor: () => 300, SPAWN_SHIELD_MS: 1500,
   serverHitDamage: (d) => d._dmg || 30, shielded: () => false, creditFfaDamage: () => {}, coldOf: () => null, coldHit: () => {}, validIceHit: () => true, setTimeout: () => 0, RESPAWN_DELAY: 1e9, respawnBot: () => {},
 };

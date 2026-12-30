@@ -116,6 +116,7 @@ function endFireTouch(e) {
   if (!Array.from(e.changedTouches).some(t=>t.identifier===fireTouchId)) return;
   fireTouchId = null;
   shooting = false; btnFire.classList.remove('pressed');
+  window.PVP_SUPERNOVA?.release(e.type==='touchcancel');
   if (e.type !== 'touchcancel') releaseBowDraw();
   resetMinigunSpool();
   releaseFragCook(e.type==='touchcancel');

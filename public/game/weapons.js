@@ -189,7 +189,8 @@ const WEAPONS = [
   },
   {
     id: 'flare',    name: 'Flare',    type: 'Secondary', slot: 'secondary',
-    mag: 1,   reserve: 6,   damage: 85, fireRate: 200,  reloadTime: 2500,
+    mag: 1,   reserve: 6,   damage: 0, fireRate: 200,  reloadTime: 2500,
+    flareBurn: { zoneRadius: 3.75, zoneDps: 100, afterDps: 10, afterMs: 5000, groundMs: 8000, revealRadius: 8, lightRadius: 15 },
     // A flare you can see coming: slow, almost flat, a big glowing body (its size is also its hit radius), alive for five seconds.
     auto: false, pellets: 1, spread: 0,    adsZoom: 55, bulletSpeed: 38, noReload: false,
     bulletColor: 0xff5500, bulletSize: 0.22, arcShot: true, arcGravity: 0.18, flightMs: 5000, // lobs and falls, doesn't fly flat like a bullet
@@ -1041,5 +1042,11 @@ const WEAPONS = [
     mag: 12, reserve: 60, damage: 35, fireRate: 125, reloadTime: 1300,
     auto: false, pellets: 1, spread: 0.003, adsZoom: 52, bulletSpeed: 122, noReload: false, weight: 0.03,
     recoil: { up: 0.0054, side: 0.0022, climb: 0.075, max: 1.5, recover: 11, adsMult: 0.5 } },
+  { id:'supernova',name:'Supernova',type:'Stellar Launcher',slot:'primary',playerOnly:true,
+    mag:1,reserve:3,damage:480,headshotMult:1,fireRate:3200,reloadTime:3200,auto:false,pellets:1,spread:0,adsZoom:50,
+    bulletSpeed:6,bulletColor:0xff9b45,bulletSize:.65,noReload:false,weight:.16,
+    desc:'Charge a miniature star. It drifts forward, collapses, then releases an expanding blast. Shoot the star to destroy it.',
+    supernova:true,chargeMs:2600,
+    recoil:{up:.018,side:.005,climb:.10,max:1.5,recover:5,adsMult:.6} },
 ];
 

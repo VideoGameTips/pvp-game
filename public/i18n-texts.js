@@ -1,5 +1,7 @@
 // The long sentences in Chinese: what things are for, what the characters say, the story. (Short ones: i18n-words.js.)
 I18N.add({
+  // SUPERNOVA
+  "Charge a miniature star. It drifts forward, collapses, then releases an expanding blast. Shoot the star to destroy it.": "蓄能一颗微型恒星。它向前飘行，坍缩后释放不断扩大的冲击波。击中恒星可将其摧毁。",
   // WEAPONS
   "6×6 grid · 36 bullets · 20 dmg each": "6×6 一片 · 36 发 · 每发 20 伤害",
   "Next bullet at 10× speed": "下一发子弹快 10 倍",

@@ -6,11 +6,14 @@ const net = require('net');
 const { Server } = require('socket.io');
 const createRadiation = require('./radiation-authority');
 const createFlames = require('./flame-authority');
+const createFlares = require('./flare-authority');
+const createSupernova = require('./supernova-authority');
 const createFieldUtilities = require('./field-utilities-server');
 const createFriendRooms = require('./friend-rooms');
 const createRaceQueue = require('./race-queue');
 const WRAP_BOX = require('./public/wrap-box');
 const BLACKOUT = require('./public/blackout-collection');
+const SEWERUM = require('./public/sewerum-rules');
 
 const app = express();
 const server = http.createServer(app);
@@ -431,7 +434,7 @@ const WEAPON_COSTS = {
   // Batch-4 secondaries
   snub_revolver: 140, duelist_pistol: 280, mauser: 200,
   nail_gun: 180, boomstick: 220, signal_pistol: 200, throwing_axes: 240,
-   boomerang: 180, slingshot: 100, fission_disc: 480,
+   boomerang: 180, slingshot: 100, fission_disc: 480, supernova:150000,
   // 🌌 Sci-fi P2W secondaries
   pulse_needle: 12000,
   // Melees
@@ -450,7 +453,7 @@ const WEAPON_COSTS = {
   frag: 120, medkit: 80, stim: 60, smoke: 70, blink_pearl: 280,
   ammo_fountain: 180, confetti_cannon: 100, moon_mine: 220, rubber_duck: 90,
   black_hole_seed: 2200, glitch_cube: 240, vampire_syringe: 200,
-  adrenaline: 220, tripwire: 200, hologram: 240, magnet_mine: 220,
+  adrenaline: 220, sewerum: 450, tripwire: 200, hologram: 240, magnet_mine: 220,
   bounce_pad: 140, hunter_drone: 460, emp_grenade: 240, sticky_charge: 320, satchel: 320,
   orbital_strike: 2500, guardian_drone: 380, nano_shield: 320, mini_turret: 340,
   air_grenade: 160, land_mine: 380, air_blaster: 260, grapple_hook: 300,
@@ -509,8 +512,8 @@ const GEN1_SKIN_IDS = [
   'knife_dental_floss', 'bat_pool_noodle',
   // Realistic military model skins — gated behind Gen 1 cases too, unlike the
   // rest of MODEL_SKINS in public/game.js which stay free/always-equippable.
-  'ak20_ak47_wood', 'burst_m4a1', 'flechette_bullpup', 'vector_mp5',
-  'rpd_m249', 'lever_winchester94', 'pistol_m9', 'sg8_remington870',
+  'ak20_ak47_wood', 'ak20_polygon', 'burst_m4a1', 'burst_famas', 'flechette_bullpup', 'vector_mp5', 'vector_v2',
+  'rpd_m249', 'rpd_classic', 'p90_tuna', 'lever_winchester94', 'pistol_m9', 'sg8_remington870',
   'srx_dragunov', 'revolver_python', 'grenade_launcher_mgl', 'flamethrower_m2',
   'ak20_aks74u', 'burst_scar_h', 'm4a1_arena_hk416', 'm1_garand_fal', 'srx_m24', 'srx_light50', 'ak20_aug', 'burst_g11',
   'akimbo_1911', 'akimbo_micro_uzi', 'machine_pistol_uzi',
@@ -2354,7 +2357,6 @@ MAP_IDS.push(...TEN_MAP_IDS);
 // 🆕 The maps are being remade: every older map is archived and every normal mode plays these (mirrors public/game.js).
 const NEW_MAP_IDS = ['fresh_grid', 'forge', 'alleys', 'citadel', 'rail_yard', 'trench_network', 'highland_ridge', 'scrapyard', 'colosseum', 'nexus', 'downtown', 'warfield', 'fortress', 'legion'];
 MAP_IDS.push(...NEW_MAP_IDS);
-// The grid pack keeps the six concept maps and the 5v5-specific maps.
 const CONCEPT_PACK_IDS = ['dockyard', 'summit', 'ruins', 'wasteland'];
 const FIVE_NEW_MAP_IDS = [];   // 5v5-specific maps
 NEW_MAP_IDS.push(...CONCEPT_PACK_IDS);
@@ -2670,7 +2672,7 @@ function tryPairPvpQueue(mode) {
 // Weapon damage table (must match client WEAPONS array)
 // Headshot multipliers, mirroring headshotMult in WEAPONS[] (CLAUDE.md gotcha
 // #4). Anything not listed is the x2 every weapon has always had.
-const WEAPON_HS_MULT = { m4a1_arena: 1, flamethrower: 1, fission_disc: 1, riftmaker: 1.5, resonator: 1, afterimage: 1.5, mmg: 1.5, paintball: 1, mosquito: 1.25, volt_arc: 1, corkscrew: 1, thorncaster: 1, m12: 1, energy_rifle: 1, gravity_cannon: 1, frost_blaster: 1, rad_pulse:1, ak20: 2.333, flechette: 4, storm_bloom: 1, javelin_launcher: 1 };
+const WEAPON_HS_MULT = { supernova: 1, m4a1_arena: 1, flamethrower: 1, fission_disc: 1, riftmaker: 1.5, resonator: 1, afterimage: 1.5, mmg: 1.5, paintball: 1, mosquito: 1.25, volt_arc: 1, corkscrew: 1, thorncaster: 1, m12: 1, energy_rifle: 1, gravity_cannon: 1, frost_blaster: 1, rad_pulse:1, ak20: 2.333, flechette: 4, storm_bloom: 1, javelin_launcher: 1 };
 const WEAPON_DAMAGE = {
   flashbang_basic:0,
   bear_trap:35,
@@ -2701,7 +2703,7 @@ event_horizon: 75,
   boomstick: 35,
   signal_pistol: 70,
   throwing_axes: 70,
-  boomerang: 35, fission_disc: 65,
+  boomerang: 35, fission_disc: 65, supernova:480,
   // Vehicle and manned-gun rounds (public/vehicles.js GUNS)
   vh_mg: 40, vh_minigun: 16, vh_gl: 60, vh_gl_splash: 50, vh_autocannon: 75, vh_avenger: 55, vh_rockets: 120, vh_rockets_splash: 80, vh_torpedo: 320, vh_torpedo_splash: 200,
   vh_missile: 250, vh_missile_splash: 160, vh_rail: 220, vh_cannon: 320, vh_cannon_splash: 180, vh_howitzer: 350, vh_howitzer_splash: 220,
@@ -2721,7 +2723,7 @@ event_horizon: 75,
   grenade_launcher: 120, railgun: 200, minigun: 18, chain_gun: 25, javelin_launcher: 90,
   freeze_gun: 13, boombow: 200, boombow_c1: 212,
   // Secondaries
-  revolver: 83, flare: 85, pistol: 20, shorty: 30, cycler: 8,
+  revolver: 83, flare: 0, pistol: 20, shorty: 30, cycler: 8,
   hand_cannon: 105, throwing_knives: 45, taser: 10,
   gatecrasher: 5, gatecrasher_slug: 40, gatecrasher_beam: 40,
   cyroclasm: 20, cyroclasm_laser: 10, continuum: 30,
@@ -2864,7 +2866,7 @@ function tryDeflectPlayerHit(data, shooter, target, damage) {
   emitToMatch(target.matchId, 'projectileDeflected', { defenderId: target.id, shooterId: shooter.id, bulletId: data.bulletId, weapon: data.weapon, remainingMs: guard.until-now, extendLeft: guard.extendLeft });
   if (!katana && shielded(shooter)) return true;
   const hpBefore = shooter.hp;
-  shooter.hp = Math.max(0, shooter.hp - damage);
+  applySewerumDamage(shooter, damage);
   creditFfaDamage(target, hpBefore - shooter.hp);
   emitToMatch(target.matchId, 'playerHit', { targetId: shooter.id, hp: shooter.hp, environmentSeq: shooter.environmentSeq || 0,
     bulletId: `reflected_${data.bulletId || now}`, shooterId: target.id, weapon: data.weapon, headshot: false, reflected: true, dealt: hpBefore - shooter.hp });
@@ -2875,18 +2877,21 @@ function tryDeflectPlayerHit(data, shooter, target, damage) {
   return true;
 }
 function serverHitDamage(data, shooter, target) {
+  if(shooter?.id&&shooter.id===target?.id)return 0;
   if(data?.weapon==='flamethrower')return 10;
   const dmg = serverHitDamageBase(data, shooter, target);
   if (data?.weapon !== 'frost_blaster' && dmg > 0 && isFrozen(target)) { data._shattered = true; return Math.round(dmg * FREEZE.shatter); }
   return dmg;
 }
 function serverHitDamageBase(data, shooter, target) {
+  if(shooter?.id&&shooter.id===target?.id)return 0;
   if(data?.weapon==='omega_pistol'){
     if(!canUseHellfire(shooter)||!shooter._omegaPermit||Date.now()>shooter._omegaPermit)return 0;
     shooter._omegaPermit=0;return target.hp;
   }
   if(hellfireWeapon(data?.weapon)&&!canUseHellfire(shooter))return 0;
   const weapon = data?.weapon;
+  if(weapon==='energy_rifle'&&!data.reflectedDamage)return data.ricochetCount===2?200:WEAPON_DAMAGE.energy_rifle;
   if(weapon==='flamethrower')return 10;
   if (weapon === 'fission_disc') return 65;
   if (weapon === 'javelin_launcher' || weapon === 'javelin_launcher_splash') return WEAPON_DAMAGE[weapon];
@@ -3076,6 +3081,16 @@ function emitToMatchExcept(matchId, exceptId, event, data) {
     if (sid !== exceptId) io.to(sid).emit(event, data);
   }
 }
+function sendSewerumState(player, accepted) {
+  emitToMatch(player.matchId, 'sewerumState', { targetId: player.id, accepted,
+    revision: player._sewerumRevision = (player._sewerumRevision || 0) + 1, ...SEWERUM.snapshot(player) });
+}
+function applySewerumDamage(player, amount) {
+  const hadShield = SEWERUM.tick(player).shield > 0;
+  const result = SEWERUM.damage(player, amount);
+  if (hadShield) sendSewerumState(player);
+  return result;
+}
 function broadcastAdminMatchTime(matchId) {
   const unlimited = Object.values(players).some(p => !p.isBot && p.matchId === matchId
     && p._adminUnlimitedTime && users[p.account]?.isAdmin);
@@ -3105,6 +3120,7 @@ function movePlayerToMatch(socketId, newMatchId) {
   const prev = p.matchId;
   if (prev === newMatchId) { sendMatchRoster(socketId); broadcastAdminMatchTime(newMatchId); return; }
   p._satchelIds = new Set();
+  SEWERUM.reset(p);
   p._harpoons?.clear();
   delete p._javelinFlight;
   delete p._fissionFlight;
@@ -3155,6 +3171,7 @@ setInterval(() => {
 function respawnBot(bot) {
   radiation.clear(bot);
   flames.clear(bot);
+  flares.clear(bot);
   fieldUtilities.reset(bot);
   const s = nextSpawn();
   Object.assign(bot, { x: s.x, y: s.y, z: s.z, hp: bot.maxHp || maxHpForMode(bot.matchMode), dead: false });
@@ -3182,7 +3199,7 @@ const RACES = createRaceQueue({ io, players, start(ids) {
 } });
 
 // ── Socket connections ─────────────────────────────────────────────────────
-const radiation=createRadiation({players,emit:emitToMatch,credit:creditFfaDamage,blocked:blocksFriendlyFire,hub:HUB_MATCH,
+const radiation=createRadiation({players,emit:emitToMatch,credit:creditFfaDamage,blocked:blocksFriendlyFire,hub:HUB_MATCH,damage:applySewerumDamage,
   onDeath:target=>{
     if(!target.isBot)return;
     const match=target.matchId;
@@ -3192,14 +3209,22 @@ const radiation=createRadiation({players,emit:emitToMatch,credit:creditFfaDamage
     },3000);
   }});
 setInterval(()=>radiation.update(),100);
-const flames=createFlames({players,emit:emitToMatch,blocked:blocksFriendlyFire,credit:creditFfaDamage,hub:HUB_MATCH,
+const flames=createFlames({players,emit:emitToMatch,blocked:blocksFriendlyFire,credit:creditFfaDamage,hub:HUB_MATCH,damage:applySewerumDamage,
   onDeath:target=>{if(target.isBot)setTimeout(()=>{if(players[target.id]===target&&target.dead){respawnBot(target);emitToMatch(target.matchId,'playerRespawned',{...shown(target),autoRespawn:true});}},3000);}});
 setInterval(()=>flames.update(),50);
+const flares=createFlares({players,emit:emitToMatch,blocked:blocksFriendlyFire,damage:applySewerumDamage,credit:creditFfaDamage,hub:HUB_MATCH,
+  onDeath:target=>{if(target.isBot)setTimeout(()=>{if(players[target.id]===target&&target.dead&&target.matchMode!=='underworld'){respawnBot(target);emitToMatch(target.matchId,'playerRespawned',{...target,autoRespawn:true});}},3000);}});
+setInterval(()=>flares.update(),50);
+const supernova=createSupernova({players,emit:emitToMatch,reply:(id,event,data)=>io.to(id).emit(event,data),blocked:blocksFriendlyFire,
+  damage:applySewerumDamage,credit:creditFfaDamage,weaponDamage:WEAPON_DAMAGE,hub:HUB_MATCH,
+  onDeath:target=>{if(target.isBot){const room=target.matchId;setTimeout(()=>{if(players[target.id]===target&&target.dead&&target.matchId===room&&target.matchMode!=='underworld'){respawnBot(target);emitToMatch(room,'playerRespawned',{...target,autoRespawn:true});}},3000);}}});
+setInterval(()=>supernova.update(),50);
 const fieldUtilities=createFieldUtilities({io,players,emit:emitToMatch,blocked:blocksFriendlyFire,hub:HUB_MATCH,
   weaponDamage:WEAPON_DAMAGE,
   canUse:(p,id)=>p.isBot||users[p.account]?.isAdmin||users[p.account]?.purchased?.includes(id)||FREE_WEAPONS.has(id),
   damage:(target,owner,amount,weapon)=>{
-    const before=target.hp;target.hp=Math.max(0,before-amount);creditFfaDamage(owner,before-target.hp);
+    if(target.id===owner.id)return;
+    const before=target.hp;applySewerumDamage(target,amount);creditFfaDamage(owner,before-target.hp);
     emitToMatch(target.matchId,'playerHit',{targetId:target.id,hp:target.hp,dealt:before-target.hp,
       shooterId:owner.id,weapon,periodic:true,environmentSeq:target.environmentSeq||0,bulletId:'trap_'+target.id+'_'+Date.now()});
     if(target.hp>0)return;
@@ -3537,6 +3562,7 @@ io.on('connection', (socket) => {
     if (!p || p.dead || !data || ![data.x, data.y, data.z, data.dx, data.dy, data.dz].every(near)) return;
     const now = Date.now();
     const w = text(data.weapon, 40) || 'ak20';
+    if(w==='supernova')return; // Its charge/launch authority owns the projectile and blast.
     if(w==='fission_disc') {
       const old=p._fissionFlight;
       if(p.weaponId!==w||typeof data.projectileId!=='string'||!data.projectileId.startsWith(`local_${p.id}_fission_`)||data.projectileId.length>150||
@@ -3582,7 +3608,7 @@ io.on('connection', (socket) => {
     if (w === 'spear_throw' && data.spear === true) { const left = p._spearsLeft ?? 5; if (left <= 0) return; p._spearsLeft = left - 1; }   // five spears a life; the client keeps the same count (the Hatchet and Tomahawk throw the same projectile and are not counted)
     if (gcVolley) { if (gcContinue) p._gcVolley.n++; else p._gcVolley = { id: data.volley, at: now, n: 1 }; }
     p.lastShot = now;
-    let projectileId = w === 'javelin_launcher' || w === 'fission_disc' ? data.projectileId : `${socket.id}_${now}_${Math.random()}`;
+    let projectileId = w === 'javelin_launcher' || w === 'fission_disc' || w === 'flare' && typeof data.projectileId==='string' && data.projectileId.length<180 ? data.projectileId : `${socket.id}_${now}_${Math.random()}`;
     if ((w === 'rpg' || w === 'traffic_cone' || trackedShot || coldOf(w)) && typeof data.projectileId === 'string'
         && data.projectileId.startsWith(`local_${p.id}_`) && data.projectileId.length < 150
         && [data.x, data.y, data.z, data.dx, data.dy, data.dz].every(Number.isFinite)) {
@@ -3593,6 +3619,7 @@ io.on('connection', (socket) => {
         x: data.x, y: data.y, z: data.z, dx: data.dx, dy: data.dy, dz: data.dz });
       if(w==='harpoon_gun')(p._harpoons ||= new Map()).set(projectileId,null);
     }
+    supernova.recordShot(p,data);
     emitToMatch(p.matchId, 'bulletFired', {
       id: projectileId,
       ownerId: socket.id,
@@ -4020,6 +4047,8 @@ io.on('connection', (socket) => {
   socket.on('hit', (data) => {
     if (!data || typeof data !== 'object') return;
     data.weapon = text(data.weapon, 48); data.bulletId = text(data.bulletId, 160);      // (both are passed on to the others)
+    if(data.weapon==='supernova')return;
+    if(data.weapon==='flare'||data.weapon==='flare_burn')return;
     if(data.weapon==='flamethrower_burn')return;
     if(data.weapon==='rad_pulse_dot')return;
     if(data.weapon==='swap_gun')return;
@@ -4028,6 +4057,7 @@ io.on('connection', (socket) => {
     if(hellfireWeapon(data.weapon)&&!canUseHellfire(shooter))return;
     if(data.weapon==='omega_pistol'&&(!canUseHellfire(shooter)||!shooter._omegaPermit||Date.now()>shooter._omegaPermit))return;
     if (!target || !shooter || target.dead || target.isBot) return;
+    if(target.id===shooter.id)return;
     // airBlast and grapplePull both have this line; the two handlers that
     // actually deal gunfire did not. blocksFriendlyFire is not a substitute —
     // it returns false (allow) when the two are in different matches, so a
@@ -4053,7 +4083,7 @@ io.on('connection', (socket) => {
     coldHit(shooter, target, data.weapon);
     if(data.weapon==='flamethrower'&&!flames.contact(target,shooter))return;
     const hpBefore = target.hp;
-    target.hp = Math.max(0, target.hp - dmg);
+    applySewerumDamage(target, dmg);
     if(data.weapon==='rad_pulse'&&dmg>0)radiation.apply(target,shooter);
     creditFfaDamage(shooter, hpBefore - target.hp);
     // shooterId: the victim's screen points an arc at whoever fired (#36)
@@ -4078,8 +4108,10 @@ io.on('connection', (socket) => {
 
   // Allow hitting bots (client detected)
   socket.on('hitBot', (data) => {
+    if(data?.weapon==='supernova')return;
     if (!data || typeof data !== 'object') return;
     data.weapon = text(data.weapon, 48); data.bulletId = text(data.bulletId, 160);
+    if(data.weapon==='flare'||data.weapon==='flare_burn')return;
     if(data.weapon==='flamethrower_burn')return;
     if(data.weapon==='rad_pulse_dot')return;
     if(data.weapon==='swap_gun')return;
@@ -4089,6 +4121,7 @@ io.on('connection', (socket) => {
       ? requestedKiller
       : players[socket.id];
     if (!bot || !bot.isBot || bot.dead || !shooter) return;
+    if(bot.id===shooter.id)return;
     if(hellfireWeapon(data.weapon)&&!canUseHellfire(shooter))return;
     if(data.weapon==='omega_pistol'&&(!canUseHellfire(shooter)||!shooter._omegaPermit||Date.now()>shooter._omegaPermit))return;
     if (shooter.matchId !== bot.matchId) return;
@@ -4162,6 +4195,7 @@ io.on('connection', (socket) => {
       if (!b || !b.isBot || b.ownerId !== socket.id || b.dead) continue;
       const o = (s.o || []).map(num), d = (s.d || []).map(num);
       if (o.length !== 3 || d.length !== 3 || o.includes(null) || d.includes(null)) continue;
+      supernova.recordShot(b,{x:o[0],y:o[1],z:o[2],dx:d[0],dy:d[1],dz:d[2],weapon:s.w});
       out.push({ id: b.id, o, d, w: String(s.w || '').slice(0, 32), s: Math.min(1000, Math.max(10, num(s.s) || 120)) });
     }
     if (out.length) emitToMatchExcept(me.matchId, socket.id, 'botShots', out);
@@ -4190,17 +4224,27 @@ io.on('connection', (socket) => {
   socket.on('environmentDamage', (data) => {
     const p = players[socket.id];
     if (!p || p.dead || p.matchMode === 'range' || p.matchId === 'lobby' || p.matchId === HUB_MATCH) return;
-    if (!data || !Number.isSafeInteger(data.seq) || data.seq <= (p.environmentSeq || 0)) return;
+    if (!data || data.sourceId===p.id || !Number.isSafeInteger(data.seq) || data.seq <= (p.environmentSeq || 0)) return;
     if (data.matchId != null && data.matchId !== p.matchId) return;
-    if (!Number.isFinite(data.amount) || data.amount <= 0 || data.amount > maxHpForMode(p.matchMode)) return;
+    if (!Number.isFinite(data.amount) || data.amount <= 0 || data.amount > maxHpForMode(p.matchMode) + SEWERUM.capacity) return;
     p.environmentSeq = data.seq;
-    p.hp = Math.max(0,p.hp-data.amount);
+    applySewerumDamage(p, data.amount);
     emitToMatch(p.matchId, 'playerHit', { targetId:p.id,hp:p.hp,environmentSeq:p.environmentSeq,healthEvent:'environment',bulletId:null });
     if (p.hp <= 0) {
       p.dead = true; p.deaths++;
       const weapon = typeof data.source === 'string' ? data.source.slice(0,64) : 'hazard';
       emitToMatch(p.matchId,'playerDied',{targetId:p.id,killerId:null,weapon});
     }
+  });
+
+  socket.on('useSewerum', () => {
+    const p = players[socket.id];
+    if (!p || p.dead || !p.matchId || p.matchId === 'lobby' || p.matchId === HUB_MATCH) return;
+    const account = users[p.account];
+    const allowed = account?.isAdmin || account?.purchased?.includes('sewerum') || p.matchMode === 'range';
+    const unlimited = !!(account?.isAdmin && p._adminInfiniteAmmo);
+    const accepted = !!allowed && SEWERUM.activate(p, Date.now(), unlimited);
+    sendSewerumState(p, accepted);
   });
 
   socket.on('healSelf', (data) => {
@@ -4227,6 +4271,8 @@ io.on('connection', (socket) => {
     if (!p || !p.dead && Object.values(players).some(o => o !== p && !o.isBot && o.matchId === p.matchId)) return;
     radiation.clear(p);
     flames.clear(p);
+    flares.clear(p);
+    SEWERUM.reset(p);
     fieldUtilities.reset(p);
     p._harpoons?.clear();
     delete p._javelinFlight;
@@ -4246,7 +4292,9 @@ io.on('connection', (socket) => {
     const p = players[socket.id];
     if (!p) return;
     radiation.clear(p);                      // radiation never carries into the next round
+    SEWERUM.reset(p);
     flames.clear(p);
+    flares.clear(p);
     fieldUtilities.reset(p);
     p._harpoons?.clear();
     delete p._javelinFlight;
@@ -4501,9 +4549,15 @@ io.on('connection', (socket) => {
     const p=players[socket.id],target=players[data?.targetId];
     if(p&&target&&(target.id===p.id||target.isBot&&target.ownerId===p.id))flames.clear(target);
   });
+  socket.on('flareEvent', data=>flares.event(players[socket.id],data));
+  socket.on('supernovaEvent', data=>{
+    const p=players[socket.id];
+    if(!supernova.event(p,data)&&p)io.to(p.id).emit('supernovaState',{phase:'denied',requestId:data?.id});
+  });
   socket.on('botHitMe', (data) => {
     if(!data||data.weapon==='swap_gun')return;
     data.weapon = text(data.weapon, 48);
+    if(data.weapon==='flare'||data.weapon==='flare_burn')return;
     if(data.weapon==='flamethrower_burn')return;
     if(data.weapon==='rad_pulse_dot')return;
     const player = players[socket.id];
@@ -4514,10 +4568,11 @@ io.on('connection', (socket) => {
     if(data.weapon==='flamethrower'&&!reflected&&!flames.contact(player,bot))return;
     let dmg = Math.round((WEAPON_DAMAGE[data.weapon] || 25) * (data.headshot ? (WEAPON_HS_MULT[data.weapon] || 2) : 1) * falloffMultiplier(data.weapon, dist3(bot, player)));
     if (reflected) dmg=Math.max(0,Math.min(9999,Math.round(data.reflectedDamage)));
+    if(data.weapon==='energy_rifle'&&!reflected)dmg=data.ricochetCount===2?200:WEAPON_DAMAGE.energy_rifle;
     if(data.weapon==='flamethrower'&&!reflected)dmg=10;
     if (data.share > 0 && data.share < 1) dmg = Math.round(dmg * data.share);      // (a boss on an easy level: MODE_RULES.boss.softer)
     if (data.wallPenetrated && ['gatecrasher', 'gatecrasher_slug', 'gatecrasher_beam', 'phase_rifle_ph'].includes(data.weapon)) dmg = Math.round(dmg * .5);
-    player.hp = Math.max(0, player.hp - dmg);
+    applySewerumDamage(player, dmg);
     if(data.weapon==='rad_pulse'&&dmg>0&&!reflected&&bot.matchId===player.matchId)radiation.apply(player,bot);
     if (!reflected && player.hp > 0 && bot.matchId === player.matchId) coldHit(bot, player, data.weapon);
     emitToMatch(player.matchId, 'playerHit', { targetId: player.id, hp: player.hp, environmentSeq: player.environmentSeq || 0, bulletId: null, shooterId: bot.id, weapon: data.weapon, headshot: !!data.headshot, reflected, damage: dmg });
@@ -4533,6 +4588,7 @@ io.on('connection', (socket) => {
     if (!bot || !bot.isBot || bot.ownerId !== socket.id) return;
     radiation.clear(bot);
     flames.clear(bot);
+    flares.clear(bot);
     fieldUtilities.reset(bot);
     const hp = botHealth(data.hp, bot.matchMode);
     if (near(data.x) && near(data.z)) {

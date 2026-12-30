@@ -4982,6 +4982,45 @@ function buildThrowingAxes() {
   });
   g._greebled = true; g._handDetailed = true; return g;
 }
+function buildSupernova() {
+  const {g,box,oct,plate,grip,irons,finish}=lpKit();
+  const steel=gpFinish(0x353c42,.32,.76,'steel'),red=gpFinish(0x8e2238,.38,.55,'steel');
+  const gold=gpFinish(0xb9934c,.28,.80,'steel'),black=gpFinish(0x24292d,.57,.05,'polymer');
+  for(const m of [steel,red,gold,black])m.flatShading=true;
+  plate(steel,.049,[[-.195,-.026],[-.195,.035],[-.150,.053],[.104,.040],[.132,.019],[.122,-.030],[.061,-.045],[-.133,-.043]]).name='supernova-receiver';
+  for(const s of [-1,1]){
+    plate(red,.002,[[-.153,.026],[.081,.025],[.104,.010],[.067,-.022],[-.154,-.026]],s*.0265);
+    for(let i=0;i<4;i++)box(black,.002,.004,.018,s*.028,-.006,-.125+i*.029,.35);
+    for(const z of [-.154,.092])oct(gold,.0035,.0035,.002,s*.029,.015,z,0,Math.PI/2);
+    box(gold,.002,.003,.072,s*.0285,.029,-.013);
+  }
+  for(const z of [-.205,-.304,-.402]){
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(.046,.0045,4,12),z===-.304?gold:steel);ring.position.set(0,.012,z);g.add(ring);
+  }
+  for(let i=0;i<4;i++){
+    const a=Math.PI/4+i*Math.PI/2;
+    box(red,.009,.009,.214,Math.cos(a)*.039,.012+Math.sin(a)*.039,-.304,0,0,a);
+    box(gold,.010,.010,.019,Math.cos(a)*.039,.012+Math.sin(a)*.039,-.404,0,0,a);
+  }
+  const core=new THREE.Mesh(new THREE.IcosahedronGeometry(.029,1),new THREE.MeshBasicMaterial({color:0xffe6a0,toneMapped:false}));core.position.set(0,.012,-.302);core.name='supernova-chamber-star';g.add(core);g._novaCore=core;
+  const halo=new THREE.Mesh(new THREE.IcosahedronGeometry(.040,1),new THREE.MeshBasicMaterial({color:0xff743a,transparent:true,opacity:.18,depthWrite:false,wireframe:true,toneMapped:false}));halo.position.copy(core.position);g.add(halo);g._novaHalo=halo;
+  box(black,.034,.020,.101,0,-.038,-.142);
+  for(let i=0;i<4;i++)box(steel,.036,.003,.009,0,-.050,-.183+i*.025);
+  grip(-.032,.034);
+  gpPart(g,'magazine',()=>{
+    plate(red,.030,[[-.073,-.033],[-.012,-.034],[-.012,-.110],[-.025,-.125],[-.071,-.113]]).name='supernova-stellar-cell';
+    box(gold,.034,.010,.062,0,-.111,-.043);
+    for(const s of [-1,1])box(black,.0015,.044,.027,s*.017,-.076,-.042);
+  },{x:0,y:-.033,z:-.042});
+  plate(black,.032,[[.119,-.024],[.125,.025],[.270,.014],[.286,-.063],[.258,-.069],[.219,-.032]]);
+  plate(red,.034,[[.152,.012],[.249,.005],[.262,-.027],[.221,-.021]]);
+  box(black,.040,.078,.013,0,-.024,.280);
+  gpPart(g,'main',()=>{oct(gold,.005,.005,.016,-.034,.023,.064,0,Math.PI/2);}).userData.chargingHandle=true;
+  g._anchorOverride={mag:{x:0,y:-.054,z:-.042},breech:{x:-.035,y:.023,z:.064}};
+  g.userData.hands={rear:[.004,-.077,.094],front:[-.004,-.043,-.149]};
+  irons(.080,.063,-.324,.044,.054);
+  return finish(.012,-.430,.024);
+}
 let _fissionDisc = null;
 function fissionDiscModel() {                             // the disc itself: in the hand, and in the air (fission-disc.js)
   if (_fissionDisc) return _fissionDisc.clone();
