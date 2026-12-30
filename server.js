@@ -609,7 +609,8 @@ const GEN3_LEGENDARY_SKIN_IDS = ['ak20_glitched_reality', 'srx_point_of_no_retur
   'revolver_sixth_dimension', 'sg8_twin_paradox', 'crossbow_axiom', 'ak20_phantom_protocol', 'minigun_iron_tempest', 'revolver_blackbox', 'javelin_ghost_lance', 'p90_zero_recoil',
   'revolver_broken_promise'];
 GEN3_LEGENDARY_SKIN_IDS.push('fists_cat_claws','p90_dragonling','srx_observatory','minigun_carnival','akimbo_finger_guns','katana_lightsaber');   // the Toy Box golds
-GEN3_LEGENDARY_SKIN_IDS.push('machine_pistol_neko', 'crossbow_neko', 'katana_neko', 'molotov_neko');   // Neko: four that belong together
+// For admins only: in no case and no shop, and passed on to others from nobody else (ADMIN_MODEL_SKIN_IDS in the page)
+const ADMIN_SKIN_IDS = new Set(['machine_pistol_neko', 'crossbow_neko', 'katana_neko', 'molotov_neko']);
 const GEN3_RARE_SKIN_IDS = ['lever_remembrance', 'grenade_launcher_watermelon'];
 const GEN3_EPIC_SKIN_IDS = ['revolver_deadeye','m1_garand_thunderclap','katana_glass_fang'];
 const GEN3_MYTHIC_SKIN_IDS = ['javelin_origami_emperor', 'sg8_abyssal_sovereign', 'm1_garand_clockwork_requiem', 'minigun_hungry_garden','amr_event_horizon', 'm1_garand_paradox', 'srx_dead_frequency', 'hand_cannon_hourglass', 'rpg_false_sun',
@@ -773,7 +774,7 @@ function sanitizeBotWeaponId(id, ownerMode = '') {
 }
 
 // The skin on the shooter's weapon, passed on with a hit and a kill so every screen can show what the skin does to its victim (the Hacker skins' flash and crash). Cosmetic only: nothing reads it here, and only a plain id gets through.
-function cleanSkinId(v) { return typeof v === 'string' && /^[a-z0-9_]{1,48}$/.test(v) ? v : undefined; }
+function cleanSkinId(v, p) { return typeof v === 'string' && /^[a-z0-9_]{1,48}$/.test(v) && (!ADMIN_SKIN_IDS.has(v) || users[p?.account]?.isAdmin) ? v : undefined; }      // p: whose it is
 
 function cleanKillTags(tags) {
   if (!Array.isArray(tags)) tags = tags ? [tags] : [];
@@ -3409,7 +3410,7 @@ io.on('connection', (socket) => {
     p.weaponId = id ? String(id).slice(0, 32) : null;
     if (p._deflectGuard?.weapon !== p.weaponId) p._deflectGuard = null;
     // The skin on it: cosmetic like the weapon id, so only a plain id is passed on (others look it up by weapon + id).
-    p.weaponSkin = p.weaponId && typeof data.skin === 'string' && /^[a-z0-9_]{1,48}$/.test(data.skin) ? data.skin : null;
+    p.weaponSkin = p.weaponId && cleanSkinId(data.skin, p) || null;
     if (SEASON_SKIN_IDS.includes(p.weaponSkin)) {
       const account = users[p.account];
       if (p.weaponId !== 'ak20' || !(account?.isAdmin || account?.skinInventory?.includes(p.weaponSkin))) p.weaponSkin = null;
@@ -3591,7 +3592,7 @@ io.on('connection', (socket) => {
       weapon: w,
       fragFuseMs: w === 'frag' && Number.isFinite(data.fragFuseMs) ? Math.max(0, Math.min(3000, data.fragFuseMs)) : undefined,
       // The skin on the gun, so everyone sees its round and its burst. Cosmetic only (nothing here reads it), and only a plain id is passed on.
-      skin: typeof data.skin === 'string' && /^[a-z0-9_]{1,48}$/.test(data.skin) ? data.skin : undefined,
+      skin: cleanSkinId(data.skin, p),
       arc: w === 'volt_arc' && Array.isArray(data.arc) && data.arc.length <= 4 && data.arc.every(a => Array.isArray(a) && a.length <= 180 && a.every(Number.isFinite)) ? data.arc : undefined,   // the lightning they drew (drawing only)
     });
   });
@@ -4048,7 +4049,7 @@ io.on('connection', (socket) => {
     creditFfaDamage(shooter, hpBefore - target.hp);
     // shooterId: the victim's screen points an arc at whoever fired (#36)
     const killTags = cleanKillTags(data.tags);
-    emitToMatch(target.matchId, 'playerHit', { targetId: target.id, hp: target.hp, dealt: hpBefore - target.hp, environmentSeq: target.environmentSeq || 0, bulletId: data.bulletId, shooterId: socket.id, weapon: data.weapon, headshot: !!data.headshot, shattered: !!data._shattered, tags: killTags, skin: cleanSkinId(data.skin) });
+    emitToMatch(target.matchId, 'playerHit', { targetId: target.id, hp: target.hp, dealt: hpBefore - target.hp, environmentSeq: target.environmentSeq || 0, bulletId: data.bulletId, shooterId: socket.id, weapon: data.weapon, headshot: !!data.headshot, shattered: !!data._shattered, tags: killTags, skin: cleanSkinId(data.skin, shooter) });
     if (target.hp <= 0) {
       target.dead = true; target.deaths++; shooter.kills++;
       shooter.matchKills = (shooter.matchKills || 0) + 1;
@@ -4061,7 +4062,7 @@ io.on('connection', (socket) => {
           io.to(socket.id).emit('prestigeWrapUnlocked', PRESTIGE_WRAP.IDS.deadeye);
         } else saveUsersSoon();
       }
-      emitToMatch(target.matchId, 'playerDied', { targetId: target.id, killerId: socket.id, weapon: data.weapon, headshot: !!data.headshot, tags: killTags, skin: cleanSkinId(data.skin) });
+      emitToMatch(target.matchId, 'playerDied', { targetId: target.id, killerId: socket.id, weapon: data.weapon, headshot: !!data.headshot, tags: killTags, skin: cleanSkinId(data.skin, shooter) });
       // Respawn is triggered by the client sending 'readyRespawn' after loadout selection
     }
   });
@@ -4109,11 +4110,11 @@ io.on('connection', (socket) => {
     if (shooter === players[socket.id]) creditFfaDamage(shooter, botHpBefore - bot.hp);
     // shooterId: the host must not count another player's kill of its bot as its own (#48)
     const killTags = cleanKillTags(data.tags);
-    emitToMatch(bot.matchId, 'playerHit', { targetId: bot.id, hp: bot.hp, dealt: botHpBefore - bot.hp, bulletId: data.bulletId, shooterId: shooter.id, weapon: data.weapon, headshot: !!data.headshot, reflected: !!data.reflectedDamage, shattered: !!data._shattered, tags: killTags, skin: cleanSkinId(data.skin) });
+    emitToMatch(bot.matchId, 'playerHit', { targetId: bot.id, hp: bot.hp, dealt: botHpBefore - bot.hp, bulletId: data.bulletId, shooterId: shooter.id, weapon: data.weapon, headshot: !!data.headshot, reflected: !!data.reflectedDamage, shattered: !!data._shattered, tags: killTags, skin: cleanSkinId(data.skin, shooter) });
     if (bot.hp <= 0) {
       bot.dead = true; bot.deaths++; shooter.kills++;
       if (shooter === players[socket.id]) shooter.matchKills = (shooter.matchKills || 0) + 1;
-      emitToMatch(bot.matchId, 'playerDied', { targetId: bot.id, killerId: shooter.id, weapon: data.weapon, headshot: !!data.headshot, tags: killTags, skin: cleanSkinId(data.skin) });
+      emitToMatch(bot.matchId, 'playerDied', { targetId: bot.id, killerId: shooter.id, weapon: data.weapon, headshot: !!data.headshot, tags: killTags, skin: cleanSkinId(data.skin, shooter) });
       setTimeout(() => {
         if (!bot.dead) return; // already respawned via forceRespawnBot (elim round restart)
         if (bot.matchMode === 'underworld') return;

@@ -2715,7 +2715,7 @@ if (ok && process.argv.includes('--util')) {
       try { const m = sk.build(); m.traverse(o => { if (o.isMesh) { meshes++; const p = o.position; if (![p.x, p.y, p.z].every(Number.isFinite)) bad = true; } }); } catch (e) { issues.push(sk.id + ' threw: ' + e.message); continue; }
       if (meshes < 3) issues.push(sk.id + ': only ' + meshes + ' meshes');
       if (bad) issues.push(sk.id + ': a part is at NaN');
-      const base = supportModels[idx];
+      const base = supportModels[idx]; currentUser.isAdmin = ADMIN_MODEL_SKIN_IDS.has(sk.id);      // (some are for admins only)
       setSupportModelSkin(sk.support, sk.id);
       if (supportModels[idx] === base || !sk._model) issues.push(sk.id + ': did not swap in');
       setSupportModelSkin(sk.support, null);

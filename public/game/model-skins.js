@@ -208,13 +208,13 @@ const MODEL_SKINS = [
   { id: 'srx_antimatter', weapon: 'srx', name: 'Anti-Matter Rifle', rarity: 'mythic', raw: true, noMech: true, noMagic: true, ownInspect: true,
     sw: ['#e9e7e2', '#2f69ba', '#b79cff'], build: () => buildAntimatterRifle(), look: { projectile: 'antimatter', bulletColor: 0xcdb8ff, hit: 'antimatter' },
     blurb: 'It looks like the AMR, until you load it. What it is loaded with must never touch anything, so the rifle hangs in pieces, and all of it is its own negative. What it hits is turned round, falls in on itself, and is gone.' },
-  // 🐾 Neko: four that belong together (neko.js; the Katana and the Molotov are further down)
+  // 🐾 Neko: four that belong together, for admins only (neko.js; the Katana and the Molotov are further down)
   { id: 'machine_pistol_neko', weapon: 'machine_pistol', name: 'Purr Engine', rarity: 'legendary', raw: true, noMech: true, noMagic: true,
     sw: ['#f6f4f8', '#ff5fb2', '#15131a'], build: () => buildNekoPistol(), look: { bulletColor: 0xff7cc0 },
-    blurb: 'White, smooth, and never quite still. You aim between its ears. The exhaust has wings and a paw of light in it, and puffs white, pink and black, harder the longer you hold the trigger.' },
+    blurb: 'White metal in pieces that never touch, with pink light in the gaps. You aim between its ears. The exhaust has wings and a paw of light in it, and throws out white, pink and black smoke, more the longer you hold the trigger.' },
   { id: 'crossbow_neko', weapon: 'crossbow', name: 'Neko Wing', rarity: 'legendary', raw: true, noMech: true, noMagic: true,
     sw: ['#f6f4f8', '#ff5fb2', '#15131a'], build: () => buildNekoCrossbow(), look: { bulletColor: 0xff7cc0 },
-    blurb: 'Its bow is a pair of metal wings, and they beat when it shoots. In front a cat with a face of little lamps, behind you the exhaust, and under it a tail that is never still.' },
+    blurb: 'Its bow is a pair of metal wings, and they beat when it shoots. Head, body, exhaust and shoulder pad hang in the air one behind the other. In front a cat with a face of little lamps, and under it a tail that is never still.' },
   { id: 'm1_garand_paradox', weapon: 'lever', name: 'Paradox', rarity: 'mythic', raw: true, stockHandling: true, noMagic: true,
     sw: ['#ece6f4','#321b57','#c5cbe3'], ownInspect: true, build: () => buildParadoxGarand(),
     blurb: 'A split receiver, interlaced barrels, and a twelve-faced chamber. The eight cartridges in its prism track your actual ammo.' },
@@ -466,9 +466,13 @@ const MODEL_SKINS = [
 function ffaLegendUnlocked() {
   try { return !!(currentUser && (currentUser.isAdmin || currentUser.ffaLegend)); } catch (e) { return false; }
 }
+// For admins only: in no case and no shop, on nobody else's list, and the server passes them on from nobody else (ADMIN_SKIN_IDS there)
+const ADMIN_MODEL_SKIN_IDS = new Set(['machine_pistol_neko', 'crossbow_neko', 'katana_neko', 'molotov_neko']);
+function skinForMe(skin) { try { return !ADMIN_MODEL_SKIN_IDS.has(skin.id) || !!currentUser?.isAdmin; } catch (e) { return false; } }
 function isLegendLocked(skin) { return !!(skin && skin.rarity === 'legend' && !ffaLegendUnlocked()); }
 function isCaseSkinLocked(skin) {
   if (!skin) return false;
+  if (!skinForMe(skin)) return true;
   const caseLocked = (typeof GATED_MODEL_SKIN_IDS !== 'undefined' && GATED_MODEL_SKIN_IDS.has(skin.id)) ||
     (typeof GATED_MELEE_MODEL_SKIN_IDS !== 'undefined' && GATED_MELEE_MODEL_SKIN_IDS.has(skin.id));
   if (!caseLocked) return false;
@@ -583,12 +587,11 @@ const GEN3_SUPPORT_MODEL_SKIN_IDS=new Set(['frag_tactical_quack','moon_mine_tact
 // 🗳️ SKIN VOTE (game): the once-free skins Andy brought back come from the Gen 3 case (no skin is free)
 GEN3_MODEL_SKIN_IDS.add('grenade_launcher_watermelon').add('srx_antimatter');
 for (const id of ['ak20_emoticon','ak20_hacker','grenade_launcher_hacker','paintball_blackout','pistol_blaster','pistol_hacker','pistol_stealth_cipher','revolver_sheriff','rpg_nuke','rpg_water_balloon','srx_stealth_longwatch']) GEN3_MODEL_SKIN_IDS.add(id);
-GEN3_MODEL_SKIN_IDS.add('machine_pistol_neko').add('crossbow_neko'); GEN3_MELEE_MODEL_SKIN_IDS.add('katana_neko'); GEN3_SUPPORT_MODEL_SKIN_IDS.add('molotov_neko');
 for (const id of ['combat_axe_hacker','fists_one_fist','fists_cat_claws','fists_limitless','riot_shield_bin_lid','spear_trident']) GEN3_MELEE_MODEL_SKIN_IDS.add(id);
 for (const id of ['frag_hacker','grapple_fishing_rod','medkit_laptop','medkit_tablet','medkit_pizza']) GEN3_SUPPORT_MODEL_SKIN_IDS.add(id);
 const gen3ItemSkin=id=>GEN3_MELEE_MODEL_SKIN_IDS.has(id)||GEN3_SUPPORT_MODEL_SKIN_IDS.has(id);
-const GATED_MODEL_SKIN_IDS = new Set([...GEN1_GATED_MODEL_SKIN_IDS, ...GEN2_MODEL_SKIN_IDS, ...GEN3_MODEL_SKIN_IDS, ...TOWER_MODEL_SKIN_IDS, ...SEASON_MODEL_SKIN_IDS, ...PVP_SHOP_CATALOG.exclusiveSkins]);
-const GATED_MELEE_MODEL_SKIN_IDS = new Set([...GEN2_MELEE_MODEL_SKIN_IDS,...GEN2_SUPPORT_MODEL_SKIN_IDS,
+const GATED_MODEL_SKIN_IDS = new Set([...ADMIN_MODEL_SKIN_IDS, ...GEN1_GATED_MODEL_SKIN_IDS, ...GEN2_MODEL_SKIN_IDS, ...GEN3_MODEL_SKIN_IDS, ...TOWER_MODEL_SKIN_IDS, ...SEASON_MODEL_SKIN_IDS, ...PVP_SHOP_CATALOG.exclusiveSkins]);
+const GATED_MELEE_MODEL_SKIN_IDS = new Set([...ADMIN_MODEL_SKIN_IDS, ...GEN2_MELEE_MODEL_SKIN_IDS,...GEN2_SUPPORT_MODEL_SKIN_IDS,
   ...GEN3_MELEE_MODEL_SKIN_IDS,...GEN3_SUPPORT_MODEL_SKIN_IDS]);
 for (const id of GEN1_GATED_MODEL_SKIN_IDS) {
   const ms = MODEL_SKINS.find(m => m.id === id);
@@ -743,7 +746,7 @@ const MELEE_MODEL_SKINS = [
     equip: 'own', equipMs: 620, look: { hit: 'claws' } },
   { id: 'katana_neko', melee: 'katana', name: 'Ninth Life', rarity: 'legendary', raw: true, hands: true,
     sw: ['#f6f4f8', '#ff5fb2', '#15131a'], build: () => buildNekoKatana(),
-    blurb: 'The guard is an exhaust: a ring of light with ears on it and four metal wings round it. Nine paws on the blade, one for every life. Swing it, and it takes off.',
+    blurb: 'The blade is cut in four, and the pieces hang one before the other. The guard is an exhaust: a ring in four parts with ears on it and metal wings round it. Nine paws on the blade, one for every life. Swing it, and the smoke stays behind.',
     equip: 'flip', equipMs: 850, equipSfx: ['whoosh', 'clink'] },
   { id: 'fists_one_fist', melee: 'fists', name: 'Fist', rarity: 'lame',
     sw: ['#eac39a', '#c83a30'], build: () => buildSingleFist(),
@@ -824,7 +827,7 @@ const SUPPORT_MODEL_SKINS = [
     equip:'build',equipMs:700,equipSfx:['clink','hum']},
   { id: 'molotov_neko', support: 'molotov', name: 'Hot Paws', rarity: 'legendary', raw: true, hands: true, look: { bulletColor: 0xff7cc0 },
     sw: ['#f6f4f8', '#ff5fb2', '#15131a'], build: () => buildNekoMolotov(),
-    blurb: 'A bottle that looks at you and blinks. No rag, but an exhaust with two wings; what is in it glows pink, and so does the fire.' },
+    blurb: 'A bottle that looks at you and blinks. No rag, but an exhaust with two wings that hangs over it. Between its head and its foot hangs what is in it; that glows pink, and so does the fire.' },
   { id: 'frag_spider', support: 'frag', name: 'Spider Mine', rarity: 'legendary', sw: ['#15181c', '#ff7a1a'], build: () => buildSpiderMine(),
     blurb: 'A black-and-orange grenade with eight legs folded round it and one red eye. Thrown, it lands and grows legs, plants its feet and flashes faster and faster; the legs spring out in the blast. It never moves: the fuse and the damage are the Frag Grenade\'s.',
     equip: 'unfold', equipMs: 900, equipSfx: ['fold', 'click'] },

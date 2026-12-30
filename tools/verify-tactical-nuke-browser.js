@@ -15,7 +15,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     socket: { id: 'self', on: (name, fn) => { handlers[name] = fn; }, emit() {} }, io: { to: id => ({ emit: (event, data) => sent.push({ to: id, event, data }) }) }, setTimeout: (fn, ms) => later.push([fn, ms]),
     emitToMatch: (room, event, data) => sent.push({ to: 'all', event, data }), emitToMatchExcept: (room, id, event, data) => sent.push({ to: 'others', event, data }), radiation: { apply: t => sick.push(t.id) },
     hellfireWeapon: () => false, blocksFriendlyFire: () => false, validJavelinHit: () => true, validFissionHit: () => true, validIceHit: () => true, coldHit() {}, tryDeflectPlayerHit: () => false, serverHitDamage: d => d.damageOverride || ({ tac_nuke: 500 })[d.weapon] || 100, shielded: () => false, creditFfaDamage() {}, flames: { contact: () => true } };
-  vm.createContext(context); vm.runInContext(source.match(/^const (?:near|text|shown) = .*$/gm).join('\n'), context);
+  vm.createContext(context); vm.runInContext(source.match(/^const (?:near|text|shown|ADMIN_SKIN_IDS) = .*$/gm).join('\n'), context);
   for (const fn of ['cleanSkinId', 'cleanKillTags']) { const at = source.indexOf(`function ${fn}(`); vm.runInContext(source.slice(at, source.indexOf('\n}\n', at) + 3), context); }
   vm.runInContext(source.match(/^const BIG_BOMBS = .*$/m)[0], context);
   for (const from of ["socket.on('tacNuke',", "socket.on('hit',"]) { const at = source.indexOf(from); assert(at > 0, from + ' is not in server.js'); vm.runInContext(source.slice(at, source.indexOf('\n  });', at) + 6), context); }

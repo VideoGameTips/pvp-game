@@ -42,9 +42,9 @@ function openItemSkins(kind, id, onClose, alwaysOnClose = false) {
       : kind === 'melee' ? [MELEE_SKINS_BY_BASE[id], equippedMeleeSkins[id], setMeleeSkin, MELEE_MODEL_SKINS_BY_BASE[id], equippedMeleeModelSkins[id], setMeleeModelSkin]
         : [null, '', null, SUPPORT_MODEL_SKINS_BY_BASE[id], equippedSupportModelSkins[id], setSupportModelSkin];
     const simple = (plain || []).filter(s => s.id !== 'stock').map(s => { const own = ownsSkin(s.id); return { name: s.name, sub: s.blurb, bg: s.sw ? _halves(s.sw) : '#444', on: plainOn === s.id, locked: !own, note: own ? '' : 'Open Gen 1 cases in The Nexus.', run: own ? () => setPlain(id, s.id) : no('Open Gen 1 cases in The Nexus.') }; });
-    const whole = (models || []).map(ms => {
+    const whole = (models || []).filter(skinForMe).map(ms => {
       const legend = isLegendLocked(ms), locked = legend || (kind === 'gun' ? GATED_MODEL_SKIN_IDS.has(ms.id) && !ownsSkin(ms.id) : isCaseSkinLocked(ms));
-      const note = !locked ? '' : legend ? ffaLegendProgressText() : kind === 'gun' ? _caseHint(ms.id) : `Pull from Gen ${gen3ItemSkin(ms.id) ? 3 : 2} cases.`;
+      const note = !locked ? ADMIN_MODEL_SKIN_IDS.has(ms.id) ? 'ADMIN' : '' : legend ? ffaLegendProgressText() : kind === 'gun' ? _caseHint(ms.id) : `Pull from Gen ${gen3ItemSkin(ms.id) ? 3 : 2} cases.`;
       return { finish: ms.finishOnly, skinId: ms.id, name: ms.name, sub: ms.blurb, bg: _halves(ms.sw), on: modelOn === ms.id, locked, note, run: locked ? no(note) : () => setModel(id, ms.id) };
     });
     return [
@@ -116,7 +116,7 @@ function openWeaponSkinsPanel(tab) {
   const plain = t => String(t || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ''), q = panel.querySelector('#ws-find-q'), list = panel.querySelector('#ws-list');
   const items = [['gun', 'gun', WEAPONS, GUN_STAT_SKINS_BY_WEAPON, MODEL_SKINS_BY_WEAPON, equippedModelSkins, equippedGunStatSkins], ['melee', 'knife', MELEE_ITEMS, MELEE_SKINS_BY_BASE, MELEE_MODEL_SKINS_BY_BASE, equippedMeleeModelSkins, equippedMeleeSkins], ['support', 'grenade', SUPPORT_ITEMS, {}, SUPPORT_MODEL_SKINS_BY_BASE, equippedSupportModelSkins, {}]]
     .flatMap(([kind, icon, all, stat, model, on, onStat]) => all.filter(it => (!it.archived || admin) && !it.skinOnly && !it.modeOnly && !it.ddayOnly && !(it.adminItem && !currentUser?.unlocks?.includes(it.id))).map(it => {
-      const skins = [...(stat[it.id] || []).filter(s => s.id !== 'stock'), ...(model[it.id] || []).filter(m => !skinIsArchived(m) || admin)];
+      const skins = [...(stat[it.id] || []).filter(s => s.id !== 'stock'), ...(model[it.id] || []).filter(m => (!skinIsArchived(m) || admin) && skinForMe(m))];
       return { kind, icon, id: it.id, name: it.name, skins, now: skins.find(s => s.id === on[it.id] || s.id === onStat[it.id])?.name };
     })).sort((a, b) => !!b.now - !!a.now || b.skins.length - a.skins.length);
   const show = () => {

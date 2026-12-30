@@ -45,7 +45,8 @@ assert.ok(weaponStart > 0 && weaponEnd > weaponStart);
 const owner = { account: 'test', matchId: 'test-match' };
 const account = { skinInventory: [] };
 let setWeapon;
-vm.runInNewContext(seasonDecl + '\n' + source.slice(weaponStart, weaponEnd), {
+const line = start => { const at = source.indexOf(start); assert(at >= 0, start); return source.slice(at, source.indexOf('\n', at)); };
+vm.runInNewContext([seasonDecl, line('const ADMIN_SKIN_IDS ='), line('function cleanSkinId('), source.slice(weaponStart, weaponEnd)].join('\n'), {
   players: { sid: owner }, users: { test: account },
   socket: { id: 'sid', on(name, fn) { setWeapon = fn; } },
   hellfireWeapon: () => false, emitToMatch() {},

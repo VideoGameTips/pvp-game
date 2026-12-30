@@ -16,7 +16,7 @@ const context = {
   serverHitDamage: (d) => d._dmg || 30, shielded: () => false, creditFfaDamage: () => {}, coldOf: () => null, coldHit: () => {}, validIceHit: () => true, setTimeout: () => 0, RESPAWN_DELAY: 1e9, respawnBot: () => {},
 };
 vm.createContext(context);
-vm.runInContext(source.match(/^const (?:near|text|shown) = .*$/gm).join('\n'), context);
+vm.runInContext(source.match(/^const (?:near|text|shown|ADMIN_SKIN_IDS) = .*$/gm).join('\n'), context);
 for (const name of ['shoot', 'satchelEvent', 'spearPlant', 'readyRespawn', 'resetSelf', 'hit', 'hitBot']) {
   const start = source.indexOf(`socket.on('${name}',`), end = source.indexOf('\n  });', start) + 7;
   assert(start > 0 && end > start, `handler ${name} not found`);
