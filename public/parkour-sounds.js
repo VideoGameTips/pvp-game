@@ -1,5 +1,5 @@
 // 🏃 PARKOUR: what you hear. Hands on stone and steel, cloth, the air, the crowd: everything out of filtered noise (a pure note among them makes a toy of it).
-// Single sounds are recipes like all others (sound-recipes.js); what goes on for a while (the air at your ears, the wire, the train) is a strip of noise that
+// Single sounds are recipes like all others (sound-recipes.js); what goes on for a while (the air at your ears, the wire, the trains) is a strip of noise that
 // runs all the time and is turned up and down here, once a frame. Tried with the ear tool, one by one: a palm, a pipe, a gust, applause.
 (() => {
   'use strict';
@@ -28,7 +28,7 @@
   // What sounds when. (parkour.js says what happens; here is what that sounds like.)
   const SAY = {
     over: () => { play('pk_hand', .9); later(150, 'pk_rush', .35, 1.5); }, onto: () => { play('pk_hand', .9, .95); later(130, 'pk_land', .4, 1.2); }, up: () => { play('pk_hand', 1, .92); later(80, 'pk_hand', .8, 1.05); later(330, 'pk_rush', .25, 1.3); },
-    swing: () => play('pk_bar', .9), off: () => play('pk_rush', .8), wire: () => play('pk_bar', 1, .9), board: () => { play('pk_spring'); later(90, 'pk_rush', .8); }, roll: () => play('pk_roll'), stumble: () => { play('pk_land', 1.3, .8); later(120, 'pk_roll', .4, 1.2); },
+    swing: () => play('pk_bar', .9), front: () => play('pk_tick', .3, 1.6), off: () => play('pk_rush', .8), wire: () => play('pk_bar', 1, .9), board: () => { play('pk_spring'); later(90, 'pk_rush', .8); }, roll: () => play('pk_roll'), stumble: () => { play('pk_land', 1.3, .8); later(120, 'pk_roll', .4, 1.2); },
     land: v => play('pk_land', clamp((v - 8) / 14, .12, .9), 1.25 - v * .012), fall: () => play('pk_rush', 1, .6), hit: () => { play('pk_land', 1.4, .7); play('pk_rush', .9, .8); },
     count: () => play('pk_tick', .9), go: () => play('pk_gun', 1), check: () => { play('pk_tick', .6, 1.35); later(95, 'pk_tick', .7, 1.7); }, end: () => { play('confetti_blast', .7); play('pk_cheer', 1.2); }, lost: () => play('pk_tick', .8, .7), asked: () => { play('pk_tick', .7, 1.2); later(130, 'pk_tick', .7, 1.2); later(260, 'pk_tick', .8, 1.6); },
     late: () => play('footstep', .5, 1.2), steam: at => play('pk_steam', .9, 1, { position: at }), cheer: at => play('pk_cheer', .9, 1, { position: at }),
@@ -49,7 +49,13 @@
     const ctx = getAudioCtx?.(); if (!ctx || ctx.state !== 'running') return; if (!strips || strips.ctx !== ctx) begin(ctx); if (ahead.length) { const n = ahead.pop(); cooked(`event ${n} `, s => EVENT_SOUNDS[n].make(s, {}), { v: SOUND_MIX }); }
     const v = Math.hypot(playerVelocity.x, playerVelocity.z), down = slamState ? Math.abs(slamState.vel) : Math.abs(playerYVel), fast = clamp((Math.hypot(v, down * .7) - 6) / 14, 0, 1), on = M.move?.kind === 'wire' ? clamp(M.move.v / 16, .3, 1) : 0, t = performance.now() / 1000;
     set(strips.air, M.phase === 'wait' ? .004 : .006 + .075 * fast ** 1.5, 320 + 900 * fast); set(strips.wire, on * .035 * (1 + .25 * Math.sin(t * 31)), 1050 + 900 * on); set(strips.hum, on * .05, 210 + 160 * on);
-    const R = C.town?.RAIL, near = R ? clamp(1 - Math.hypot(Math.max(0, Math.abs(C.town.train - camera.position.x) - 32), camera.position.z - R.z) / 75, 0, 1) ** 2 : 0; set(strips.train, near * .26); if (near > .02 && t > clack) { clack = t + .62; play('pk_clack', near); }      // (over the joints of the rails)
+    // what moves on the course, when it is near: the trains rumble over the joints of their rails, a ball rushes through the lowest point, a drawer strikes the end of its way
+    const p = camera.position; let near = 0; for (const m of C.movers) {
+      if (m.kind === 'wagon') { near = Math.max(near, 1 - Math.hypot(Math.max(0, Math.abs((m.box.min.x + m.box.max.x) / 2 - p.x) - 7), m.of.z - p.z) / 60); continue; }
+      if (m.kind === 'ball' && Math.abs(m.z - p.z) < 26) { const side = Math.sign(m.now.x - m.x); if (m.heard && side !== m.heard) play('pk_rush', .55, .72, { position: m.now, minGap: 0 }); m.heard = side || m.heard; }
+      if (m.kind === 'piston' && Math.abs(m.z - p.z) < 24) { const out = m.out > .97; if (out && !m.heard) play('pk_land', .7, .7, { position: new THREE.Vector3(0, p.y - 1, m.z), minGap: 0 }); m.heard = out; }
+    }
+    near = Math.max(0, near) ** 2; set(strips.train, near * .26); if (near > .02 && t > clack) { clack = t + .62; play('pk_clack', near); }
   };
   C.silence = () => { if (strips) for (const s of [strips.air, strips.wire, strips.hum, strips.train]) set(s, 0); };
 })();

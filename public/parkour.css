@@ -4,9 +4,16 @@
 #pk-time { display: block; font-size: 40px; line-height: 1; font-weight: 900; font-variant-numeric: tabular-nums; text-shadow: 0 2px 0 rgba(12,18,34,.55), 0 0 14px rgba(12,18,34,.35); }
 #pk-gap { display: block; height: 20px; margin-top: 3px; font-size: 15px; font-weight: 800; color: #7dffa8; text-shadow: 0 1px 3px rgba(12,18,34,.8); font-variant-numeric: tabular-nums; }
 #pk-gap.behind { color: #ffb35c; }
+#pk-gap.plain { color: #fff; }
 #pk-line { position: relative; height: 6px; margin: 6px 8px 0; border-radius: 3px; background: rgba(12,18,34,.55); box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); }
 #pk-line i { position: absolute; top: 50%; width: 11px; height: 11px; margin: -5.5px; border-radius: 50%; border: 2px solid #fff; box-sizing: border-box; }
 #pk-line i.you { z-index: 1; width: 14px; height: 14px; margin: -7px; }
+/* the roofs on the way, and the name of the stage that begins here */
+#pk-line u { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(255,255,255,.55); }
+#pk-stage { position: absolute; top: max(100px, 17vh); left: 0; right: 0; opacity: 0; transition: opacity .25s; text-shadow: 0 3px 0 rgba(12,18,34,.5), 0 0 16px rgba(12,18,34,.45); }
+#pk-stage.on { opacity: 1; transition: none; }
+#pk-stage b { display: block; font-size: min(46px, 9vh); line-height: 1.05; font-weight: 900; font-style: italic; }
+#pk-stage small { display: block; font-size: 17px; font-weight: 800; color: #ffc21f; }
 #pk-note { position: absolute; top: 64%; left: 50%; transform: translateX(-50%); max-width: 84vw; padding: 7px 16px; border-radius: 10px; background: rgba(12,18,34,.72); font-size: 18px; font-weight: 800; white-space: pre; }
 #pk-note:empty { display: none; }
 /* the score against real people */

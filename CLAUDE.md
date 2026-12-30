@@ -143,11 +143,14 @@ it up is Job 4 in his server-move doc. Full runbook: `docs/DEPLOY.md` in the pri
   party modes too: it counts for all and sends `matchEvent` `solo`; in Hold the Farm it moves the dead and sends `farm` (how the wave stands) and `claw`.
   What a room can play stands in `PLAYS`, once on each side (`node tools/verify-friends.js` compares them). A restart of the server ends every room.
   Not in it: King of the Hill (99 bots, thirty times a second, to everybody) and Zombie Tower (floors, locks and drops exist only on one page).
-- **Parkour** (`public/parkour*.js`, fetched as `mode_parkour`): a race over the rooftops, no guns. `parkour-map.js` is the course, `parkour.js` the moves and the race, `parkour-look.js` what you see,
-  `parkour-sounds.js`, `parkour-kit.js` and `parkour-town.js` (what it is built and dressed with), `parkour-online.js` rounds against real people (`matchEvent` `pk`: each page times its own runner, the
-  host says who had the round). They meet in a room (`race` in `PLAYS`), or because two run alone at the same time (`race-queue.js`: both have to say yes). On the course **yellow** means this way, **blue** run
-  along it, **orange** slide under it, **red** it throws or carries you: nothing else there wears these colours. After a change of the course or the moves: `node tools/parkour-rivals.js` records the three
-  rivals again, then `node tools/verify-parkour.js` (one second, no browser).
+- **Parkour** (`public/parkour*.js`, fetched as `mode_parkour`): a race over the rooftops, no guns. **The course is dealt from a number** (`parkour-stages.js`: a stage lies between two roofs, 42 m
+  apart; five to eight different ones, then always the walls, then the finish), so the same number is the same course for everybody: alone it is your level, against people the host sends a new number every
+  round. `parkour-map.js` builds what stands still once and the course anew each time (`PVP_PARKOUR.build`, about 20 ms), out of `parkour-things.js` (what you run on, bump into and what moves: each mover is a
+  function of the race's clock), dressed by `parkour-kit.js` and `parkour-town.js`. `parkour.js` has the moves and the race, `parkour-look.js` what you see, `parkour-sounds.js`, `parkour-online.js` the rounds
+  (`matchEvent` `pk`: each page times its own runner, the host says who had the round). People meet in a room (`race` in `PLAYS`), or because two run alone at the same time (`race-queue.js`: both have to say
+  yes). `parkour-robot.js` runs any course in a few hundredths of a second with the game's own movement: it is the rival of whoever is alone, it proves a dealt course before people get it, and it is the check.
+  **Yellow** means this way, **blue** run along it, **orange** slide under it, **red** it throws, strikes or carries you: nothing else there wears these colours. A new stage goes into `STAGES`; then
+  `node tools/parkour-run.js <its id>` (what the robot does there), `node tools/parkour-run.js pick` (the first twenty levels anew), `node tools/verify-parkour.js` (seven seconds, no browser).
 - Main render loop: `function loop()`. Single `renderer.render(scene, camera)` (the Kill Log theater intercepts this for 6-viewport rendering).
 
 ## Where things live

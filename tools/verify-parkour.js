@@ -1,32 +1,39 @@
 #!/usr/bin/env node
-// The parkour course can be run: every way over it, by somebody slow, on a slow computer and with uneven pictures; the steam blows when it should; the three
-// rivals still stand on this course; a key a moment too early or too late counts; whom you race next. The whole game in Node, no browser. ~3 s.
-const assert = require('assert/strict'), { run, race, ROUTES } = require('./parkour-run')(); let seed = 5; const dice = () => (seed = seed * 16807 % 2147483647) / 2147483647, best = run('({ ...PVP_PARKOUR.RUN })');
-const through = (what, r, most) => { assert.ok(r.done, `${what}: does not get to the end, stops after checkpoint ${r.at + 1}, fell at ${JSON.stringify(r.fell)}`); assert.ok(r.done < most, `${what}: takes ${r.done.toFixed(1)} s, at most ${most}`); return r; };
+// Every parkour course can be run, and none by itself. The robot (public/parkour-robot.js) runs each stage, the levels and courses dealt at random, quick and slow, on slow
+// computers and with uneven pictures. And the other way round: whoever leaves out a leap between the last walls falls, whoever lets go of a bar too early falls, whoever
+// does not let go hangs there, and there is no second jump in the air. The same number is the same course for everybody. The whole game in Node, no browser. ~12 s.
+const assert = require('assert/strict'), { run, race } = require('./parkour-run')(); let seed = 5; const dice = () => (seed = seed * 16807 % 2147483647) / 2147483647, t0 = Date.now(); let ran = 0, fell = 0;
+const through = (what, plan, how, most = 1) => { const r = race(plan, how); ran++; fell += r.falls; assert.ok(r.done, `${what} (${r.row.join(' ')}): cannot be run, stops after roof ${r.at + 1}, fell at ${JSON.stringify(r.fell)}`); assert.ok(r.falls <= most, `${what} (${r.row.join(' ')}): fell ${r.falls} times, ${JSON.stringify(r.fell)}`); return r; };
 
-// every way over the course, without a fall, and each with its own moves
-const did = {}; for (const [name, route] of Object.entries(ROUTES)) { const r = through(name, race(route), 32); assert.equal(r.falls, 0, `${name}: fell at ${JSON.stringify(r.fell)}`); did[name] = r; }
-assert.ok(did.main.count.swing === 2 && did.main.count.wire === 1 && did.main.count.board === 1 && did.main.count.roll === 1 && did.main.count.over >= 7, 'the bars, the wire, the board, the roll, the walls: ' + JSON.stringify(did.main.count));
-assert.ok(!did.walls.count.swing && did.steam.count.board === 2 && did.steam.done < did.main.done - .5, 'the steam saves more than half a second');
-assert.ok(did.steam.done > 27 && did.main.done < 30, `quicker than ever, or slower: ${did.main.done.toFixed(2)}, with the steam ${did.steam.done.toFixed(2)}`);
-// somebody slow, a slow computer, uneven pictures
-for (const most of [7, 8.6, 9.6]) for (const way of ['main', 'walls']) through(`${way}, never faster than ${most} m/s`, race(ROUTES[way], { most }), 46);
-for (const [name, dt] of [['24 pictures a second', () => 1 / 24], ['30', () => 1 / 30], ['144', () => 1 / 144], ['uneven ones', () => dice() < .08 ? 1 / 12 : 1 / 60 + dice() / 60]]) for (const way of ['main', 'side']) through(`${way} at ${name}`, race(ROUTES[way], { dt }), 36);
-// the vent throws you only while it blows
-assert.deepEqual(run('(() => { const b = PVP_PARKOUR.boards.find(b => b.steam), M = PVP_PARKOUR.me, at = t => { M.clock = t; return PVP_PARKOUR.blows(b); }; return [at(0), at(b.steam.on - .01), at(b.steam.on + .01), at(b.steam.period - .01), at(b.steam.period * 3 + .1)]; })()'), [true, true, false, false, true]);
+// every stage, cool and hot, quick and slow
+const stages = run('PVP_PARKOUR.STAGES.map(s => s.id)'); assert.ok(stages.length >= 14 && new Set(stages).size === stages.length);
+for (const id of stages) for (const hot of [0, 1]) for (const most of [8, 10.6, 11.4]) through(`${id}, heat ${hot}, ${most} m/s`, { seed: 's' + most, hot, only: [id] }, { most, max: 60 });
+// the levels: the first twenty without a fall, and somebody to race on every one of them, who can be beaten
+const level = run('n => PVP_PARKOUR.level(n)'), times = []; for (let n = 1; n <= 45; n++) { const r = through('level ' + n, level(n), { most: 11.4 }, n > 20 ? 3 : 0); if (n <= 20) times.push(r.done); }
+for (const n of [1, 2, 5, 8, 10, 14, 20, 30]) { const [secs, own] = run(`(() => { const C = PVP_PARKOUR, was = C.me.level; C.me.level = ${n}; C.me.going = true; C.rival = null; C.restart(); C.me.level = was; return [C.rival?.secs, C.robot.run({ most: 11.4 }).done]; })()`); assert.ok(secs > own - .01, `level ${n}: the rival takes ${secs}, the best there is ${own}`); }
+// what is dealt against real people, round by round
+const HOW = run('n => PVP_PARKOUR.net ? PVP_PARKOUR.net.HOW(n) : null'); for (let k = 0; k < 60; k++) through('a race', { seed: 'race' + k, ...HOW(1 + k % 5) }, { most: 10 }, 3);
+// slow computers, uneven pictures, somebody slow to see
+for (const [name, dt] of [['24 pictures a second', () => 1 / 24], ['30', () => 1 / 30], ['144', () => 1 / 144], ['uneven ones', () => dice() < .08 ? 1 / 14 : 1 / 60 + dice() / 60]]) for (let k = 0; k < 8; k++) through(name, { seed: 'pc' + k, hot: .5, hard: [1, 3, 3] }, { most: 10.8, dt }, 4);
+for (let k = 0; k < 8; k++) through('slow to see', { seed: 'eyes' + k, hot: .4, hard: [1, 3, 3] }, { most: 9.2, slow: .5 }, 3);
+assert.ok(fell < ran * .15, `${fell} falls in ${ran} runs: something has become a matter of luck`);
 
-// the rivals: from the start to the finish, over roofs that are there
-const rivals = run(`PVP_PARKOUR.rivals.map(r => ({ name: r.name, secs: r.track.length / 15, from: r.track[0], to: r.track.at(-1), astray: r.track.filter(([x, y, z, , does]) => !does && !wallColliders.some(b => x / 100 > b.min.x - .5 && x / 100 < b.max.x + .5 && z / 100 > b.min.z - .5 && z / 100 < b.max.z + .5 && Math.abs(b.max.y - y / 100) < .25)).length }))`);
-assert.equal(rivals.length, 3); for (const r of rivals) { assert.ok(Math.hypot(r.from[0] / 100, r.from[2] / 100 - 102) < 1, r.name + ' does not begin on the start'); assert.ok(r.to[2] / 100 < run('PVP_PARKOUR.finish.z') + 1, r.name + ' does not get to the finish'); assert.ok(r.astray < 3, `${r.name} runs through the air ${r.astray} times: node tools/parkour-rivals.js`); }
-assert.ok(rivals[0].secs > rivals[1].secs + 3 && rivals[1].secs > rivals[2].secs + 1, 'the slowest first: ' + rivals.map(r => r.secs.toFixed(1)));
-// whom you race next: the slowest you have not beaten, then yourself
-const next = best => run(`(() => { const C = PVP_PARKOUR, was = [C.me.best, C.own]; C.me.best = ${best}; C.own = ${best && best < rivals[2].secs ? "{ name: 'YOUR BEST', track: C.rivals[2].track }" : 'null'}; C.restart(); const who = C.against().name; [C.me.best, C.own] = was; return who; })()`);
-assert.deepEqual([next(0), next(rivals[0].secs + 1), next(rivals[0].secs - .5), next(rivals[1].secs - .5), next(rivals[2].secs - .5)], [rivals[0].name, rivals[0].name, rivals[1].name, rivals[2].name, 'YOUR BEST']);
+// nobody gets there by themselves: the leaps between the last walls, one left out at a time
+for (const hot of [0, 1]) { const way = run(`(() => { const C = PVP_PARKOUR; C.build(C.deal('walls', { hot: ${hot}, only: [] })); return C.course.way; })()`), leaps = way.map((w, i) => w.act === 'jump' ? i : -1).filter(i => i >= 0).slice(0, 5); assert.equal(leaps.length, 5);
+  for (const i of leaps) { const r = race({ seed: 'walls', hot, only: [] }, { max: 14, way: way.map((w, k) => k === i ? { ...w, act: '' } : w) }); assert.ok(r.falls, `the walls, heat ${hot}: without the leap at ${way[i].z.toFixed(0)} you get there as well`); } }
+assert.ok(race({ seed: 'b', only: ['bars'] }, { max: 14, grip: .2 }).falls, 'let go of the bar too early, and you fall'); { const r = race({ seed: 'b', only: ['bars'] }, { max: 14, grip: 9 }); assert.ok(!r.falls && !r.done && r.count.swing === 1, 'whoever does not let go hangs there: ' + JSON.stringify([r.falls, r.count])); }
+// one jump, not two
+assert.ok(run(`(() => { const C = PVP_PARKOUR; let up = null; const adv = C.advance; C.advance = dt => { adv(dt); if (up === null && slamState?.vel < 2 && slamState.vel > -4) { const was = slamState.vel; doJump(false); up = slamState.vel - was; } }; C.build(C.deal('one', { only: ['chimneys'] })); C.robot.run({ max: 6 }); C.advance = adv; return up; })()`) === 0, 'no second jump in the air');
 
-// A key pressed a moment too early counts. You drop a metre and a half onto the second roof, and a key is tapped so many pictures before your feet are there.
-const step = run('(code, on) => { keys[code] = on; updateMovement(1 / 60); MODE_RULES.parkour.tick(1 / 60); return { ground: isPlayerGrounded(), slide: window._slideUntil > Date.now(), up: slamState?.vel || 0 }; }');
+// the same number: the same course, whatever was there before; another number: another one; and nothing of the old one stays
+const print = plan => run(`(plan => { const C = PVP_PARKOUR; C.build(C.deal(plan.seed, plan)); const own = new Set(C.movers.map(m => m.box)); return [C.course.row.map(s => s.id).join(' '), wallColliders.length, MAP_GROUPS.parkour.children.length, wallColliders.reduce((s, b) => own.has(b) ? s : s + b.min.x * 3 + b.max.y * 7 + b.max.z, 0).toFixed(3), C.bars.length + C.zips.length + C.boards.length + C.checkpoints.length].join(' | '); })`)(plan);
+const first = print({ seed: 'abc', hot: .3 }), others = Array.from({ length: 12 }, (_, i) => print({ seed: 'x' + i, hot: .3 })); assert.equal(print({ seed: 'abc', hot: .3 }), first); assert.ok(new Set(others.map(o => o.split(' | ')[0])).size > 9, 'twelve numbers, hardly twice the same'); assert.equal(new Set(others.map(o => o.split(' | ')[2])).size, 1, 'the old course is gone when the new one stands');
+assert.ok(others.every(o => /walls$/.test(o.split(' | ')[0])), 'the walls are always the last');
+
+// A key pressed a moment too early counts. You drop a metre and a half onto a roof, and a key is tapped so many pictures before your feet are there.
+run(`(() => { const C = PVP_PARKOUR; C.hud = C.follow = null; C.build(C.deal('key', { only: ['arms'] })); return 0; })()`); const step = run('(code, on) => { keys[code] = on; updateMovement(1 / 60); MODE_RULES.parkour.tick(1 / 60); return { ground: isPlayerGrounded(), slide: window._slideUntil > Date.now(), up: slamState?.vel || 0 }; }');
 function drop(code, early) {
-  const begin = () => run(`MODE_RULES.parkour.start(); PVP_PARKOUR.go(); window._slideUntil = 0; for (const k of Object.keys(keys)) keys[k] = false; keys.KeyW = true; PVP_PARKOUR.backTo({ x: 0, y: 16.9, z: 76.4, yaw: 0 }); PVP_PARKOUR.me.speed = 8; 0`);
+  const begin = () => run(`(() => { const C = PVP_PARKOUR; C.me.going = true; C.begin(); C.go(); window._slideUntil = 0; for (const k of Object.keys(keys)) keys[k] = false; keys.KeyW = true; C.backTo({ x: 0, y: C.course.tops[0] + 1.4, z: C.course.starts[0] + 14, yaw: 0 }); C.me.speed = 8; return 0; })()`);
   const was = Date.now, t0 = was(); let n = 0; Date.now = () => t0 + n * 1000 / 60;
   try {
     begin(); let lands = 0; for (n = 1; n < 60 && !lands; n++) if (step('KeyQ', false).ground) lands = n; assert.ok(lands > 12, 'it is a real drop: ' + lands);
@@ -34,4 +41,4 @@ function drop(code, early) {
   } finally { Date.now = was; }
 }
 assert.equal(drop('ShiftLeft', 7), 'slide', 'Shift just before the feet are down'); assert.equal(drop('Space', 6), 'jump', 'Space just before the feet are down'); assert.equal(drop('Space', 16), 'nothing', 'long before: that was another jump'); assert.equal(drop('KeyQ', 5), 'nothing', 'no key, no move');
-console.log('PASS  parkour:', Object.entries(did).map(([n, r]) => `${n} ${r.done.toFixed(1)}`).join(', '), '· rivals', rivals.map(r => r.secs.toFixed(1)).join(', ')); process.exit(0);
+console.log(`PASS  parkour: ${ran} runs over ${stages.length} stages, ${fell} falls; levels ${Math.min(...times).toFixed(0)} to ${Math.max(...times).toFixed(0)} s; ${((Date.now() - t0) / 1000).toFixed(1)} s`); process.exit(0);

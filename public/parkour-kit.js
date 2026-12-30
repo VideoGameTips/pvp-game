@@ -88,8 +88,8 @@
   function floorPaint(name) { if (!paints.has(name)) { const m = new THREE.MeshLambertMaterial({ map: picture(512, (g, s) => FLOORS[name](g, seeded(5 + name.length * 77), s)), vertexColors: true }); m.name = 'floor ' + name; paints.set(name, m); } return paints.get(name); }
 
   // ── the kit ──
-  window.PVP_PARKOUR_KIT = G => {
-    paints.clear();                                             // (the map may have been taken down: its pictures are gone from the card)
+  window.PVP_PARKOUR_KIT = (G, again) => {                     // (again: the town is there already, and its painted walls are used once more)
+    if (!again) paints.clear();                                 // (the map may have been taken down: its pictures are gone from the card)
     const lit = new THREE.MeshLambertMaterial({ vertexColors: true }), glow = new THREE.MeshBasicMaterial({ vertexColors: true }); lit.name = 'lit'; glow.name = 'glow';
     const store = new Map(), v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), n = new THREE.Vector3(), tint = new Map(), STRIP = 72;
     const rgb = c => { let t = tint.get(c); if (!t) { const k = new THREE.Color(c); tint.set(c, t = [k.r, k.g, k.b]); } return t; };
@@ -133,6 +133,11 @@
     const floor = (x0, z0, x1, z1, y, name, color = 0xffffff) => quad(floorPaint(name), [x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], color, [[x0 / 8, -z1 / 8], [x1 / 8, -z1 / 8], [x1 / 8, -z0 / 8], [x0 / 8, -z0 / 8]]);
     // an arrow head painted on the floor, pointing along `yaw` (0: to -z)
     const chevron = (x, z, y, yaw, size, color = PAINT.yellow) => at(x, y, z, yaw, () => { for (const s of [-1, 1]) { const p = [[0, 0, -size * .5], [s * size, 0, size * .28], [s * size, 0, size * .72], [0, 0, -size * .06]]; quad(lit, ...(s > 0 ? [p[3], p[2], p[1], p[0]] : [p[2], p[3], p[0], p[1]]), color); } });
+    // boxes with colours of their own as one shape, for what moves: [x0, y0, z0, x1, y1, z1, colour]
+    function shape(list) {
+      const P = [], N = [], K2 = [], c = new THREE.Color(); for (const [x0, y0, z0, x1, y1, z1, color] of list) { const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).toNonIndexed(); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array); c.set(color); for (let i = 0; i < g.attributes.position.count; i++) K2.push(c.r, c.g, c.b); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(K2, 3)); return g;
+    }
     // a flat picture on a wall, on a sign, in the sky: its own paint, its own draw
     function sheet(paint, w, h, px, py, corners, { shine = 0, alpha = false } = {}) {
       const map = paintedTexture(px, py, paint), m = new THREE.Mesh(new THREE.BufferGeometry(), shine ? new THREE.MeshLambertMaterial({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: shine, transparent: alpha }) : new THREE.MeshLambertMaterial({ map, transparent: alpha }));
@@ -145,6 +150,6 @@
       }
       store.clear();
     }
-    return { PAINT, seeded, pick, lit, glow, quad, box, mid, round, rod, ball, at, outThere, walls, floor, chevron, sheet, done, fill };
+    return { PAINT, seeded, pick, lit, glow, quad, box, mid, round, rod, ball, at, outThere, walls, floor, chevron, sheet, shape, done, fill };
   };
 })();

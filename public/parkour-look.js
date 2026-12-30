@@ -65,22 +65,13 @@
     camera.position.y += V.y + V.dip; camera.quaternion.multiply(turn.setFromEuler(tilt.set(V.pitch, 0, V.roll))); camera.fov += V.fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
     poseHands(dt);
     V.hidden = camera.children.filter(o => o.visible && !(o instanceof THREE.Light) && !hands.includes(o)); for (const o of V.hidden) o.visible = false;
-    moveThings(); others();
+    others();
   }
   function lookOff() { if (!V.on) return; V.on = false; camera.position.copy(V.was); camera.quaternion.copy(V.q); camera.fov = V.f; camera.updateProjectionMatrix(); for (const o of V.hidden) o.visible = true; }
   eachFrame('parkour-look', look, 'draw'); eachFrame('parkour-look-off', lookOff);
 
-  // ── what moves on the course ──
-  let ball = null, paper = null;
-  function moveThings() {
-    const b = C.movers[0]; if (!b?.at) return;
-    if (!ball || ball.parent !== MAP_GROUPS.parkour) {
-      ball = new THREE.Group(); const iron = new THREE.MeshLambertMaterial({ color: 0x2c3342 }), red = new THREE.MeshLambertMaterial({ color: 0xf0473a }), wire = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 1, 6), iron); ball._wire = wire;
-      ball._ball = new THREE.Group(); for (const [geo, mat] of [[new THREE.SphereGeometry(b.r, 20, 14), iron], [new THREE.CylinderGeometry(b.r * 1.012, b.r * 1.012, b.r * .42, 20, 1, true), red], [new THREE.CylinderGeometry(.16, .2, .34, 8).translate(0, b.r + .08, 0), iron]]) { const m = new THREE.Mesh(geo, mat); m.castShadow = true; ball._ball.add(m); }
-      ball.add(ball._ball, wire); MAP_GROUPS.parkour.add(ball);
-    }
-    const top = new THREE.Vector3(b.x, b.y + b.rope, b.z), at = new THREE.Vector3(b.at.x, b.at.y, b.at.z); ball._ball.position.copy(at); ball._wire.position.copy(top).add(at).multiplyScalar(.5); ball._wire.scale.y = top.distanceTo(at); ball._ball.quaternion.copy(ball._wire.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.copy(top).sub(at).normalize()));
-  }
+  // ── steam, lamps, paper ── (what moves draws itself: parkour-things.js)
+  let paper = null;
   // The steam vents: a white column while they blow, a little beforehand.
   let puffs = 0;
   function steamRises(dt) {
@@ -90,7 +81,6 @@
   // The lamps of a checkpoint: green and bright once you are across.
   const lamp = (c, on) => c.lamps?.forEach((m, i) => { m.material.color.setHex(on ? 0x5cff9a : 0x2f9c57); if (!i) m.material.opacity = on ? .85 : .5; });
   C.lampOn = i => { if (C.checkpoints[i]) lamp(C.checkpoints[i], true); };
-  C.lampsOff = () => C.checkpoints.forEach(c => lamp(c, false));
   // Across the line: paper flies, from both sides and a little ahead of you (you are still running).
   C.confetti = () => {
     if (paper?.parent) paper.removeFromParent(); const n = 220, geo = new THREE.PlaneGeometry(.16, .11); paper = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), n); paper.frustumCulled = false; const colour = new THREE.Color(), f = C.finish;
@@ -103,8 +93,8 @@
   }
 
   // ── the others ──
-  // Alone: somebody who runs a run that was really done on this course (tools/parkour-rivals.js writes them; the last one is your own): 15 places a second, in centimetres, and what the body is doing there.
-  let other = null, line = null; const DOES = C.DOES;
+  // Alone: somebody who runs the run that the robot has just done on this course (C.rival, parkour.js): 15 places a second, in centimetres, and what the body is doing there.
+  let other = null; const DOES = C.DOES;
   const onAWall = does => /^wall/.test(does) ? WALL_SIDES[+does[4]] : null;
   function rivalAt(run, t) { const f = clamp(t * 15, 0, run.track.length - 1.001), i = Math.floor(f), k = f - i, a = run.track[i], b = run.track[i + 1]; let turned = b[3] - a[3]; if (turned > 314) turned -= 628; if (turned < -314) turned += 628; if (Math.hypot(b[0] - a[0], b[2] - a[2]) > 300) { a[3] = b[3]; return { x: b[0] / 100, y: b[1] / 100, z: b[2] / 100, yaw: b[3] / 100, does: DOES[b[4]] }; } return { x: mix(a[0], b[0], k) / 100, y: mix(a[1], b[1], k) / 100, z: mix(a[2], b[2], k) / 100, yaw: (a[3] + turned * k) / 100, does: DOES[a[4]] }; }
   // both hands up (on a bar, on the wire), or on an edge
@@ -114,7 +104,7 @@
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, fog: false })); s.position.y = 2.25; s.renderOrder = 20; s._wide = w / 64; return s;
   }
   C.follow = function (dt) {
-    paperFalls(dt); if (M.phase === 'run') steamRises(dt); const net = C.net?.on, run = net ? null : C.against(); line = (C.rivals || [])[1]?.track || null;
+    paperFalls(dt); if (M.phase === 'run') steamRises(dt); const net = C.net?.on, run = net ? null : C.rival;
     if (net) { if (other) other.visible = false; for (const o of pvpMatch?.opponents || []) { const mesh = remoteMeshes[o.socketId]; if (mesh && !mesh._pkTag) mesh.add(mesh._pkTag = tag(C.net.name(o.socketId), colourOf(o.socketId))); } return; }
     if (!run) { if (other) other.visible = false; return; }
     if (other?._run !== run) { if (other) { scene.remove(other); disposeBody(other); } other = makePlayerMesh(run.name, false, 'enemy', run.skin || mySkin || 'default'); other._run = run; other.add(other._pkTag = tag(I18N.t(run.name), '#ff4a55')); scene.add(other); }
@@ -129,36 +119,31 @@
     if (C.net?.on) for (const o of pvpMatch?.opponents || []) { const mesh = remoteMeshes[o.socketId], does = players[o.socketId]?.does; if (!mesh) continue; sized(mesh._pkTag, mesh); if (does === 1 || does === 2) handsUp(mesh, does === 2 ? 'up' : 'wire'); if (near(mesh)) { mesh.visible = false; V.hidden.push(mesh); } }
   }
 
-  // ── who is where ── how far along the course somebody is (a place on the line of a recorded run), and when they were at each place
-  const along = new Map(), fresh = () => ({ at: 0, when: [0] });
-  function follows(id, x, feet, z) {
-    const w = along.get(id) || along.set(id, fresh()).get(id); if (!line) return w; let best = w.at, d = Infinity;
-    const look = (from, to, high) => { for (let i = Math.max(0, from); i < Math.min(line.length, to); i++) { const q = line[i], e = Math.hypot(q[0] / 100 - x, q[2] / 100 - z, high ? (q[1] / 100 - feet) * .5 : 0); if (e < d) { d = e; best = i; } } };
-    look(w.at - 14, w.at + 44); if (d > 11) { d = Infinity; look(0, line.length, true); }
-    w.at = best; for (let i = w.when.length; i <= best; i++) w.when[i] = M.clock; return w;
-  }
-  C.backOnLine = () => { if (M.phase === 'wait') along.clear(); };
+  // ── who is where ── how far along the course somebody is, metre by metre, and when they were first at each of them
+  const along = new Map(), fresh = () => ({ at: 0, when: [0] }), metres = () => C.course ? Math.ceil(C.course.from - C.course.to) : 1;
+  function follows(id, z) { const w = along.get(id) || along.set(id, fresh()).get(id); w.at = clamp(Math.floor((C.course?.from ?? z) - z), 0, metres()); for (let i = w.when.length; i <= w.at; i++) w.when[i] = M.clock; return w; }
+  C.newRun = () => { along.clear(); C.checkpoints.forEach(c => lamp(c, false)); if (C.net?.on) return; if (paper?.parent) paper._t = 9; };
   const COLOURS = ['#ff4a55', '#4fb4ff', '#8be36f', '#c58bff', '#ff9d4a'], colourOf = id => id === myId ? '#ffc21f' : COLOURS[(C.net.ids.filter(i => i !== myId).indexOf(id) + COLOURS.length) % COLOURS.length];
   // Everybody who runs with you: { id, name, colour, w }
   function runners() {
-    if (C.net?.on) return (pvpMatch?.opponents || []).map(o => { const p = players[o.socketId]; return { id: o.socketId, colour: colourOf(o.socketId), w: p ? follows(o.socketId, p.x, p.y - 1.65, p.z) : fresh() }; });
-    const run = C.against(); if (!run) return []; const s = rivalAt(run, M.phase === 'wait' ? 0 : M.clock); return [{ id: 'rival', colour: '#ff4a55', w: follows('rival', s.x, s.y, s.z) }];
+    if (C.net?.on) return (pvpMatch?.opponents || []).map(o => { const p = players[o.socketId]; return { id: o.socketId, colour: colourOf(o.socketId), w: p ? follows(o.socketId, p.z) : fresh() }; });
+    const run = C.rival; return run ? [{ id: 'rival', colour: '#ff4a55', w: follows('rival', rivalAt(run, M.phase === 'wait' ? 0 : M.clock).z) }] : [];
   }
 
-  // ── a word of help ── until you have come through once: what this place wants from you. [x from, to, z from, to, with keys, with a thumb]
-  const PLACES = [[-9, 9, 85, 91.5, 'SPACE · jump', 'JUMP · over the gap'], [-9, 9, 61, 70, 'SHIFT · slide under it', 'SLIDE · under it'], [-9, 9, 27, 32.5, 'SPACE · jump along the blue wall', 'JUMP · along the blue wall'], [-9, 9, -5, 2, 'SPACE · jump at the wall, you climb by yourself', 'JUMP · at the wall, you climb by yourself'],
-    [-9, 9, -27, -20.5, 'SPACE · jump to the red bar', 'JUMP · to the red bar'], [-9, 10, -60, -50.5, 'Turn right, over the yellow beam. Mind the ball!', 'Turn right, over the yellow beam. Mind the ball!'], [30, 36.6, -62, -46, 'SHIFT · slide under it', 'SLIDE · under it'], [38.4, 48, -62, -48, 'SPACE · jump to the red wire', 'JUMP · to the red wire'],
-    [34, 52, -122, -119.8, 'SPACE · jump', 'JUMP · over the gap'], [36, 50, -137, -131.5, 'Before you land: hold SHIFT, and you roll', 'Before you land: SLIDE, and you roll']];
+  // ── a word of help ── what a stage wants from you: until you have come through it once, and again when you have fallen there twice
+  let knows = new Set(); try { knows = new Set(JSON.parse(localStorage.getItem('pvp_parkour_knows')) || []); } catch (e) {}
+  C.passed = id => { if (knows.has(id)) return; knows.add(id); try { localStorage.setItem('pvp_parkour_knows', JSON.stringify([...knows])); } catch (e) {} };
   C.hint = () => {
-    if (C.net?.on) return ''; if (M.phase === 'wait') return M.best ? '' : I18N.t(isTouchUI() ? 'Push the stick forward to run' : 'W · run     SPACE · jump     SHIFT · slide'); if (M.phase !== 'run') return ''; if (M.falls && M.clock - M.fellAt < 2.6) return isTouchUI() ? '' : I18N.t('R · from the start again'); if (M.best) return '';
-    const p = camera.position, h = PLACES.find(([x0, x1, z0, z1]) => p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1); return h ? I18N.t(h[isTouchUI() ? 5 : 4]) : '';
+    const thumb = isTouchUI(), net = C.net?.on, T = I18N.t; if (M.phase === 'wait') return knows.size || net ? '' : T(thumb ? 'Push the stick forward to run' : 'W · run     SPACE · jump     SHIFT · slide');
+    if (M.phase === 'over') return net || thumb || !M.won ? '' : T('R · this course again'); if (M.falls === 1 && M.clock - M.fellAt < 2.4 && !net && !thumb) return T('R · from the start again');
+    const s = C.course.row[M.at + 1]; return s ? knows.has(s.id) && M.here < 2 && !(M.move?.t > 2) ? '' : T(s.tip[+thumb]) : knows.has('end') ? '' : T(thumb ? 'Before you land: SLIDE, and you roll' : 'Before you land: hold SHIFT, and you roll');
   };
 
   // ── the clock, the line, the end ──
   let hud = null, said = {}; const ORDER = ['1ST', '2ND', '3RD', '4TH', '5TH', '6TH'];
   function makeHud() {
     hud = document.createElement('div'); hud.id = 'pk';
-    hud.innerHTML = '<div id="pk-top"><b id="pk-time">0.00</b><span id="pk-gap"></span><div id="pk-line"></div></div><div id="pk-score"></div><div id="pk-note"></div><div id="pk-speed"><i></i><span></span></div><div id="pk-count"></div><div id="pk-end" hidden><small></small><b></b><p></p><div><button type="button" class="btn main"></button><button type="button" class="btn"></button></div></div>';
+    hud.innerHTML = '<div id="pk-top"><b id="pk-time">0.00</b><span id="pk-gap"></span><div id="pk-line"></div></div><div id="pk-stage"><small></small><b></b></div><div id="pk-score"></div><div id="pk-note"></div><div id="pk-speed"><i></i><span></span></div><div id="pk-count"></div><div id="pk-end" hidden><small></small><b></b><p></p><div><button type="button" class="btn main"></button><button type="button" class="btn"></button></div></div>';
     document.body.append(hud); const [again, friend] = hud.querySelectorAll('button'); bindTap(again, () => C.again()); bindTap(friend, () => { releasePointer(); C.net.invite(); });
   }
   const say = (id, text, prop = 'textContent') => { if (said[id + prop] === text) return; said[id + prop] = text; const el = hud.querySelector(id); if (el) el[prop] = text; };
@@ -175,15 +160,19 @@
     about.textContent = Object.entries(times).sort((a, b) => a[1] - b[1]).map(([id, t]) => C.net.name(id) + ' ' + t.toFixed(2)).join(' · ') || I18N.t('nobody got there'); if (best !== myId) C.sound?.('lost');
   }
   C.hud = function () {
-    if (!hud) makeHud(); if (!said.on) { said = { on: true }; for (const d of dots.values()) d.remove(); dots.clear(); hud.style.display = ''; document.body.classList.add('parkour'); }
-    const total = line?.length || 1, me = follows(myId, camera.position.x, playerFeetY(), camera.position.z), them = runners(); let place = 0, gap = null;
+    if (!hud) makeHud(); if (!said.on || said.course !== C.course) { said = { on: true, course: C.course }; dots.clear(); hud.querySelector('#pk-line').replaceChildren(...(C.course?.starts || []).slice(1).map(z => { const u = document.createElement('u'); u.style.left = ((C.course.from - z) / metres() * 100).toFixed(1) + '%'; return u; })); hud.style.display = ''; document.body.classList.add('parkour'); }
+    const total = metres(), me = follows(myId, camera.position.z), them = runners(); let place = 0, gap = null;
     for (const o of them) { const g = o.w.at >= me.at ? M.clock - (o.w.when[me.at] ?? M.clock) : (me.when[o.w.at] ?? M.clock) - M.clock; if (o.w.at > me.at || o.w.at === me.at && g > .02) place++; if (gap === null || Math.abs(g) < Math.abs(gap)) gap = g; dot(o.id, o.colour, o.w.at / total); }
     dot(myId, '#ffc21f', me.at / total); say('#pk-time', (M.done ?? M.clock).toFixed(2));
-    say('#pk-gap', M.phase === 'run' && me.at > 8 && gap !== null ? ORDER[place] + '  ' + (gap <= 0 ? '−' : '+') + Math.abs(gap).toFixed(1) + ' s' : ''); say('#pk-gap', M.phase === 'run' && place ? 'behind' : '', 'className');
+    if (M.phase !== 'wait') say('#pk-gap', M.phase === 'run' && me.at > 8 && gap !== null ? ORDER[place] + '  ' + (place ? '+' : '−') + Math.abs(gap).toFixed(1) + ' s' : ''); say('#pk-gap', M.phase === 'wait' ? 'plain' : M.phase === 'run' && place ? 'behind' : '', 'className');
     const k = clamp((M.speed - C.RUN.from) / (C.RUN.best - C.RUN.from), 0, 1); hud.querySelector('#pk-speed i').style.width = (12 + k * 88).toFixed(0) + '%'; say('#pk-speed span', Math.round(Math.max(M.speed, M.move?.v || 0) * 3.6) + ' km/h'); say('#pk-speed', k > .93 ? 'full' : '', 'className');
     const left = Math.ceil(M.wait || 0), N = C.net; say('#pk-count', M.phase === 'wait' ? left <= 3 ? String(left) : '' : M.phase === 'run' && M.clock < .7 ? 'GO!' : ''); score();
-    say('#pk-note', M.phase === 'wait' && N?.on ? N.round ? N.round === 1 ? I18N.t('The first to {n} rounds wins', { n: N.need }) : '' : I18N.t('Waiting for the others…') : C.hint());
-    const end = hud.querySelector('#pk-end'), net = N?.on, over = net ? !!N.card : M.phase === 'over'; if (end.hidden === over) { end.hidden = !over; if (over) { end.children[1].className = ''; end.children[3].hidden = false; if (net) card(end); else { const [again, friend] = end.querySelectorAll('button'); C.result(end); friend.textContent = 'RACE A FRIEND'; again.textContent = isTouchUI() ? 'AGAIN' : 'AGAIN (SPACE)'; } } }
+    say('#pk-note', N?.asked ? '' : M.phase === 'wait' && N?.on ? N.round ? N.round === 1 ? I18N.t('The first to {n} rounds wins', { n: N.need }) : '' : I18N.t('Waiting for the others…') : C.hint());
+    // on every roof: which stage begins here. (Before the start: which level it is, and against whom)
+    const T = I18N.t, i = M.at + 1, row = C.course?.row || [], since = M.clock - (M.at < 0 ? .8 : M.splits.at(-1)), fresh = M.phase === 'run' && since > 0 && since < 2.2;
+    say('#pk-stage b', !fresh ? said['#pk-stage btextContent'] || '' : i < row.length ? T(row[i].name) : T('FINISH')); say('#pk-stage small', !fresh ? said['#pk-stage smalltextContent'] || '' : i < row.length ? i + 1 + ' / ' + row.length : ''); say('#pk-stage', fresh ? 'on' : '', 'className');
+    if (M.phase === 'wait') say('#pk-gap', !N?.on ? T('LEVEL {n}', { n: M.level }) + (C.rival ? ' · ' + C.rival.name + ' ' + C.rival.secs.toFixed(2) : '') : N.round ? T('ROUND {n}', { n: N.round }) : '');
+    const end = hud.querySelector('#pk-end'), net = N?.on, over = net ? !!N.card : M.phase === 'over'; if (end.hidden === over) { end.hidden = !over; if (over) { end.children[1].className = ''; end.children[3].hidden = false; if (net) card(end); else { const [again, friend] = end.querySelectorAll('button'); C.result(end); friend.textContent = T('RACE A FRIEND'); again.textContent = (M.won ? T('LEVEL {n}', { n: M.level + 1 }) : T('AGAIN')) + (isTouchUI() ? '' : T(' (SPACE)')); } } }
   };
   C.hudOff = () => { said = {}; document.body.classList.remove('parkour'); if (hud) { hud.style.display = 'none'; hud.querySelector('#pk-end').hidden = true; } if (other) { scene.remove(other); disposeBody(other); other = null; } for (const m of Object.values(remoteMeshes)) if (m?._pkTag) { m._pkTag.removeFromParent(); m._pkTag = null; } for (const h of hands || []) h.visible = false; if (paper?.parent) { paper.removeFromParent(); paper = null; } };
 })();
