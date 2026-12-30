@@ -244,9 +244,9 @@ function explodeGrenade(g) {
   if (share && hasLineOfSight(pos.x, pos.z, camera.position.x, camera.position.z, pos.y + 0.3, camera.position.y)) applyBotDamageToPlayer('frag', g.ownerId || null, Math.round(getClientWeaponDamage('frag') * share));
 }
 
-function spawnBottleBreak(pos) {            // green glass flung outward, falling and gone in under a second
+function spawnBottleBreak(pos, color = 0x7fd09a) {            // (green) glass flung outward, falling and gone in under a second
   if (window.PVP_BATTLE_SIM?.lowEffects) return;
-  const mat = new THREE.MeshBasicMaterial({ color: 0x7fd09a, transparent: true, opacity: 0.9 });
+  const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 });
   const geo = new THREE.TetrahedronGeometry(0.06), group = new THREE.Group(), bits = [];
   for (let i = 0; i < 14; i++) {
     const bit = new THREE.Mesh(geo, mat), a = i * 2.39996, out = 1.2 + Math.random() * 2.2;
@@ -300,11 +300,11 @@ function explodeSupport(g) {
   if (item.id === 'thermite' || item.id === 'molotov') {
     if (item.id === 'molotov') {
       // A bottle, not a bomb: the glass breaks and the fire spreads. No blast, no blast ball.
-      spawnBottleBreak(pos);
+      const pink = g.skin === 'molotov_neko'; spawnBottleBreak(pos, pink ? 0xfff4fa : undefined);
       playSoundEvent('glass_shatter', { position: pos, volume: 0.9, minGap: 80 });
       playSoundEvent('fire_sizzle', { position: pos, volume: 1.0 });
       // Inside the flames: 10 dmg every 0.2s. Touch them → "on fire" 5/sec for 10s after leaving.
-      spawnBurnZone(pos, item.burnRadius || 3.2, 10, item.burnDur || 5000, { tickMs: 200, molotov: true, igniteDur: 10000, ownerId: g.ownerId, theirs: g.visualOnly });
+      spawnBurnZone(pos, item.burnRadius || 3.2, 10, item.burnDur || 5000, { tickMs: 200, molotov: true, igniteDur: 10000, ownerId: g.ownerId, theirs: g.visualOnly, tint: pink ? 0xff5cb4 : null });
     } else {
       spawnAbilityAOEFX(pos, item.burnRadius || 3.5, 0xff6622);
       spawnBurnZone(pos, item.burnRadius || 3.5, item.burnDps || 8, item.burnDur || 12000, { tickWeapon: 'thermite', ownerId: g.ownerId, theirs: g.visualOnly });
@@ -966,6 +966,7 @@ function updateGrenadeWindup(dt) {
 
 // ── Melee swing animation ──────────────────────────────────────────────────
 const MELEE_REST_POS = new THREE.Vector3(0.10, -0.12, -0.20);
+const MELEE_GUARD = [0.045, -0.075, -0.315, -0.32, 0.20, Math.PI / 4];      // how a blade is held while it deflects: where it is, how it is turned. A model may have a way of its own (_guardPose)
 
 function applyMeleeDeflectPose(model) {
   if (!model) return;
@@ -981,20 +982,17 @@ function applyMeleeDeflectPose(model) {
     model.rotation.set(-.32,.20*side,side*Math.PI/4);
     return;
   }
+  const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);}, own=model._guardPose, G=own||MELEE_GUARD.map((v,i)=>i===0||i>3?v*side:v);
   if(meleeDeflectKick && age<260){
-    const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
     const recovery=age>105,s=recovery?smooth((age-105)/155):smooth(age/45);
     const a=recovery?meleeDeflectKick.target:meleeDeflectKick.from;
-    const b=recovery?[0.045*side,-0.075,-0.315,-0.32,0.20*side,side*Math.PI/4]:meleeDeflectKick.target;
+    const b=recovery?G:meleeDeflectKick.target;
     const pose=a.map((v,i)=>v+(b[i]-v)*s);
     model.position.set(...pose.slice(0,3));model.rotation.set(...pose.slice(3));return;
   }
   meleeDeflectKick=null;
-  model.position.set(0.045 * side, -0.075 - pulse * 0.018, -0.315 - pulse * 0.055);
-  model.rotation.set(
-    -0.32 - pulse * 0.18,
-    0.20 * side,
-    side * (Math.PI / 4 + pulse * 0.35)
-  );
+  model.position.set(G[0], G[1] - pulse * 0.018, G[2] - pulse * 0.055);
+  model.rotation.set(G[3] - pulse * 0.18, G[4], G[5] + side * pulse * 0.35);
+  if (own && meleeAbilityBuff) { const k = smooth((performance.now() - (meleeAbilityBuff.raised ??= performance.now())) / 90); if (k < 1) { model.position.lerp(MELEE_REST_POS, 1 - k); model.rotation.set(model.rotation.x * k, model.rotation.y * k, model.rotation.z * k); } }      // (raised in a moment, not all at once)
 }
 

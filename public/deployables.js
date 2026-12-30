@@ -216,9 +216,10 @@ function lobItem(item, theirs) {
   const how = LOB[item.id], from = theirs ? new THREE.Vector3(theirs.x, theirs.y, theirs.z) : camera.position.clone().add(new THREE.Vector3(.12, -.18, -.30).applyQuaternion(camera.quaternion));
   const dir = theirs ? new THREE.Vector3(theirs.dx, theirs.dy, theirs.dz) : new THREE.Vector3(0, how.up, -1).applyQuaternion(camera.quaternion).normalize();
   if (!theirs && javelinWallDistance(camera.position, from.clone().sub(camera.position).normalize(), .5) < .5) from.copy(camera.position);   // nose to a wall: not from the far side of it
-  const mesh = bright(new THREE.SphereGeometry(item.bulletSize || .10, 8, 6), item.bulletColor || 0xffffff), speed = how.speed || item.bulletSpeed * 1.1;
+  const skin = theirs ? theirs.skin : wornModelSkin('support', item.id)?.id, neko = skin === 'molotov_neko' && window.PVP_NEKO;      // (neko.js: it flies as it is, and burns pink)
+  const mesh = neko ? neko.thrown() : bright(new THREE.SphereGeometry(item.bulletSize || .10, 8, 6), item.bulletColor || 0xffffff), speed = how.speed || item.bulletSpeed * 1.1;
   mesh.position.copy(from); scene.add(mesh);
-  activeGrenades.push({ mesh, id: `${item.id}_${Date.now()}`, isOwn: !theirs, visualOnly: !!theirs, ownerId: theirs ? theirs.ownerId : myId, isSupport: true, itemRef: item,
+  activeGrenades.push({ mesh, id: `${item.id}_${Date.now()}`, isOwn: !theirs, visualOnly: !!theirs, ownerId: theirs ? theirs.ownerId : myId, isSupport: true, itemRef: item, skin,
     velX: dir.x * speed, velY: dir.y * speed, velZ: dir.z * speed, gravMult: how.gravity || 1,
     explodeOnImpact: !how.fuse, maxBounces: how.bounces || 0, bounceCount: 0, explodeAt: how.fuse ? Date.now() + how.fuse : null });
   if (theirs) return;

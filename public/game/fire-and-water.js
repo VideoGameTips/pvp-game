@@ -596,7 +596,7 @@ function spawnBurnZone(pos, radius, dps, durationMs, opts = {}) {
     const x = pos.x + dx, z = pos.z + dz, up = getGroundEyeY(x, z, y + PLAYER_EYE_HEIGHT + .6) - PLAYER_EYE_HEIGHT - y;
     return Math.abs(up) < fireReach(radius) && openLine(pos.x, y + .5, pos.z, x, y + up + .6, z) ? up : null;
   });
-  const ring = opts.acid || !window.PVP_FLAMES ? new THREE.Mesh(ringGeo, ringMat) : window.PVP_FLAMES.ground(radius,opts.color,lies);
+  const ring = opts.acid || !window.PVP_FLAMES ? new THREE.Mesh(ringGeo, ringMat) : window.PVP_FLAMES.ground(radius,opts.color,lies,opts.tint);
   if(!opts.acid){ringGeo.dispose();ringMat.dispose();}
   ring.rotation.x = -Math.PI / 2;
   ring.position.set(pos.x, y + 0.04, pos.z);
@@ -1318,8 +1318,8 @@ function triggerDeflectImpact(pos, opts = {}) {
     const P = DEFLECT_POSES[sector], j = () => (Math.random() - 0.5) * 0.14;
     meleeDeflectKick=katana&&model?._fangDeflect?null:{
       from:model?[model.position.x,model.position.y,model.position.z,model.rotation.x,model.rotation.y,model.rotation.z]
-        :[0.045,-0.075,-0.315,-0.32,0.20,Math.PI/4],
-      target:[P[0] + j(), P[1] + j() * 0.5, P[2], P[3] + j(), P[4] + j(), P[5] + j()],
+        :[...MELEE_GUARD],
+      target:[P[0] + j(), P[1] + j() * 0.5, P[2], P[3] + j(), P[4] + j(), P[5] + j()].map((v, i) => model?._guardPose ? v + model._guardPose[i] - MELEE_GUARD[i] : v),
       sector
     };
     meleeDeflectPulseAt = performance.now();

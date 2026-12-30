@@ -1192,7 +1192,8 @@ function updateMeleeAbility(dt) {
   const now = Date.now(), item = MELEE_ITEMS[selectedMeleeIdx], model = activeSlot === 'melee' && meleeModels[selectedMeleeIdx];
   if (mab.endTime && now > mab.endTime) {
     if (mab.type === 'spin') for (const m of meleeModels) m.rotation.z = 0;
-    if (mab.type === 'deflect' && model) { model.position.copy(MELEE_REST_POS); model.rotation.set(0, 0, 0); }
+    if (mab.type === 'deflect' && model?._guardPose) model._park = { t0: performance.now() - 900, p: model.position.clone().sub(MELEE_REST_POS), r: model.rotation.clone() };      // (it was held across the view: it goes home softly)
+    else if (mab.type === 'deflect' && model) { model.position.copy(MELEE_REST_POS); model.rotation.set(0, 0, 0); }
     meleeAbilityBuff = null;
     updateAbilityHUD();
   } else if (mab.type === 'spin') {

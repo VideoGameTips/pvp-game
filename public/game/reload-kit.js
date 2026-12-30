@@ -953,6 +953,7 @@ function attachEquipmentHands(model, item, support = false, left = false) {     
       second = new THREE.Vector3(center.x - size.x * 0.40, grip.y, grip.z);
     }
     if (model.userData.handsAt) { grip.fromArray(model.userData.handsAt); second = grip.clone().setX(-grip.x); }      // held at both sides, like a game pad
+    if (model.userData.handAt) { grip.fromArray(model.userData.handAt); second = null; }                          // in one hand, there
   } else {
     const grips = {
       bat: [0,0,0.17], sabre: [0,0,0.112], frying_pan: [0,0,0.16],

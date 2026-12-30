@@ -83,7 +83,7 @@
     'FFA Legend {what}': '混战传奇 {what}', 'Daggers': '匕首',
     'The Broken Promise': '破碎的诺言', 'Iron Tempest': '钢铁风暴', 'Blackbox': '黑匣子', 'Zero Recoil': '零后坐力', 'NULLSPACE': '虚空', 'LEVIATHAN': '海怪', 'CROWN OF THORNS': '荆棘王冠', 'Sixth Dimension': '第六维', 'Relic Six': '六发古董',
     'Observatory': '天文台', 'TRIDENT PROTOCOL': '三叉戟协议', 'PARADOX ENGINE': '悖论引擎', 'MEGALODON': '巨齿鲨', 'Stealth Cipher': '隐形密码', 'Stealth Longwatch': '隐形守望', 'Blaster': '激光枪', 'Factory Override': '工厂失控',
-    'Nuke Launcher': '核弹发射器', 'Hacker Launcher': '黑客发射器', 'Water Balloon Launcher': '水球发射器', 'Watermelon Cannon': '西瓜炮', 'Anti-Matter Rifle': '反物质步枪', 'Paradox': '悖论', 'The Iron Express': '钢铁快车', 'Blackout': '暗夜', 'Crimson Protocol': '深红协议', 'Money Gun': '撒钱枪',
+    'Nuke Launcher': '核弹发射器', 'Hacker Launcher': '黑客发射器', 'Water Balloon Launcher': '水球发射器', 'Watermelon Cannon': '西瓜炮', 'Anti-Matter Rifle': '反物质步枪', 'Purr Engine': '呼噜引擎', 'Neko Wing': '猫翼弩', 'Paradox': '悖论', 'The Iron Express': '钢铁快车', 'Blackout': '暗夜', 'Crimson Protocol': '深红协议', 'Money Gun': '撒钱枪',
     'Light 50': '轻型 50', 'Lest We Forget': '永不忘记', 'Hacker Pistol': '黑客手枪', 'Electron': '电子', 'Shatterpoint': '一碰就碎', 'Overclocked': '超频', 'The Iron Judge': '铁面判官', 'Broadside': '侧舷炮', 'Double Trouble': '双倍麻烦',
     'Classic Shorty': '老款短管', 'Orbital Strike': '轨道打击', 'Redline': '红线转速', 'Hacker AK': '黑客 AK', 'Midas Revolver': '点金左轮', 'Frost Pistol': '冰霜手枪', 'Sheriff': '警长', 'Final Notice': '最后通知', 'Crimson Vector': '深红 Vector',
     'Industrial Revolution': '工业革命', 'Sandstorm': '沙尘暴', 'Emoticon AK': '表情 AK', 'Iron Maiden': '铁娘子', '8-Bit SR-X': '像素 SR-X', '8-Bit AK-20': '像素 AK-20', '8-Bit SG-8': '像素 SG-8', '8-Bit Revolver': '像素左轮',
@@ -93,7 +93,7 @@
     'The Glazer': '糖霜左轮', 'Glazed AK': '糖霜 AK', 'Rocket Cruller': '火箭麻花', 'Glazed Uzi': '糖霜 Uzi', 'Powdered Pump': '糖粉喷子', 'Long John SR-X': '长条甜甜圈 SR-X', 'Sprinkle Vector': '彩糖 Vector', 'Glaze Launcher': '糖浆发射器',
     'Sprinkle Spinner': '彩糖转转', 'Creamline MP40': '奶油 MP40', 'Doughboy Shorty': '面团小子短管', 'Apex Pistols': '巅峰双枪', 'Bonebreaker': '碎骨者', 'Glass Fang': '玻璃獠牙', 'Lightsaber': '光剑', 'Refrigerator': '冰箱', 'NOPE': '不行',
     'Guillotine': '铡刀', 'Soul Harvester': '灵魂收割者', 'STOP Sign': '停车牌', 'Event Horizon': '黑洞边缘', 'Iron Jaws': '铁嘴', 'The Foundry': '铸造厂', 'Trash Can Lid': '垃圾桶盖', 'Limitless': '无限', 'Twin Knife': '双刀',
-    'THE HOLLOW KING': '空心之王', 'Trident': '三叉戟', 'Fist': '一只拳头', 'Cat Claws': '猫爪', 'Butterfly Knife': '蝴蝶刀', 'Laser Katana': '激光武士刀', 'Frost Axe': '冰霜斧', 'Hacker Axe': '黑客斧', 'Sakura Katana': '樱花武士刀', 'Tidal Fang': '潮汐之牙',
+    'THE HOLLOW KING': '空心之王', 'Trident': '三叉戟', 'Fist': '一只拳头', 'Cat Claws': '猫爪', 'Ninth Life': '第九条命', 'Hot Paws': '烫爪爪', 'Butterfly Knife': '蝴蝶刀', 'Laser Katana': '激光武士刀', 'Frost Axe': '冰霜斧', 'Hacker Axe': '黑客斧', 'Sakura Katana': '樱花武士刀', 'Tidal Fang': '潮汐之牙',
     'Ring King': '甜甜圈大王', 'Tactical Quack': '战术小鸭', 'Tactical Potato': '战术土豆', 'Band-Aid': '创可贴', 'Spider Mine': '蜘蛛雷', 'Stopwatch': '秒表', 'Hacker Grenade': '黑客手雷', 'MedPad': '医疗平板', 'Laptop': '笔记本电脑',
     'Fishing Rod': '钓鱼竿', 'Emergency Donuts': '急救甜甜圈', 'Spider': '蜘蛛', 'Eclipse Engine': '日食引擎',
   };
