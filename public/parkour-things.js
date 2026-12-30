@@ -34,7 +34,6 @@
     if (kind === 'wall') { box(x0, floor, z0, x1, t - .12, z1, 0xe9e0d2); box(x0 - .02, floor, z0 - .02, x1 + .02, floor + .2, z1 + .02, 0xb9aea0); }
     if (kind === 'air') { box(x0, floor + .1, z0 + .04, x1, t - .12, z1 - .04, 0xd3d8dc); for (let x = x0 + .3; x < x1 - .5; x += 1.45) { box(x, floor + .24, z1 - .05, x + 1.1, t - .3, z1 - .02, 0x4a5364, { skip: 'bn' }); for (let i = 0; i < 4; i++) box(x, floor + .32 + i * .15, z1 - .03, x + 1.1, floor + .36 + i * .15, z1, 0xa5afbb, { skip: 'n' }); } for (let x = x0 + .2; x < x1; x += 2.2) box(x, floor, z0 + .1, x + .16, floor + .12, z1 - .1, 0x2c3447); }
     if (kind === 'plants') { box(x0, floor, z0, x1, t - .14, z1, P.wood); for (let x = x0; x < x1; x += .62) box(x, floor + .02, z1 - .01, x + .03, t - .16, z1 + .012, 0x8d5f3a, { skip: 'bn' }); box(x0 + .24, t - .14, z0 + .24, x1 - .24, t - .05, z1 - .24, 0x4e3b34); const r = K.seeded(91); for (let x = x0 + .45; x < x1 - .3; x += .5) K.ball(x, t - .06, (z0 + z1) / 2 + (r() - .5) * .3, .19 + r() * .07, K.pick(r, [0x5c9a4e, 0x6fae55, 0x4c8748]), .8); }
-    if (kind === 'sun') { box(x0, floor, z0 + .1, x0 + .1, t - .1, z1 - .1, 0x8d97a8); box(x1 - .1, floor, z0 + .1, x1, t - .1, z1 - .1, 0x8d97a8); for (let x = x0 + 3; x < x1 - 1; x += 3) box(x, floor, z0 + .2, x + .1, t - .1, z1 - .2, 0x8d97a8); quad(K.lit, [x0, t - .5, z1 - .02], [x1, t - .5, z1 - .02], [x1, t - .02, z0 + .16], [x0, t - .02, z0 + .16], 0x24407a); quad(K.lit, [x1, t - .55, z1 - .02], [x0, t - .55, z1 - .02], [x0, t - .07, z0 + .1], [x1, t - .07, z0 + .1], 0x8d97a8); for (let x = x0; x <= x1 + .01; x += .75) rod([x, t - .49, z1 - .02], [x, t - .01, z0 + .16], .016, 0xb9cbe6, { sides: 4 }); rod([x0, t - .25, (z0 + z1) / 2 + .07], [x1, t - .25, (z0 + z1) / 2 + .07], .016, 0xb9cbe6, { sides: 4 }); box(x0, t - .62, z1 - .06, x1, t - .46, z1 + .02, P.yellow, { skip: '' }); box(x0 - .02, t - .1, z0 - .02, x1 + .02, t, z0 + .2, P.yellow, { skip: '' }); return; }
     if (kind === 'plants') { box(x0 - .03, t - .14, z0 - .03, x1 + .03, t, z0 + .24, P.yellow, { skip: '' }); box(x0 - .03, t - .14, z1 - .24, x1 + .03, t, z1 + .03, P.yellow, { skip: '' }); for (const x of [x0 - .03, x1 - .21]) box(x, t - .14, z0 + .24, x + .24, t, z1 - .24, P.yellow, { skip: '' }); } else box(x0 - .03, t - .12, z0 - .03, x1 + .03, t, z1 + .03, P.yellow, { skip: '' });
   }
   // something to go under, sliding. along: 'x' (it lies across a way to -z) or 'z'
@@ -66,7 +65,6 @@
   const ART = {
     arrows(g, w, h) { blue(g, w, h); for (let i = 1; i < 6; i++) { fill(g, 'rgba(8,40,95,.30)', i * w / 6 - 2, 0, 4, h); fill(g, 'rgba(255,255,255,.16)', i * w / 6 + 2, 0, 3, h); } },
     logo(g, w, h, way) { blue(g, w, h); g.save(); g.translate(0, h * .19); g.scale(1, .8); arrows(g, w, h, way, Math.max(2, Math.round(w / h * 2)), .92); g.restore(); },
-    cloth(g, w, h) { blue(g, w, h); for (let x = 0; x < w; x += w / 8) { fill(g, 'rgba(8,40,95,.35)', x, 0, 4, h); fill(g, 'rgba(255,255,255,.18)', x + 4, 0, 3, h); for (let y = 14; y < h; y += 62) { g.fillStyle = 'rgba(230,240,255,.8)'; g.beginPath(); g.arc(x + 14, y, 4, 0, 7); g.fill(); } } },
     eraser(g, w, h, way) { blue(g, w, h); arrows(g, w, h, way, 7, .16); g.save(); g.translate(w * .16, h * .53); g.rotate(-.13); fill(g, 'rgba(10,30,70,.3)', -70, -58, 152, 132); fill(g, '#ff9db8', -78, -68, 150, 88); fill(g, '#f7f4ee', -78, 8, 150, 54); fill(g, '#23293a', -34, -34, 13, 20); fill(g, '#23293a', 16, -34, 13, 20); g.strokeStyle = '#23293a'; g.lineWidth = 6; g.beginPath(); g.arc(-3, -10, 13, .2, 2.9); g.stroke(); g.restore(); g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = '900 118px "Arial Black", Arial, sans-serif'; g.fillText('SUPER EASY', w * .28, h * .47, w * .68); g.fillStyle = '#ffd23f'; g.fillText('GAME', w * .28, h * .76, w * .5); },
   };
   // the logo comes a moment later than the wall
@@ -96,11 +94,6 @@
     const lamp = new THREE.MeshBasicMaterial({ color: 0x2f9c57, transparent: true, opacity: .5, depthWrite: false }), across = x1 - x0 > z1 - z0, w = across ? x1 - x0 - .7 : .5, d = across ? .5 : z1 - z0 - .7, m = new THREE.Mesh(new THREE.BoxGeometry(w, .012, d), lamp); m.position.set(across ? (x0 + x1) / 2 : x0 + .5, y + .012, across ? z1 - .5 : (z0 + z1) / 2); m.userData.mapGlow = true; G.add(m);
     const posts = across ? [[x0 + .5, m.position.z], [x1 - .5, m.position.z]] : [[m.position.x, z0 + .5], [m.position.x, z1 - .5]]; const heads = posts.map(([px, pz]) => { mid(px, y, pz, .16, 1.9, .16, P.iron); const q = new THREE.Mesh(new THREE.BoxGeometry(.26, .5, .26), new THREE.MeshBasicMaterial({ color: 0x2f9c57 })); q.position.set(px, y + 2.1, pz); q.userData.mapGlow = true; G.add(q); return q; });
     C.checkpoints.push({ x0, z0, x1, z1, y, yaw, x, z, lamps: [m, ...heads] });
-  }
-  // a bend: black with yellow arrow heads, like beside a road. It stands across your way (side: which way it looks), and the arrows say where you go
-  function bend(x, y, z, side, w, way) {
-    const turn = { s: 0, w: -Math.PI / 2, e: Math.PI / 2, n: Math.PI }[side]; at(x, y, z, turn, () => { for (const s of [-1, 1]) mid(s * w * .36, 0, -.1, .12, 1.9, .12, P.iron); box(-w / 2, .75, -.06, w / 2, 2.05, .02, 0x23293a, { skip: '' }); for (let i = 0, n = Math.round(w / 1.15); i < n; i++) { const cx = (i + .5) * w / n - w / 2, q = (a, b) => [cx + a * way, 1.4 + b, .03], up = [q(-.36, .5), q(0, .5), q(.36, 0), q(0, 0)], low = [q(0, 0), q(.36, 0), q(0, -.5), q(-.36, -.5)]; for (const f of [up, low]) quad(K.lit, ...(way > 0 ? [f[3], f[2], f[1], f[0]] : f), P.yellow); } });
-    const X = side === 's' || side === 'n'; solid(x - (X ? w / 2 : .12), y, z - (X ? .12 : w / 2), x + (X ? w / 2 : .12), y + 2.05, z + (X ? .12 : w / 2), { noVault: true });
   }
   const thing = (what, x, y, z, turn = 0, size = null, ...how) => { T.put(what, x, y, z, turn, ...how); if (size) solid(x - size[0] / 2, y, z - size[2] / 2, x + size[0] / 2, y + size[1], z + size[2] / 2); };
   const word = (text, w, h, corners, paper = '#23293a', ink = '#ffc21f') => sheet(g => { fill(g, paper, 0, 0, 1024, Math.round(1024 * h / w)); g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `italic 900 ${Math.round(1024 * h / w * .86)}px "Arial Black", Arial, sans-serif`; g.fillText(text, 512, 1024 * h / w * .55, 960); }, w, h, 1024, Math.round(1024 * h / w), corners, { shine: .35 });
@@ -160,6 +153,6 @@
     all.over = (x, t, spare = 1.2) => all.cars.some(c => Math.abs(all.x(c.i, t) - x) < long / 2 - spare); return all;
   }
 
-  return { solid, house, over, under, board, bar, wire, spring, steam, checkpoint, bend, thing, word, ball, deck, sweeper, piston, plank, rails, moving };
+  return { solid, house, over, under, board, bar, wire, spring, steam, checkpoint, thing, word, ball, deck, sweeper, piston, plank, rails, moving };
   };
 })();
