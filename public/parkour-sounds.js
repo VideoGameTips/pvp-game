@@ -6,6 +6,8 @@
   const C = window.PVP_PARKOUR, M = C.me, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const rustle = (s, at, level) => { for (let i = 0; i < 4; i++) s.noise(at + i * .045, .10, level * (1 - i * .17), 'bandpass', 1500 + i * 420, .6, .025, 1.1); };
   Object.assign(EVENT_SOUNDS, {
+    pk_step: { db: -33, on: 'step', make: s => { s.noise(0, .085, .7, 'lowpass', 380, 1.1, .0011, 1.6); s.noise(.005, .022, .34, 'bandpass', 2700, .7, .002, 1.5); } },
+    pk_clack: { db: -30, make: s => { for (const at of [0, .096]) s.noise(at, .065, .7, 'lowpass', 150, 1.8, .001, 2.6); s.noise(0, .3, .10, 'bandpass', 900, .8, .05, 1); } },
     pk_hand: { db: -29, on: 'step', make: s => { s.noise(0, .03, .6, 'bandpass', 950, .8, .0005, 1.6); s.noise(.001, .08, .5, 'lowpass', 380, .7, .001, 1.8); s.noise(.035, .15, .09, 'highpass', 2600, .5, .04, 1); } },
     pk_rush: { db: -31, on: 'own', make: s => { s.noise(0, .38, .5, 'bandpass', 316, 1.32, .136, 1.7); s.noise(.15, .5, .37, 'bandpass', 2728, .7, .12, 1); } },
     pk_bar: { db: -29, on: 'step', make: s => { s.noise(0, .16, .45, 'bandpass', 2036, 50, .001, 1.75); s.noise(0, .34, .083, 'bandpass', 4302, 50, .001, 1.5); s.noise(0, .07, .7, 'lowpass', 670, .8, .001, 1.8); } },
@@ -34,18 +36,20 @@
   C.sound = (what, ...how) => { try { SAY[what]?.(...how); } catch (e) { console.warn('[parkour] sound', what, e.message); } };
 
   // ── what goes on for a while ──
-  let strips = null;
+  let strips = null, clack = 0;
   function begin(ctx) {
     const long = ctx.sampleRate * 3 | 0, noise = ctx.createBuffer(1, long, ctx.sampleRate), d = noise.getChannelData(0); for (let i = 0; i < long; i++) d[i] = Math.random() * 2 - 1;
     const strip = (type, hz, q) => { const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); src.buffer = noise; src.loop = true; src.loopStart = 0; f.type = type; f.frequency.value = hz; f.Q.value = q; g.gain.value = 0; src.connect(f).connect(g).connect(ctx.__fx || ctx.destination); src.start(0, Math.random() * 2); return { f, g, src, last: 0 }; };
-    strips = { ctx, air: strip('bandpass', 420, .5), wire: strip('bandpass', 1500, 5), hum: strip('bandpass', 260, 3), train: strip('lowpass', 170, .7), wheels: strip('bandpass', 900, 1.2) };
+    strips = { ctx, air: strip('bandpass', 420, .5), wire: strip('bandpass', 1500, 5), hum: strip('bandpass', 260, 3), train: strip('lowpass', 137, .7) };
   }
   const set = (s, gain, hz) => { const t = strips.ctx.currentTime; if (Math.abs(gain - s.last) > .0004) { s.g.gain.setTargetAtTime(gain, t, .07); s.last = gain; } if (hz) s.f.frequency.setTargetAtTime(hz, t, .09); };
+  // Made ahead of time, one a picture, so that the first pistol shot does not have to wait.
+  const ahead = Object.keys(EVENT_SOUNDS).filter(n => n.startsWith('pk_'));
   C.hear = () => {
-    const ctx = getAudioCtx?.(); if (!ctx || ctx.state !== 'running') return; if (!strips || strips.ctx !== ctx) begin(ctx);
+    const ctx = getAudioCtx?.(); if (!ctx || ctx.state !== 'running') return; if (!strips || strips.ctx !== ctx) begin(ctx); if (ahead.length) { const n = ahead.pop(); cooked(`event ${n} `, s => EVENT_SOUNDS[n].make(s, {}), { v: SOUND_MIX }); }
     const v = Math.hypot(playerVelocity.x, playerVelocity.z), down = slamState ? Math.abs(slamState.vel) : Math.abs(playerYVel), fast = clamp((Math.hypot(v, down * .7) - 6) / 14, 0, 1), on = M.move?.kind === 'wire' ? clamp(M.move.v / 16, .3, 1) : 0, t = performance.now() / 1000;
     set(strips.air, M.phase === 'wait' ? .004 : .006 + .075 * fast ** 1.5, 320 + 900 * fast); set(strips.wire, on * .035 * (1 + .25 * Math.sin(t * 31)), 1050 + 900 * on); set(strips.hum, on * .05, 210 + 160 * on);
-    const R = C.town?.RAIL, near = R ? clamp(1 - Math.hypot(Math.max(0, Math.abs(C.town.train - camera.position.x) - 32), camera.position.z - R.z) / 75, 0, 1) ** 2 : 0; set(strips.train, near * .24); set(strips.wheels, near * .035 * (.6 + .4 * Math.sign(Math.sin(t * 9))));
+    const R = C.town?.RAIL, near = R ? clamp(1 - Math.hypot(Math.max(0, Math.abs(C.town.train - camera.position.x) - 32), camera.position.z - R.z) / 75, 0, 1) ** 2 : 0; set(strips.train, near * .26); if (near > .02 && t > clack) { clack = t + .62; play('pk_clack', near); }      // (over the joints of the rails)
   };
-  C.silence = () => { if (strips) for (const s of [strips.air, strips.wire, strips.hum, strips.train, strips.wheels]) set(s, 0); };
+  C.silence = () => { if (strips) for (const s of [strips.air, strips.wire, strips.hum, strips.train]) set(s, 0); };
 })();

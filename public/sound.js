@@ -410,6 +410,7 @@ function eventRecording(name, volume) {
 }
 function _playSoundEvent(name, opts = {}) {
   if (!getAudioCtx()) return;
+  name = modeRules().sounds?.[name] || name;                    // (a mode may have its own: parkour runs on roofs)
   const E = EVENT_SOUNDS[name] || EVENT_SOUNDS.thud, on = E.on || 'world', place = heardFrom(opts.position, REACH[on] || REACH.world);
   if (!place) return;
   const key = `${name}_${opts.remote ? 'r' : 'l'}`, now = performance.now(), minGap = opts.minGap ?? 80;
