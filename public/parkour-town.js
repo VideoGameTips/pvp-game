@@ -4,7 +4,7 @@
   'use strict';
   const METAL = 0xd3d8dc, GRILL = 0x4a5364, SHADE = 0x2c3447;
   window.PVP_PARKOUR_TOWN = (K, G) => {
-    const { PAINT: C, seeded, pick, lit, glow, quad, box, mid, round, rod, ball, at, outThere, walls, floor, sheet } = K;
+    const { PAINT: C, seeded, pick, lit, glow, quad, box, mid, round, rod, ball, at, outThere, walls } = K;
     const fans = [], cloths = [], steam = [], perches = [], people = [];                                       // what moves: filled in while drawing, set going in moving()
     const shine = { mat: glow };
 

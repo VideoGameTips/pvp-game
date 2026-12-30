@@ -233,5 +233,5 @@
     enter: () => restart(), init() { restart(); }, start() { M.going = true; grantSpawnShield(0); if (mpMatch()) C.net.begin(); else { restart(); C.net?.look(true); } },
     pace, moves, tick, sounds: { footstep: 'pk_step' }, does: () => TELLS[M.move?.kind] || (M.roll > 0 ? 4 : 0), back: () => ({ ms: 400, place: () => backTo(spot()) }), clean() { M.going = false; C.net?.end(); C.hudOff?.(); C.sunDown?.(); C.silence?.(); },
   };
-  Object.assign(C, { RUN, DOES, blows, moves, tick, restart, backTo, free, ahead, go });
+  Object.assign(C, { RUN, DOES, blows, restart, backTo, go });
 })();
