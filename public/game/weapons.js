@@ -986,9 +986,9 @@ const WEAPONS = [
     mag: 25, reserve: 100, damage: 34, fireRate: 1000 / 9, reloadTime: 2200,
     auto: true, pellets: 1, spread: 0.001, adsZoom: 40, bulletSpeed: 152, noReload: false, weight: 0.15,
     recoil: { up: 0.0036, side: 0.0010, climb: 0.034, max: 1.3, recover: 10, adsMult: 0.45 } },
-  // 🌩️ TEMPEST: a machine pistol that sprays. Quicker than the Machine Pistol and quick to reload; it kicks, it scatters and it holds 24.
+  // 🌩️ TEMPEST: a machine pistol that sprays. Quicker than the Machine Pistol and quick to reload; it kicks, it scatters and it holds 24. No falloff: 15 at any distance, if you can land it.
   { id: 'tempest', name: 'Tempest', type: 'Secondary · Machine Pistol', slot: 'secondary',
-    mag: 24, reserve: 120, damage: 17, fireRate: 1000 / 18, reloadTime: 1400,
+    mag: 24, reserve: 120, damage: 15, fireRate: 1000 / 18, reloadTime: 1400,
     auto: true, pellets: 1, spread: 0.024, adsZoom: 52, bulletSpeed: 122, noReload: false, weight: 0.03,
     recoil: { up: 0.0078, side: 0.0050, climb: 0.115, max: 2.8, recover: 7, adsMult: 0.65 } },
   // ── The conventional arsenal (twelve guns off one sheet). Archived 2026-12-04 until their balance is sorted out ──

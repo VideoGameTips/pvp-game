@@ -47,7 +47,7 @@ Object.assign(WEAPON_FALLOFF, {
   vanguard: FALLOFF_AR, sentinel: FALLOFF_MARKSMAN, enforcer: { near: 32, far: 78, min: 0.65 }, warden: FALLOFF_LMG, longbow: FALLOFF_SNIPER,
   spectre: { near: 12, far: 40, min: 0.28 }, outlaw: FALLOFF_POINTBLANK, breach: FALLOFF_POINTBLANK,
   guardian: FALLOFF_SIDEARM, ironclad: FALLOFF_HEAVY_PISTOL, sidewinder: FALLOFF_SIDEARM, phantom: FALLOFF_SIDEARM,
-  raptor: { near: 10, far: 34, min: 0.22 }, bulldog: { near: 34, far: 80, min: 0.72 }, tempest: FALLOFF_MACHINEPISTOL,
+  raptor: { near: 10, far: 34, min: 0.22 }, bulldog: { near: 34, far: 80, min: 0.72 }, tempest: FALLOFF_NONE,
   machine_pistol: FALLOFF_MACHINEPISTOL, asmg9: FALLOFF_MACHINEPISTOL, glock18: FALLOFF_MACHINEPISTOL, machine_revolver: FALLOFF_MACHINEPISTOL,
   rpd: FALLOFF_LMG, mg42: FALLOFF_LMG, chain_gun: FALLOFF_LMG, gau19: FALLOFF_LMG, mk44: FALLOFF_LMG,
   minigun: FALLOFF_MINIGUN, m134: FALLOFF_MINIGUN,
