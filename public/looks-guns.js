@@ -3689,6 +3689,21 @@ function lpProp() {
   const end = (y = -0.12, z = -0.20, x = 0.10) => { g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; }); g._handDetailed = true; g._greebled = true; g.position.set(x, y, z); return g; };
   return { ...kit, can, gem, paint, glow, end };
 }
+// 💉 the Sewerum: a glass vial of green in a steel frame, with a plunger (a utility)
+function buildSewerum() {
+  const {g,M,can,box,glow,end}=lpProp(),lie=Math.PI/2;
+  const glass=new THREE.MeshStandardMaterial({color:0xc7f4d1,transparent:true,opacity:.32,roughness:.18,metalness:.1});
+  can(glass,.014,.014,.105,0,0,.010,lie);
+  g._liquid=can(glow(0x56e68b),.009,.009,.100,0,0,.010,lie);
+  for(const z of [-.046,.065])can(M.dark,.017,.017,.012,0,0,z,lie);
+  for(const x of [-.014,.014])box(M.steel,.004,.010,.103,x,0,.010);
+  can(M.steel,.003,.001,.027,0,0,-.065,lie);
+  g._plunger=can(M.dark,.012,.012,.012,0,0,.083,lie);g._plunger._z0=.083;
+  g._rod=can(M.steel,.003,.003,.035,0,0,.103,lie);g._rod._z0=.103;
+  box(M.grey,.044,.006,.010,0,0,.119);
+  for(let i=0;i<5;i++)box(M.dark,.008,.001,.002,0,.014,.045-i*.018);
+  return end();
+}
 // a hand grenade's fuse head, lever and pin ring (the ring is `_pin`)
 function lpFuse(k, y) { const { g, M, can, box } = k; can(M.grey, 0.014, 0.017, 0.018, 0, y + 0.009, 0); can(M.dark, 0.008, 0.008, 0.012, 0, y + 0.022, 0); box(M.steel, 0.010, 0.006, 0.040, 0.016, y + 0.016, 0, 0, Math.PI / 2, 0); box(M.steel, 0.006, 0.070, 0.012, 0.037, y - 0.016, 0, 0, 0, 0.16);
   const pin = gpMesh(g, new THREE.TorusGeometry(0.011, 0.0026, 4, 8), M.brass, -0.022, y + 0.020); g._pin = pin; }

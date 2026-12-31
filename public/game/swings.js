@@ -216,7 +216,7 @@ const SUPPORT_INSPECT_KIND = {
   taser_grenade: 'toss', ink_bomb: 'toss', acid_grenade: 'toss', molotov: 'toss', thermite: 'toss', dynamite: 'toss',
   sticky_charge: 'toss', black_hole_seed: 'toss', moon_mine: 'toss', glitch_cube: 'toss', rubber_duck: 'toss',
   bee_jar: 'toss', blink_pearl: 'toss', confetti_cannon: 'toss', firecracker: 'toss', firecrackers: 'toss',
-  medkit: 'open', stim: 'open', adrenaline: 'open', vampire_syringe: 'open', berserker_serum: 'open', hamburger: 'open',
+  medkit: 'open', stim: 'open', sewerum: 'open', adrenaline: 'open', vampire_syringe: 'open', berserker_serum: 'open', hamburger: 'open',
   nano_shield: 'open', healing_pulse: 'open', cloak: 'open', heal_gun: 'open',
 };
 function itemInspectKind(slot, item) {
@@ -456,7 +456,7 @@ const USE_TRACKS = {
   flick: { ms: 380, lift: [.10, .92], keys: [_U(.30, [.03, .06, .08], [.5, 0, .4]), _U(.50, [-.02, -.04, -.20], [-.5, .1, -.4]), _U(.72, [0, 0, -.04], [-.1, 0, -.1])], beats: [[.50, 'whoosh']] },
 };
 const SUPPORT_USE_KIND = {
-  medkit: 'open', stim: 'inject', vampire_syringe: 'inject', adrenaline: 'injectX', berserker_serum: 'injectX',
+  medkit: 'open', stim: 'inject', sewerum: 'inject', vampire_syringe: 'inject', adrenaline: 'injectX', berserker_serum: 'injectX',
   smoke: 'pin', molotov: 'pin', acid_grenade: 'pin', emp_grenade: 'pin', flashbang_basic: 'pin', stun_grenade: 'pin', taser_grenade: 'pin', ink_bomb: 'pin', thermite: 'pin', dynamite: 'pin', sticky_charge: 'pin', air_grenade: 'pin',
   blink_pearl: 'toss', moon_mine: 'toss', black_hole_seed: 'toss', rubber_duck: 'toss', glitch_cube: 'toss', bee_jar: 'toss', firecracker: 'toss', firecrackers: 'toss', satchel: 'toss', teleport_beacon: 'toss', warp_beacon: 'toss', bounce_pad:'plant',
   confetti_cannon: 'pop', air_blaster: 'pop', grapple_hook: 'pop', freeze_ray: 'kick',

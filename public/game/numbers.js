@@ -513,6 +513,8 @@ const SUPPORT_ITEMS = [
   // (`last`, within `lastRadius`). firecracker.js. (launchVel, burn…: what the battle simulator makes of them)
   { id: 'firecracker', name: 'Firecracker', type: 'One Big Bang · Throws Them Up', uses: 3, damage: 75, cooldown: 900, bulletSpeed: 20, bulletColor: 0xd8261a, bulletSize: 0.12, radius: 5.5, launchVel: 11 },
   { id: 'firecrackers', name: 'Firecrackers', type: '36 Bangs · Makes Them Jump', uses: 3, damage: 5, cooldown: 900, bulletSpeed: 20, bulletColor: 0xd8261a, bulletSize: 0.1, radius: 3, bangs: 36, last: 40, lastRadius: 4, burnDps: 40, burnDur: 3000, burnRadius: 3 },
+  // A shot of green: a shield that comes back. 200 for three seconds, three doses, eight seconds apart (public/sewerum-rules.js; the server has the same rules).
+  { id: 'sewerum', name: 'Sewerum', type: 'Regenerating Shield', uses: 3, cooldown: 8000, shieldHp: 200, shieldDur: 3000, shieldRegen: 100, playerOnly: true },
 ];
 const ARCHIVED_ITEM_IDS = new Set([...WEAPONS, ...MELEE_ITEMS, ...SUPPORT_ITEMS].filter(x => x.archived).map(x => x.id));
 
@@ -650,7 +652,7 @@ const BOT_MOVE_INTERVAL = 0.033; // send position updates every 33ms (30 Hz, lik
 // ── 🛒 Shop: weapon cost table (mirrors server.js WEAPON_COSTS) ────────────
 // Admin items are NOT priced — they're claimed via promo codes only.
 const WEAPON_COSTS = {
-  bear_trap:320,
+  bear_trap:320, sewerum:450,
   vanguard:320, sentinel:540, enforcer:480, warden:650, longbow:950, spectre:420, outlaw:580, breach:380, guardian:85, ironclad:550, sidewinder:240, phantom:180,
   raptor:380, bulldog:300, tempest:220,
   asmg9:320,

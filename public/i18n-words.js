@@ -1,5 +1,6 @@
 // The Chinese words of the game: buttons, titles, short lines. (Long sentences: i18n-texts.js. Names of weapons, gear, skins and maps: i18n-names.js.)
 I18N.add({
+  'DOSES': '剂数', 'READY IN {n}s': '{n}秒后就绪', 'Not ready': '还没好', 'WAIT': '等待', 'Regenerating Shield': '再生护盾',
   'Domain tools': '领域工具', 'Prop type': '道具类型', 'Oil barrel': '油桶', 'Place props': '放置道具', 'Remove prop': '移除道具', 'Rotate prop': '旋转道具', 'Dummy type': '木偶类型', 'Red dummy': '红色木偶', 'White dummy': '白色木偶', '∞ DPS dummy': '∞ DPS 木偶', 'Dummy health': '木偶生命值', 'Test weapons': '测试武器', 'Remove dummy': '移除木偶', 'Rotate dummy': '旋转木偶', 'Undo edit': '撤销编辑', 'Snap': '网格吸附', 'Return to lobby': '返回大厅', 'Clear': '清空', 'Loadout': '装备', 'Restock': '补弹', 'DOMAIN': '领域',
   'CHARGING STAR': '恒星充能中', 'STAR READY': '恒星已就绪', 'SEWERUM': '下水道血清',
   // did you know (game.js FUN_FACTS)

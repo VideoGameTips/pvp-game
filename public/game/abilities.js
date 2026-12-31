@@ -82,6 +82,7 @@ function clearPlayerStatusEffects() {
   playerFrostSlow = 100; playerChillUntil = 0;
   playerRootedUntil = 0; thornRootedUntil=0; freeMe(true);
   adrenalineUntil = 0; nanoShieldUntil = 0;
+  if (players[myId]?._sewerum) { players[myId]._sewerum.shield = 0; players[myId]._sewerum.until = 0; }
   try { playerFireUntil = 0; _playerDot = null; playerWetUntil = 0; _flameFuel = FLAME_JET.fuelMs; } catch (e) {}   // declared further down the file
   try { cancelMedkitHeal(); } catch (e) {}
 }

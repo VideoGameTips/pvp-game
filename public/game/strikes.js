@@ -881,6 +881,7 @@ function trySupport() {
   if (item.id === 'satchel' && !unlimited && activeSatchels.filter(s => s.ownerId === myId).length >= item.uses) return;
   if (item.id === 'medkit' && medkitHealChannel) return;
   const now = Date.now();
+  if (item.id === 'sewerum') { window.PVP_SEWERUM_UI?.use(item, unlimited); return; }      // (its own doses and wait: sewerum-system.js; the server says yes)
   if (item.recharge ? now < (supportRechargeUntil[item.id] || 0) : now - lastSupport < item.cooldown) return;
 
   // The press starts the fuse; the release throws with whatever time remains.

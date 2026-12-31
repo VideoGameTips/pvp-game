@@ -1031,6 +1031,7 @@ function resetRangeAmmo() {
 }
 function resetCombatResources() {
   wallKickUsed = false;
+  window.PVP_SEWERUM?.reset(players[myId]); window.PVP_SEWERUM_UI?.reset();
   resetFragWindup();
   if(match)match.liveKitUses=null;
   window.PVP_TETHER_WEAPONS?.clear(true);

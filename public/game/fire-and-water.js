@@ -979,10 +979,11 @@ let playerFireUntil = 0;
 let _lastFireTick = 0;
 let environmentDamageSeq = 0, environmentDamageAck = 0;
 const pendingEnvironmentDamage = [];
-function reportEnvironmentDamage(amount, source) {
+function reportEnvironmentDamage(amount, source, predictedLoss = amount) {      // (amount: all of it, shield and all; predictedLoss: what my health lost of it)
   if (!(amount > 0) || !Number.isFinite(amount)) return;
+  amount = Math.min(amount, matchMaxHp() + (window.PVP_SEWERUM?.capacity || 0));
   const seq = ++environmentDamageSeq;
-  pendingEnvironmentDamage.push({ seq, amount });
+  pendingEnvironmentDamage.push({ seq, amount: predictedLoss });
   socket.emit('environmentDamage', { seq, amount, source: String(source || 'hazard').slice(0,64),
     matchId: currentRoom || players[myId]?.matchId });
 }
@@ -990,9 +991,10 @@ function applyEnvironmentDamage(amount, source) {
   const me = players[myId];
   if (!me || !Number.isFinite(amount) || amount <= 0) return 0;
   const before = me.hp;
-  me.hp = Math.max(0, before-amount);
+  if (window.PVP_SEWERUM) window.PVP_SEWERUM.damage(me, amount);      // (a Sewerum shield takes it first)
+  else me.hp = Math.max(0, before-amount);
   const lost = before-me.hp;
-  if (lost > 0) { cancelMedkitHeal('interrupted by damage'); reportEnvironmentDamage(lost, source); }
+  if (amount > 0) { cancelMedkitHeal('interrupted by damage'); reportEnvironmentDamage(amount, source, lost); }
   return lost;
 }
 function reconcileEnvironmentHealth(data, currentHp) {

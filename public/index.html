@@ -65,12 +65,25 @@
       border-radius: 7px; transition: width 0.2s;
     }
     #health-num { font-size: 18px; font-weight: bold; margin-top: 4px; }
-    #sewerum-status { position:fixed; bottom:86px; left:30px; width:220px; max-width:calc(100vw - 32px); color:#9bf2bf; font-size:11px; }
-    body.touch-ui #sewerum-status { bottom:142px; left:16px; width:120px; }
+    /* 💉 Sewerum: under the health bar, same width as it. Mint on a dark track; the three pips are the doses left; a thin line fills while the next one is not ready. */
+    #sewerum-status { margin-top:6px; width:200px; max-width:calc(100vw - 32px); color:#9bf2bf; font-size:11px; letter-spacing:.5px; transition:opacity .2s; }
     #sewerum-status[hidden] { display:none; }
-    #sewerum-status .sewerum-label { display:flex; justify-content:space-between; gap:8px; }
-    #sewerum-track { height:4px; margin-top:4px; background:#172d24; }
-    #sewerum-fill { height:100%; width:0; background:#67e6a0; box-shadow:0 0 7px #67e6a055; }
+    #sewerum-status .sewerum-label { display:flex; align-items:center; gap:6px; font-weight:bold; }
+    #sewerum-status .sewerum-name { color:#7fbf9c; font-weight:normal; letter-spacing:1px; }
+    #sewerum-pips { display:flex; gap:3px; margin-left:auto; }
+    .sewerum-pip { width:9px; height:9px; border-radius:50%; background:#67e6a0; box-shadow:0 0 5px #67e6a066; transition:background .2s, box-shadow .2s; }
+    .sewerum-pip.spent { background:#233a30; box-shadow:none; }
+    #sewerum-time { min-width:30px; text-align:right; color:#c9f7dc; }
+    #sewerum-track { position:relative; height:7px; margin-top:4px; background:#14261d; border-radius:4px; overflow:hidden; }
+    #sewerum-fill { position:absolute; inset:0 auto 0 0; width:0; background:linear-gradient(90deg,#3fcf86,#8ff5bd); box-shadow:0 0 8px #67e6a088; border-radius:4px; transition:width .12s linear; }
+    #sewerum-wait { position:absolute; left:0; bottom:0; height:2px; width:0; background:#67e6a0aa; }
+    #sewerum-status.on #sewerum-value { text-shadow:0 0 8px #67e6a0aa; }
+    #sewerum-status.ending #sewerum-fill, #sewerum-status.ending #sewerum-time { animation:sewerum-blink .35s steps(2) infinite; }
+    #sewerum-status.hit #sewerum-fill { animation:sewerum-hit .22s ease-out; }
+    @keyframes sewerum-blink { 50% { opacity:.35; } }
+    @keyframes sewerum-hit { 0% { filter:brightness(2.2); } 100% { filter:none; } }
+    #health-bar.shielded #health-track { box-shadow:0 0 0 2px #67e6a0aa, 0 0 10px #67e6a055; }
+    body.touch-ui #sewerum-status { width:120px; }
 
     #ammo {
       position: absolute; bottom: 30px; right: 30px; text-align: right;
@@ -787,10 +800,14 @@
     <div id="dmg-edge"></div>
     <div id="suppression-edge" aria-hidden="true"></div>
 
-    <div id="sewerum-status" hidden><div class="sewerum-label"><span id="sewerum-value">SEWERUM</span><span id="sewerum-time"></span></div><div id="sewerum-track"><div id="sewerum-fill"></div></div></div>
     <div id="health-bar">
       <div id="health-label">HEALTH</div>
       <div id="health-track"><div id="health-fill"></div></div>
+      <div id="sewerum-status" hidden>
+        <div class="sewerum-label"><span class="sewerum-name">SEWERUM</span><span id="sewerum-value">READY</span><span id="sewerum-time"></span>
+          <span id="sewerum-pips" aria-hidden="true"><i class="sewerum-pip"></i><i class="sewerum-pip"></i><i class="sewerum-pip"></i></span></div>
+        <div id="sewerum-track"><div id="sewerum-fill"></div><div id="sewerum-wait"></div></div>
+      </div>
       <div id="health-num">100</div>
     </div>
 
@@ -1061,6 +1078,7 @@
   <script src="supernova-rules.js?v=1"></script>
   <script src="game.js?v=ce9d8408b835"></script>
   <script src="supernova-system.js?v=1"></script>
+  <script src="sewerum-system.js?v=1"></script>
   <script src="domain.js?v=1"></script>   <!-- the Domain: an admin's sandbox (;domain) -->
   <script src="bot-squad.js"></script>  <!-- who the bots are: names, clothes, places, the start of a match -->
   <script src="bot-ways.js"></script>   <!-- where bots walk: round walls, up stairs, behind cover, to look for somebody -->

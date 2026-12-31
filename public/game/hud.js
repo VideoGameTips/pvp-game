@@ -667,9 +667,11 @@ function applyBotDamageToPlayer(weaponId, botId, damageOverride, reflectedDamage
   if (!me || !dmg) { console.warn('[damage] no me or dmg', me, dmg); return; }
   if ((botId || selfInflicted) && window.PVP_AIRDROP?.absorb(dmg)) { if (botId) showDamageDirection(botId); return; }      // (armour out of an airdrop: the server hears nothing of this hit)
   const oldHp = me.hp;
-  me.hp = Math.max(0, me.hp - dmg);
-  if (!botId) reportEnvironmentDamage(oldHp-me.hp, weaponId);
-  else if (!_botHitTold) reportEnvironmentDamage(Math.min(oldHp - me.hp, oldHp - 1), weaponId);      // (a blast, a mine, a boss: the server hears of it too, or the next medkit gives it all back; who killed you is told below)
+  if (window.PVP_SEWERUM) window.PVP_SEWERUM.damage(me, dmg);      // (a Sewerum shield takes it first)
+  else me.hp = Math.max(0, me.hp - dmg);
+  const lost = oldHp - me.hp, shielded = dmg - lost;
+  if (!botId) reportEnvironmentDamage(dmg, weaponId, lost);
+  else if (!_botHitTold) reportEnvironmentDamage(Math.min(lost, oldHp - 1) + shielded, weaponId, Math.min(lost, oldHp - 1));      // (a blast, a mine, a boss: the server hears of it too, or the next medkit gives it all back; who killed you is told below)
   if (selfInflicted) cancelMedkitHeal('interrupted by damage');
   console.log(`[damage] bot hit: ${weaponId}(${dmg}dmg) ${oldHp}→${me.hp}`);
   updateHealthHUD(me.hp);
