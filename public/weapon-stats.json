@@ -378,20 +378,20 @@
    "falloff": {
     "nearM": 11,
     "farM": 36,
-    "minPct": 50
+    "minPct": 10
    },
    "damageByRange": [
     10,
     10,
-    8,
-    6,
-    5,
-    5,
-    5,
-    5,
-    5,
-    5,
-    5
+    7,
+    3,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
    ],
    "shotsToKill": {
     "body": 30,
