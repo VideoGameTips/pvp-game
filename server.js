@@ -2672,7 +2672,7 @@ function tryPairPvpQueue(mode) {
 // Weapon damage table (must match client WEAPONS array)
 // Headshot multipliers, mirroring headshotMult in WEAPONS[] (CLAUDE.md gotcha
 // #4). Anything not listed is the x2 every weapon has always had.
-const WEAPON_HS_MULT = { supernova: 1, m4a1_arena: 1, flamethrower: 1, fission_disc: 1, riftmaker: 1.5, resonator: 1, afterimage: 1.5, mmg: 1.5, paintball: 1, mosquito: 1.25, volt_arc: 1, corkscrew: 1, thorncaster: 1, m12: 1, energy_rifle: 1, gravity_cannon: 1, frost_blaster: 1, rad_pulse:1, ak20: 2.333, flechette: 4, storm_bloom: 1, javelin_launcher: 1 };
+const WEAPON_HS_MULT = { supernova: 1, mortar_rifle: 1, m4a1_arena: 1, flamethrower: 1, fission_disc: 1, riftmaker: 1.5, resonator: 1, afterimage: 1.5, mmg: 1.5, paintball: 1, mosquito: 1.25, volt_arc: 1, corkscrew: 1, thorncaster: 1, m12: 1, energy_rifle: 1, gravity_cannon: 1, frost_blaster: 1, rad_pulse:1, ak20: 2.333, flechette: 4, storm_bloom: 1, javelin_launcher: 1 };
 const WEAPON_DAMAGE = {
   flashbang_basic:0,
   bear_trap:35,
@@ -2741,7 +2741,7 @@ event_horizon: 75,
   // 🚀 Rocket launchers + area splash
   rpg: 180, bazooka: 140, rpg_splash: 70, bazooka_splash: 85, javelin_launcher_splash: 70,
   // 💣 launcher area splash — mirrors the client table (60% of the direct hit)
-  grenade_launcher_splash: 75, gravity_launcher_splash: 45, potato_cannon_splash: 36, mortar_rifle_splash: 72, firework_launcher_splash: 30, shockwave_launcher_splash: 29, storm_cannon_splash: 42, pinball_launcher_splash: 36, nebula_mortar_splash: 66,
+  grenade_launcher_splash: 75, gravity_launcher_splash: 45, potato_cannon_splash: 36, mortar_rifle_splash: 60, firework_launcher_splash: 30, shockwave_launcher_splash: 29, storm_cannon_splash: 42, pinball_launcher_splash: 36, nebula_mortar_splash: 66,
   // 🪖 M4A1
   m4a1_arena: 50,
 
@@ -2767,7 +2767,7 @@ event_horizon: 75,
   // ── NEW PRIMARIES ──────────────────────────────────────────────────────
     m1_garand: 117, plasma_carbine: 18, arc_rifle: 22,
   gravity_launcher: 75, potato_cannon: 60, sticker_blaster: 8,
-  harpoon_gun: 95, mortar_rifle: 85, phase_rifle: 22, phase_rifle_ph: 22, chrono_pistol: 34, swap_gun: 0, twin_burst: 48,
+  harpoon_gun: 95, mortar_rifle: 270, phase_rifle: 22, phase_rifle_ph: 22, chrono_pistol: 34, swap_gun: 0, twin_burst: 48,
   arc_torrent: 5, firework_launcher: 50, switchblade_gun: 50, switchblade_charged: 100,
   jeep_gun: 22, chernobyl_gas: 1,
   // 3rd-batch primaries
@@ -2809,7 +2809,7 @@ event_horizon: 75,
   // NEW ABILITY SHOTS
   m1_garand_ab: 150, plasma_storm: 35, arc_overload: 70,
   singularity: 90, rotten_potato: 40, sticker_bomb: 35,
-  chain_pull: 60, airburst: 95, toxin_dart: 30, blind_flash: 0,
+  chain_pull: 60, airburst: 60, toxin_dart: 30, blind_flash: 0,
   // NEW SUPPORTS
   tripwire: 60, magnet_mine: 40,
 };

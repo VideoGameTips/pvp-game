@@ -37,7 +37,7 @@ I18N.add({
   "Throw sticker · 1 s immobilize · 35 dmg": "扔贴纸 · 定住 1 秒 · 35 伤害",
   "Heavy Projectile": "重型弹丸",
   "Indirect Explosive": "曲射爆炸",
-  "Shell explodes above target · 5 m AOE · 95 dmg": "炮弹在目标头顶炸开 · 范围 5 米 · 95 伤害",
+  "Shell explodes above target · 8 m AOE · 60 dmg": "炮弹在目标头顶炸开 · 范围 8 米 · 60 伤害",
   "5 m AOE shock · 80 dmg · 3 s disable": "5 米范围电击 · 80 伤害 · 瘫痪 3 秒",
   "Fire 5 fireworks in a spread": "散开打出 5 发烟花",
   "Instantly reset to charged form": "马上回到充满电的样子",

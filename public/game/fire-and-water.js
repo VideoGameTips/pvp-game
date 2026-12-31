@@ -797,7 +797,7 @@ function getBotTarget(bot) {
 // little, up to a cap, for as long as the fuel lasts (about two seconds of fire in the air; the ground refills it).
 // It has to be the flames reaching the floor, so the steeper you aim the higher you can hover.
 let playerWetUntil = 0;
-function applyFlameAirImpulse(velocity,bot=null,sourceId=null) {
+function applyFlameAirImpulse(velocity,bot=null,sourceId=null,resetFall=false) {      // resetFall: it was fired at the ground: whatever you were falling at is gone, the push starts from nothing
   if(bot){
     bot.kbVX=(bot.kbVX||0)+velocity.x;bot.kbVZ=(bot.kbVZ||0)+velocity.z;
     bot.yVel=THREE.MathUtils.clamp((bot.yVel||0)+velocity.y,-30,24);
@@ -809,7 +809,8 @@ function applyFlameAirImpulse(velocity,bot=null,sourceId=null) {
   _extVel.x+=velocity.x;_extVel.z+=velocity.z;
   const speed=Math.hypot(_extVel.x,_extVel.z);
   if(speed>42){_extVel.x*=42/speed;_extVel.z*=42/speed;}
-  const rise=THREE.MathUtils.clamp((slamState?.vel??playerYVel??0)+velocity.y,-30,24);
+  const had=slamState?.vel??playerYVel??0;
+  const rise=THREE.MathUtils.clamp((resetFall?Math.max(0,had):had)+velocity.y,-30,24);
   slamState={vel:rise,type:rise>0?'jump':'fall'};playerYVel=0;
   window._slideUntil=0;window._blastCarry=true;window._blastCarryGround=0;
   if(sourceId){window._lastAirBlastBy=sourceId;clearTimeout(window._lastAirBlastTimer);
@@ -818,7 +819,10 @@ function applyFlameAirImpulse(velocity,bot=null,sourceId=null) {
 function flameAirBlast(ab=WEAPONS.find(w=>w.id==='flamethrower').ability) {
   if(isDead||pilotedVehicle)return false;
   const forward=camera.getWorldDirection(new THREE.Vector3()).normalize(),origin=camera.position.clone();
-  applyFlameAirImpulse(forward.clone().multiplyScalar(-ab.impulse));
+  // Fired DOWN at a floor that is within reach (not straight ahead, not up): your fall is cancelled first, so the blast always lifts you, however fast you were dropping (like a jump that always works).
+  const floorY=getGroundEyeY()-PLAYER_EYE_HEIGHT,toFloor=forward.y<-.35?(camera.position.y-floorY)/-forward.y:Infinity;
+  const groundShot=toFloor<=(ab.range||9)+2;
+  applyFlameAirImpulse(forward.clone().multiplyScalar(-ab.impulse),null,null,groundShot);
   const targets=[];
   for(const [id,mesh] of Object.entries(remoteMeshes)){
     const p=players[id];

@@ -302,11 +302,11 @@ const WEAPONS = [
   },
   {
     id: 'mortar_rifle', name: 'Mortar Rifle', type: 'Indirect Explosive', slot: 'primary',
-    mag: 3, reserve: 12, damage: 85, fireRate: 1200, reloadTime: 2800,
+    mag: 3, reserve: 12, damage: 270, headshotMult: 1, fireRate: 1200, reloadTime: 2800,
     auto: false, pellets: 1, spread: 0.006, adsZoom: 48, bulletSpeed: 60, noReload: false,
-    bulletColor: 0x445533, bulletSize: 0.13,
-    arcShot: true, // gravity-affected trajectory
-    ability: { name: 'Airburst', cd: 14000, desc: 'Shell explodes above target · 5 m AOE · 95 dmg', type: 'aoe', radius: 5, damage: 95, color: 0xffaa55, weaponAbId: 'airburst' },
+    bulletColor: 0x445533, bulletSize: 0.13, splashRadius: 8, splashDamage: 60,
+    arcShot: true, // gravity-affected trajectory. A shell that lands ON somebody is 270 (no headshot bonus); the blast round it is 60 within 8 m
+    ability: { name: 'Airburst', cd: 14000, desc: 'Shell explodes above target · 8 m AOE · 60 dmg', type: 'aoe', radius: 8, damage: 60, color: 0xffaa55, weaponAbId: 'airburst' },
   },
   {
     id: 'arc_torrent', archived: true, name: 'Arc Torrent', type: 'Beam', slot: 'primary',

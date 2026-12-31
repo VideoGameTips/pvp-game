@@ -8,7 +8,7 @@
 //   lumps       n burning lumps fly out of it, come down in a ring `far` [from, to] metres away and go off there once more: r, and share, of what the heart costs
 const BLAST_SHAPES = {
   frag:             { r: 7, full: 2.5, rim: .45, up: 1.35, down: 3, push: 4 },                            // flat and wide: jump, and it goes away under you
-  mortar_rifle:     { r: 3.6, full: 1.4, rim: .6, up: 10, down: 2.5, lift: 11 },                          // narrow, and ten metres high
+  mortar_rifle:     { r: 8, full: 2.4, rim: .5, up: 10, down: 2.5, lift: 11 },                            // wide now (8 m, 60 at its heart), and ten metres high
   grenade_launcher: { r: 4.4, full: 2, rim: .6, push: 5, lumps: { n: 8, far: [5.2, 7], r: 1.6, share: .4 } },
   rpg:              { r: 5, full: 5, rim: 1 },                                                            // (as it always was)
   javelin_launcher: { r: 5, full: 5, rim: 1 },

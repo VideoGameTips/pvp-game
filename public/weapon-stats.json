@@ -1316,15 +1316,15 @@
    "archived": false,
    "price": 0,
    "tier": "normal",
-   "damage": 0,
+   "damage": 85,
    "pellets": 1,
    "headshotMult": 2,
-   "headDamage": 0,
-   "damagePerShot": 0,
+   "headDamage": 170,
+   "damagePerShot": 85,
    "fireRateMs": 200,
    "shotsPerSec": 5,
    "auto": false,
-   "dps": 0,
+   "dps": 425,
    "magazine": 1,
    "reserve": 6,
    "reloadSec": 2.5,
@@ -1339,36 +1339,36 @@
     "minPct": 100
    },
    "damageByRange": [
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
+    85,
+    85,
+    85,
+    85,
+    85,
+    85,
+    85,
+    85,
+    85,
+    85,
+    85
    ],
    "shotsToKill": {
-    "body": null,
-    "head": null
+    "body": 4,
+    "head": 2
    },
-   "ttkBodySec": null,
+   "ttkBodySec": 0.6,
    "scatterDeg": 0,
    "bloom": null,
    "recoil": {
-    "kickPerShotDeg": 0.238,
-    "sideKickDeg": 0.145,
-    "climbPerShotPct": 7,
-    "climbMaxX": 1.413,
-    "steadyKickDeg": 0.336,
-    "shotsToMaxClimb": 6,
+    "kickPerShotDeg": 0.502,
+    "sideKickDeg": 0.288,
+    "climbPerShotPct": 10,
+    "climbMaxX": 1.598,
+    "steadyKickDeg": 0.802,
+    "shotsToMaxClimb": 7,
     "recoverPerSec": 9.5,
     "adsKickPct": 13
    },
-   "screenKick": 0.45,
+   "screenKick": 1.768,
    "ability": {
     "name": "Signal Flare",
     "desc": "Reveal all enemies 4 s + AOE 50 dmg"
@@ -2258,15 +2258,15 @@
    "archived": false,
    "price": 9500,
    "tier": "prime",
-   "damage": 85,
+   "damage": 270,
    "pellets": 1,
-   "headshotMult": 2,
-   "headDamage": 170,
-   "damagePerShot": 85,
+   "headshotMult": 1,
+   "headDamage": 270,
+   "damagePerShot": 270,
    "fireRateMs": 1200,
    "shotsPerSec": 0.833,
    "auto": false,
-   "dps": 70.833,
+   "dps": 225,
    "magazine": 3,
    "reserve": 12,
    "reloadSec": 2.8,
@@ -2281,42 +2281,43 @@
     "minPct": 100
    },
    "damageByRange": [
-    85,
-    85,
-    85,
-    85,
-    85,
-    85,
-    85,
-    85,
-    85,
-    85,
-    85
+    270,
+    270,
+    270,
+    270,
+    270,
+    270,
+    270,
+    270,
+    270,
+    270,
+    270
    ],
    "shotsToKill": {
-    "body": 4,
+    "body": 2,
     "head": 2
    },
-   "ttkBodySec": 3.6,
+   "ttkBodySec": 1.2,
    "scatterDeg": 0.344,
    "bloom": null,
    "recoil": {
-    "kickPerShotDeg": 0.502,
-    "sideKickDeg": 0.288,
-    "climbPerShotPct": 10,
-    "climbMaxX": 1.598,
-    "steadyKickDeg": 0.802,
+    "kickPerShotDeg": 0.628,
+    "sideKickDeg": 0.356,
+    "climbPerShotPct": 11,
+    "climbMaxX": 1.686,
+    "steadyKickDeg": 1.059,
     "shotsToMaxClimb": 7,
     "recoverPerSec": 9.5,
     "adsKickPct": 13
    },
-   "screenKick": 1.768,
+   "screenKick": 2.4,
    "ability": {
     "name": "Airburst",
-    "desc": "Shell explodes above target · 5 m AOE · 95 dmg"
+    "desc": "Shell explodes above target · 8 m AOE · 60 dmg"
    },
    "traits": [
-    "Lobbed: the shot arcs and drops"
+    "Lobbed: the shot arcs and drops",
+    "Explodes: 8 m blast, 60 damage"
    ]
   },
   {
@@ -9695,6 +9696,18 @@
    "tier": "normal",
    "uses": 3,
    "damage": 5,
+   "heal": 0,
+   "comesBackSec": null
+  },
+  {
+   "id": "sewerum",
+   "name": "Sewerum",
+   "type": "Regenerating Shield",
+   "archived": false,
+   "price": 6000,
+   "tier": "prime",
+   "uses": 3,
+   "damage": 0,
    "heal": 0,
    "comesBackSec": null
   }
