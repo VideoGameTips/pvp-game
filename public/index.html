@@ -16,6 +16,9 @@
   <meta property="og:url" content="https://sushigamelab.com/outblast/" />
   <meta property="og:image" content="https://sushigamelab.com/pvp/share-outblast.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
+  <script>   // Opened as a file (a double click)? There is no game.js on the disk, the server joins it out of public/game/: go to the server on this computer instead of showing a page whose buttons do nothing.
+    if (location.protocol === 'file:') addEventListener('error', e => { if (/\/game\.js(\?|$)/.test(e.target?.src || '')) location.replace('http://localhost:3001/'); }, true);
+  </script>
   <script src="older-safari.js"></script>   <!-- what older iPads lack -->
   <script src="which-game.js"></script>   <!-- /outblast/ (or /pvp/), /hill/, /zombies/ or /party/: one page, four games -->
   <script src="sushi-site.js"></script>   <!-- the bar of sushigamelab.com, there only -->
