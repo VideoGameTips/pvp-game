@@ -1185,9 +1185,7 @@ function doMultishot(w, ab) {
   if(shots>0&&weaponModels[currentWeaponIdx]?._sandstorm)triggerMuzzleBlast(weaponModels[currentWeaponIdx],{weapon:w});
   for (let i = 0; i < shots; i++) {
     const d = base.clone();
-    d.x += (Math.random() - 0.5) * (ab.spread || 0.08);
-    d.y += (Math.random() - 0.5) * (ab.spread || 0.08);
-    d.normalize();
+    scatterDirection(d, (ab.spread || 0.08) / 2);
     const batchId = `local_${myId}_${now}_cone_barrage`;
     const bid = w.id === 'traffic_cone' ? `${batchId}_${i}` : `mshot_${myId}_${now}_${i}`;
     const wid = ab.weaponAbId || w.id;
@@ -1362,6 +1360,14 @@ function movementWeaponSpread(w, motion) {
   return w.movementSpread ? Math.tan(w.movementSpread[weaponMovementState(w,motion)]*Math.PI/180) : w.spread;
 }
 const _movementSpreadRight=new THREE.Vector3(), _movementSpreadUp=new THREE.Vector3();
+// Scatter of a shot: up to `spread` to the left or right of where you aim and as much up or down, whichever way you face. (It used to be added to the MAP's x and y: facing along x
+// there was nothing sideways, and a shotgun's pellets came down in one upright line.) Changes `direction` and gives it back, one metre long.
+function scatterDirection(direction, spread, random=Math.random) {
+  const right=_movementSpreadRight.set(-direction.z,0,direction.x);
+  if (right.lengthSq()<.000001) right.set(1,0,0); else right.normalize();
+  const up=_movementSpreadUp.crossVectors(right,direction).normalize();
+  return direction.addScaledVector(right,(random()*2-1)*spread).addScaledVector(up,(random()*2-1)*spread).normalize();
+}
 function applyMovementWeaponSpread(direction, spread, random=Math.random) {
   const cos=1-random()*(1-1/Math.sqrt(1+spread*spread)), sin=Math.sqrt(Math.max(0,1-cos*cos)), angle=random()*Math.PI*2;
   _movementSpreadRight.set(-direction.z,0,direction.x);

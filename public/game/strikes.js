@@ -288,12 +288,7 @@ function tryShoot() {
     const T = trickShotTarget;
     for (let i = 0; i < T.count; i++) {
       const dir = baseDir.clone();
-      if (T.count > 1 && shotSpread > 0) {
-        dir.x += (Math.random() - 0.5) * shotSpread * 2;
-        dir.y += (Math.random() - 0.5) * shotSpread * 2;
-        dir.z += (Math.random() - 0.5) * shotSpread * 2;
-        dir.normalize();
-      }
+      if (T.count > 1 && shotSpread > 0) scatterDirection(dir, shotSpread);
       const id = `trick_${myId}_${now}_${i}`;
       spawnLocalBullet(muzzleWorld, dir, id, true, shotSpeed, bColor, forcedShot?.bulletSize ?? wStats.bulletSize, shotWeaponId, {
         visualOnly: true,
@@ -316,11 +311,7 @@ function tryShoot() {
     for (let p = 0; p < shotPellets; p++) {
       const spreadDir = baseDir.clone();
       if (wStats.movementSpread && shotSpread > 0) applyMovementWeaponSpread(spreadDir,shotSpread);
-      else if (shotSpread > 0) {
-        spreadDir.x += (Math.random()-0.5)*shotSpread*2;
-        spreadDir.y += (Math.random()-0.5)*shotSpread*2;
-        spreadDir.normalize();
-      }
+      else if (shotSpread > 0) scatterDirection(spreadDir, shotSpread);
       socket.emit('shoot', {
         x: muzzleWorld.x, y: muzzleWorld.y, z: muzzleWorld.z,
         dx: spreadDir.x, dy: spreadDir.y, dz: spreadDir.z,
@@ -976,11 +967,7 @@ function _trySupportEffect(item, now) {
   const shots = item.burst || 1;
   for (let i = 0; i < shots; i++) {
     const shotDir = dir.clone();
-    if (item.spread) {
-      shotDir.x += (Math.random()-0.5)*item.spread;
-      shotDir.y += (Math.random()-0.5)*item.spread;
-      shotDir.normalize();
-    }
+    if (item.spread) scatterDirection(shotDir, item.spread / 2);
     socket.emit('shoot', { x: origin.x, y: origin.y, z: origin.z, dx: shotDir.x, dy: shotDir.y, dz: shotDir.z, weapon: item.id });
     const color = item.randomBulletColor ? PAINTBALL_COLORS[Math.floor(Math.random()*PAINTBALL_COLORS.length)] : item.bulletColor;
     spawnLocalBullet(origin, shotDir, `support_${myId}_${now}_${i}`, true, item.bulletSpeed, color, item.bulletSize, item.id);
