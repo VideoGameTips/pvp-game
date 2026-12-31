@@ -28,6 +28,55 @@
   const WX = 448, WZ = 480, CELL = 4,          // the finely drawn middle (whole numbers of the far country's 16 m squares)
         NX = Math.round(2 * WX / CELL) + 1, NZ = Math.round(2 * WZ / CELL) + 1;
   const hash = landHash, noise = landNoise, fbm = landWaves;
+  // A back-country river, beyond the spawn yards. Terrain and water share this course.
+  const riverZ = x => 560 + 24 * Math.sin(x / 240) + 12 * Math.sin(x / 610);
+  const riverWidth = x => 22 + 5 * Math.sin(x / 190 + 1);
+  const WATER_Y = 1.2;
+  const riverDistance = (x, z) => Math.abs(z - riverZ(x));
+  function carveRiver(grid, nx, nz, cell, ox, oz) {
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      const x = i * cell - ox, z = j * cell - oz, d = riverDistance(x, z), w = riverWidth(x);
+      if (d >= w + 90) continue;
+      // The existing road becomes a shallow ford, not an underwater trench.
+      const bed = Math.abs(x - roadX(z)) < 9 ? .72 : .12;
+      const t = softStep(w - 8, w + 90, d), k = j * nx + i;
+      const bank = 2.8 * softStep(w - 8, w + 16, d) * (1 - softStep(w + 30, w + 90, d));
+      grid[k] = Math.max(bed * (1 - t) + grid[k] * t, bank);
+    }
+  }
+  function drawRiver(ground) {
+    const root = new THREE.Group(); root.name = 'Vastlands river'; root.userData.themeDecor = true; group().add(root);
+    const clock = { value: 0 };
+    const material = new THREE.MeshPhongMaterial({ color: 0x398b91, specular: 0xa9e3e5, shininess: 90, transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide });
+    material.onBeforeCompile = shader => {
+      shader.uniforms.riverTime = clock;
+      shader.vertexShader = 'varying vec2 riverUV;\n' + shader.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nriverUV=uv;');
+      shader.fragmentShader = 'uniform float riverTime;varying vec2 riverUV;\n' + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        float edge=smoothstep(.64,1.,abs(riverUV.y));
+        float ripple=sin(riverUV.x*22.-riverTime*1.8+sin(riverUV.y*19.+riverUV.x*3.)*2.);
+        float glint=pow(max(0.,ripple),24.)*.055*(.5+.5*sin(riverUV.y*41.+riverUV.x*6.));
+        float foam=edge*pow(max(0.,sin(riverUV.x*17.-riverTime*2.5+riverUV.y*7.)),8.);
+        diffuseColor.rgb=mix(vec3(.10,.34,.39),vec3(.34,.62,.57),edge)+glint+foam*.22;`);
+    };
+    // Separate short ribbons cull independently; no particle swarm or reflection render pass.
+    const shore = (x, side) => {
+      let lo = 0, hi = riverWidth(x) + 20;
+      for (let n = 0; n < 12; n++) { const d = (lo + hi) / 2; if (ground(x, riverZ(x) + side * d) < WATER_Y - .025) lo = d; else hi = d; }
+      return lo;
+    };
+    for (let start = -BIGX; start < BIGX; start += 256) {
+      const end = Math.min(BIGX, start + 256), rows = Math.ceil((end - start) / 4), cols = 8, pos = [], uv = [], idx = [];
+      for (let i = 0; i <= rows; i++) {
+        const x = start + (end - start) * i / rows, a = shore(x, -1), b = shore(x, 1);
+        for (let j = 0; j <= cols; j++) { const t = j / cols; pos.push(x, WATER_Y, riverZ(x) - a + (a + b) * t); uv.push(x / 16, t * 2 - 1); }
+      }
+      for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) { const a = i * (cols + 1) + j, b = a + cols + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, material); mesh.name = 'River surface'; mesh.raycast = () => {}; mesh.onBeforeRender = () => { clock.value = performance.now() * .001; }; root.add(mesh);
+    }
+    // A later dam simulation can query water without treating the surface as solid ground.
+    window.PVP_VAST_WATER = { root, level: WATER_Y, surfaceAt(x, z) { const dz = z - riverZ(x); return Math.abs(x) <= BIGX && Math.abs(dz) <= shore(x, dz < 0 ? -1 : 1) && ground(x, z) < WATER_Y ? WATER_Y : null; } };
+  }
   // the named mountains: [x, z, height, radius]. Each has its twin across the map
   const PEAKS = [[-138, 58, 66, 112], [142, 128, 56, 98], [128, -8, 46, 92], [-150, 185, 40, 80], [70, 70, 17, 48],
     [-330, 90, 95, 180], [300, 230, 85, 170], [40, 390, 90, 185], [-260, 330, 75, 150], [330, -60, 70, 150]];
@@ -42,6 +91,8 @@
     c = MIX(c, FOREST, softStep(5, 17, y + n * 16));
     c = MIX(c, n2 > 0 ? ROCK : DARK, Math.max(softStep(0.66, 0.86, slope + n * 0.16), softStep(rockLine, rockLine + 11 + far * 40, y + (n * 9) + wide * far * 60)));
     c = MIX(c, SNOW, softStep(snowLine, snowLine + 8 + far * 30, y + (n * 10) + wide * far * 60) * (1 - 0.6 * softStep(0.8, 1.15, slope)));
+    const bank = (1 - softStep(riverWidth(x) + 18, riverWidth(x) + 42, riverDistance(x, z))) * (1 - softStep(2, 7, y));
+    c = MIX(c, MIX([.31, .34, .32], [.58, .57, .48], softStep(.8, 2.8, y)), bank);
     const sh = 1 + n2 * 0.07; return [c[0] * sh, c[1] * sh, c[2] * sh];
   };
   let landMat = null;
@@ -98,6 +149,7 @@
       const lo = Math.min(grid[j * ONX + Math.max(0, i - 1)], grid[j * ONX + Math.min(ONX - 1, i + 1)], grid[Math.max(0, j - 1) * ONX + i], grid[Math.min(ONZ - 1, j + 1) * ONX + i]) + lim; if (grid[k] > lo) grid[k] = lo;
     }
     for (let k = 0, n = ONX * ONZ; k < n / 2; k++) grid[k] = grid[n - 1 - k] = (grid[k] + grid[n - 1 - k]) / 2;
+    carveRiver(grid, ONX, ONZ, OC, OX, OZ);
     const ground = (x, z) => {
       const fx = (x + OX) / OC, fz = (z + OZ) / OC; if (fx < 0 || fz < 0 || fx > ONX - 1 || fz > ONZ - 1) return 0;
       const i = Math.min(ONX - 2, Math.floor(fx)), j = Math.min(ONZ - 2, Math.floor(fz)), k = j * ONX + i;
@@ -374,10 +426,17 @@
       grid[j * NX + i] *= softStep(0, 40, offField(x, z));
     }
     window.PVP_BASES?.level(grid, NX, NZ, CELL, WX, WZ, window.PVP_BASES.mid, keepClear);   // (again: the blend into the far country moves the edge ones)
+    // Preserve the shared terrain seam where the new river bank reaches the fine grid.
+    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+      const x = i * CELL - WX, z = j * CELL - WZ, edge = Math.min(WX - Math.abs(x), WZ - Math.abs(z));
+      if (edge >= 32 || riverDistance(x, z) > riverWidth(x) + 90) continue;
+      const t = softStep(0, 32, edge), k = j * NX + i; grid[k] = grid[k] * t + farLand.ground(x, z) * (1 - t);
+    }
     cutMesh(patch(grid, NX, NZ, CELL, WX, WZ, 0, 0, NX - 1, NZ - 1), 120); yield .35;
     drawFar(farLand); yield .5;
     const ground = MAP_TERRAIN[ID], dashes = [];
     ground.airfield = offClimb;
+    drawRiver(ground);
     ribbon(ground, [[-BIGZ + 1, BIGZ - 1]], 8, 0.14, 3, 0x55585e);
     for (let z = -BIGZ + 12; z < BIGZ - 8; z += 14) dashes.push([z, z + 6]);
     ribbon(ground, dashes, 0.3, 0.2, 3, 0xe8e4d0);
@@ -391,7 +450,7 @@
     clear.push(...window.PVP_BASES.build(group(), ground, MAP_COLLIDERS[ID])); yield .76;                   // the outposts on the summits (public/mountain-bases.js)
     for (const c of MAP_COLLIDERS[ID]) if (c.max.y > 14) c.tall = true;                                    // up a mountain a floor is still a floor: without this you fell through anything above 14 m
     for (const list of [TREES, ROCKS]) {                                                                   // nothing grows or lies on a road, on a building or in the way of a take-off
-      const free = list.filter(([x, , z]) => !onBranch(x, z, list === ROCKS ? 5 : 6) && !clear.some(([a, b, rad]) => (x - a) ** 2 + (z - b) ** 2 < rad * rad) && offClimb(x, z) >= 12);
+      const free = list.filter(([x, , z]) => riverDistance(x, z) >= riverWidth(x) + 24 && !onBranch(x, z, list === ROCKS ? 5 : 6) && !clear.some(([a, b, rad]) => (x - a) ** 2 + (z - b) ** 2 < rad * rad) && offClimb(x, z) >= 12);
       list.length = 0; for (const it of free) list.push(it);
       yield .78;
     }
@@ -426,6 +485,7 @@
       midLand = land;
       MAP_TERRAIN[ID] = (x, z) => Math.abs(x) <= WX && Math.abs(z) <= WZ ? ground(x, z) : farLand ? farLand.ground(x, z) : 0;
       MAP_TERRAIN[ID].sites = sites;
+      MAP_TERRAIN[ID].waterClear = (x, z, pad = 0) => riverDistance(x, z) > riverWidth(x) + 24 + pad;
       MAP_TERRAIN[ID].trees = TREES;   // (aircraft crash into these: public/vehicles.js; nobody starts among them: brSpawnSpot)
       MAP_TERRAIN[ID].rocks = ROCKS;
       const top = (x, z, w, d) => Math.max(ground(x, z), ground(x - w / 2, z - d / 2), ground(x + w / 2, z - d / 2), ground(x - w / 2, z + d / 2), ground(x + w / 2, z + d / 2));
