@@ -2927,7 +2927,7 @@ const FALLOFF_ENERGY     = { near: 24, far: 64,  min: 0.58 };
 const FALLOFF_PAINT      = { near: 14, far: 34,  min: 0.25 };
 const FALLOFF_NONE       = { near: 9999, far: 9999, min: 1 };
 const WEAPON_FALLOFF = {
-  sg8: FALLOFF_POINTBLANK, shorty: FALLOFF_POINTBLANK, sawed_off: FALLOFF_POINTBLANK, boomstick: FALLOFF_POINTBLANK, storm_bloom: FALLOFF_POINTBLANK,
+  sg8: FALLOFF_POINTBLANK, shorty: FALLOFF_POINTBLANK, sawed_off: FALLOFF_POINTBLANK, boomstick: FALLOFF_POINTBLANK, storm_bloom: FALLOFF_NONE,
   flamethrower: FALLOFF_NONE,
   mp40: FALLOFF_SMG, p90: { ...FALLOFF_SMG, min: 0.10 }, mmg: FALLOFF_SMG, vector: { near: 14, far: 44, min: 0.32 }, smart_smg: FALLOFF_SMG, swarm_rifle: FALLOFF_SMG, painter_beam: FALLOFF_SMG, prism_engine: FALLOFF_SMG, p90_spec: FALLOFF_SMG,
   vanguard: FALLOFF_AR, sentinel: FALLOFF_MARKSMAN, enforcer: { near: 32, far: 78, min: 0.65 }, warden: FALLOFF_LMG, longbow: FALLOFF_SNIPER,

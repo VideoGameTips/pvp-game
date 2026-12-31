@@ -807,6 +807,7 @@ const WEAPONS = [
   {
     id: 'storm_bloom', name: 'Storm Bloom', type: 'Lightning Shotgun', slot: 'primary',
     // 🌩️ Twenty pellets of 10 a blast (200 up close, 400 DPS), every one bursting where it lands. 99 blasts in the gun and no reload: when they are gone, they are gone.
+    // No falloff: a pellet does its 10 wherever it lands; far away it is the spread that costs you.
     mag: 99, reserve: 0, damage: 10, fireRate: 500, reloadTime: 2400,
     auto: false, pellets: 20, spread: 0.052, fixedPelletPattern: 'ring',
     headshotMult: 1, // all 10 pellets land on a head at close range; x2 each was a 100-dmg one-shot

@@ -6145,22 +6145,22 @@
    "bulletSpeed": 138,
    "adsZoom": 48,
    "falloff": {
-    "nearM": 7,
-    "farM": 18,
-    "minPct": 2
+    "nearM": 9999,
+    "farM": 9999,
+    "minPct": 100
    },
    "damageByRange": [
     10,
-    7,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
+    10,
+    10,
+    10,
+    10,
+    10,
+    10,
+    10,
+    10,
+    10,
+    10
    ],
    "shotsToKill": {
     "body": 2,

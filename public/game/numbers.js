@@ -40,7 +40,7 @@ function computeWeaponFalloff(w) {
 const WEAPON_FALLOFF = Object.fromEntries(WEAPONS.map(w => [w.id, computeWeaponFalloff(w)]));
 Object.assign(WEAPON_FALLOFF, {
   sg8: FALLOFF_POINTBLANK, shorty: FALLOFF_POINTBLANK, sawed_off: FALLOFF_POINTBLANK,
-  boomstick: FALLOFF_POINTBLANK, storm_bloom: FALLOFF_POINTBLANK,
+  boomstick: FALLOFF_POINTBLANK, storm_bloom: FALLOFF_NONE,
   flamethrower: FALLOFF_NONE,
   mp40: FALLOFF_SMG, p90: { ...FALLOFF_SMG, min: 0.10 }, vector: { near: 14, far: 44, min: 0.32 }, smart_smg: FALLOFF_SMG,
   swarm_rifle: FALLOFF_SMG, painter_beam: FALLOFF_SMG, prism_engine: FALLOFF_SMG, p90_spec: FALLOFF_SMG,
