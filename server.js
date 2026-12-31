@@ -6,7 +6,6 @@ const net = require('net');
 const { Server } = require('socket.io');
 const createRadiation = require('./radiation-authority');
 const createFlames = require('./flame-authority');
-const createFlares = require('./flare-authority');
 const createSupernova = require('./supernova-authority');
 const createFieldUtilities = require('./field-utilities-server');
 const createFriendRooms = require('./friend-rooms');
@@ -2724,7 +2723,7 @@ event_horizon: 75,
   grenade_launcher: 120, railgun: 200, minigun: 18, chain_gun: 25, javelin_launcher: 90,
   freeze_gun: 13, boombow: 200, boombow_c1: 212,
   // Secondaries
-  revolver: 83, flare: 0, pistol: 20, shorty: 30, cycler: 8,
+  revolver: 83, flare: 85, pistol: 20, shorty: 30, cycler: 8,
   hand_cannon: 105, throwing_knives: 45, taser: 10,
   gatecrasher: 5, gatecrasher_slug: 40, gatecrasher_beam: 40,
   cyroclasm: 20, cyroclasm_laser: 10, continuum: 30,
@@ -3172,7 +3171,6 @@ setInterval(() => {
 function respawnBot(bot) {
   radiation.clear(bot);
   flames.clear(bot);
-  flares.clear(bot);
   fieldUtilities.reset(bot);
   const s = nextSpawn();
   Object.assign(bot, { x: s.x, y: s.y, z: s.z, hp: bot.maxHp || maxHpForMode(bot.matchMode), dead: false });
@@ -3213,9 +3211,6 @@ setInterval(()=>radiation.update(),100);
 const flames=createFlames({players,emit:emitToMatch,blocked:blocksFriendlyFire,credit:creditFfaDamage,hub:HUB_MATCH,damage:applySewerumDamage,
   onDeath:target=>{if(target.isBot)setTimeout(()=>{if(players[target.id]===target&&target.dead){respawnBot(target);emitToMatch(target.matchId,'playerRespawned',{...shown(target),autoRespawn:true});}},3000);}});
 setInterval(()=>flames.update(),50);
-const flares=createFlares({players,emit:emitToMatch,blocked:blocksFriendlyFire,damage:applySewerumDamage,credit:creditFfaDamage,hub:HUB_MATCH,
-  onDeath:target=>{if(target.isBot)setTimeout(()=>{if(players[target.id]===target&&target.dead&&target.matchMode!=='underworld'){respawnBot(target);emitToMatch(target.matchId,'playerRespawned',{...target,autoRespawn:true});}},3000);}});
-setInterval(()=>flares.update(),50);
 const supernova=createSupernova({players,emit:emitToMatch,reply:(id,event,data)=>io.to(id).emit(event,data),blocked:blocksFriendlyFire,
   damage:applySewerumDamage,credit:creditFfaDamage,weaponDamage:WEAPON_DAMAGE,hub:HUB_MATCH,
   onDeath:target=>{if(target.isBot){const room=target.matchId;setTimeout(()=>{if(players[target.id]===target&&target.dead&&target.matchId===room&&target.matchMode!=='underworld'){respawnBot(target);emitToMatch(room,'playerRespawned',{...target,autoRespawn:true});}},3000);}}});
@@ -3609,7 +3604,7 @@ io.on('connection', (socket) => {
     if (w === 'spear_throw' && data.spear === true) { const left = p._spearsLeft ?? 5; if (left <= 0) return; p._spearsLeft = left - 1; }   // five spears a life; the client keeps the same count (the Hatchet and Tomahawk throw the same projectile and are not counted)
     if (gcVolley) { if (gcContinue) p._gcVolley.n++; else p._gcVolley = { id: data.volley, at: now, n: 1 }; }
     p.lastShot = now;
-    let projectileId = w === 'javelin_launcher' || w === 'fission_disc' || w === 'flare' && typeof data.projectileId==='string' && data.projectileId.length<180 ? data.projectileId : `${socket.id}_${now}_${Math.random()}`;
+    let projectileId = w === 'javelin_launcher' || w === 'fission_disc' ? data.projectileId : `${socket.id}_${now}_${Math.random()}`;
     if ((w === 'rpg' || w === 'traffic_cone' || trackedShot || coldOf(w)) && typeof data.projectileId === 'string'
         && data.projectileId.startsWith(`local_${p.id}_`) && data.projectileId.length < 150
         && [data.x, data.y, data.z, data.dx, data.dy, data.dz].every(Number.isFinite)) {
@@ -4049,7 +4044,6 @@ io.on('connection', (socket) => {
     if (!data || typeof data !== 'object') return;
     data.weapon = text(data.weapon, 48); data.bulletId = text(data.bulletId, 160);      // (both are passed on to the others)
     if(data.weapon==='supernova')return;
-    if(data.weapon==='flare'||data.weapon==='flare_burn')return;
     if(data.weapon==='flamethrower_burn')return;
     if(data.weapon==='rad_pulse_dot')return;
     if(data.weapon==='swap_gun')return;
@@ -4112,7 +4106,6 @@ io.on('connection', (socket) => {
     if(data?.weapon==='supernova')return;
     if (!data || typeof data !== 'object') return;
     data.weapon = text(data.weapon, 48); data.bulletId = text(data.bulletId, 160);
-    if(data.weapon==='flare'||data.weapon==='flare_burn')return;
     if(data.weapon==='flamethrower_burn')return;
     if(data.weapon==='rad_pulse_dot')return;
     if(data.weapon==='swap_gun')return;
@@ -4272,7 +4265,6 @@ io.on('connection', (socket) => {
     if (!p || !p.dead && Object.values(players).some(o => o !== p && !o.isBot && o.matchId === p.matchId)) return;
     radiation.clear(p);
     flames.clear(p);
-    flares.clear(p);
     SEWERUM.reset(p);
     fieldUtilities.reset(p);
     p._harpoons?.clear();
@@ -4295,7 +4287,6 @@ io.on('connection', (socket) => {
     radiation.clear(p);                      // radiation never carries into the next round
     SEWERUM.reset(p);
     flames.clear(p);
-    flares.clear(p);
     fieldUtilities.reset(p);
     p._harpoons?.clear();
     delete p._javelinFlight;
@@ -4550,7 +4541,6 @@ io.on('connection', (socket) => {
     const p=players[socket.id],target=players[data?.targetId];
     if(p&&target&&(target.id===p.id||target.isBot&&target.ownerId===p.id))flames.clear(target);
   });
-  socket.on('flareEvent', data=>flares.event(players[socket.id],data));
   socket.on('supernovaEvent', data=>{
     const p=players[socket.id];
     if(!supernova.event(p,data)&&p)io.to(p.id).emit('supernovaState',{phase:'denied',requestId:data?.id});
@@ -4558,7 +4548,6 @@ io.on('connection', (socket) => {
   socket.on('botHitMe', (data) => {
     if(!data||data.weapon==='swap_gun')return;
     data.weapon = text(data.weapon, 48);
-    if(data.weapon==='flare'||data.weapon==='flare_burn')return;
     if(data.weapon==='flamethrower_burn')return;
     if(data.weapon==='rad_pulse_dot')return;
     const player = players[socket.id];
@@ -4589,7 +4578,6 @@ io.on('connection', (socket) => {
     if (!bot || !bot.isBot || bot.ownerId !== socket.id) return;
     radiation.clear(bot);
     flames.clear(bot);
-    flares.clear(bot);
     fieldUtilities.reset(bot);
     const hp = botHealth(data.hp, bot.matchMode);
     if (near(data.x) && near(data.z)) {

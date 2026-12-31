@@ -636,7 +636,6 @@ function updateBullets(dt) {
       scene.remove(b.mesh);
       localBullets.splice(i, 1);
     };
-    if(b.weaponId==='flare'&&window.PVP_FLARES){if(!window.PVP_FLARES.fly(b,dt,now))removeBullet();continue;}
     // What kind of round this is: looked up once, on its first frame.
     const spec = b._spec || (b._spec = projectileWeaponSpec(b.weaponId) || {});
     if (b._booms === undefined) b._booms = EXPLOSIVE_KINDS.has(projectileKind(b.weaponId, WEAPONS.find(w => w.id === b.weaponId)));

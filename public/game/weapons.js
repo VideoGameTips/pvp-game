@@ -189,8 +189,7 @@ const WEAPONS = [
   },
   {
     id: 'flare',    name: 'Flare',    type: 'Secondary', slot: 'secondary',
-    mag: 1,   reserve: 6,   damage: 0, fireRate: 200,  reloadTime: 2500,
-    flareBurn: { zoneRadius: 3.75, zoneDps: 100, afterDps: 10, afterMs: 5000, groundMs: 8000, revealRadius: 8, lightRadius: 15 },
+    mag: 1,   reserve: 6,   damage: 85, fireRate: 200,  reloadTime: 2500,
     // A flare you can see coming: slow, almost flat, a big glowing body (its size is also its hit radius), alive for five seconds.
     auto: false, pellets: 1, spread: 0,    adsZoom: 55, bulletSpeed: 38, noReload: false,
     bulletColor: 0xff5500, bulletSize: 0.22, arcShot: true, arcGravity: 0.18, flightMs: 5000, // lobs and falls, doesn't fly flat like a bullet

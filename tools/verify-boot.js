@@ -3459,8 +3459,8 @@ if (ok && process.argv.includes('--gimmick')) {
 }
 
 if (ok && process.argv.includes('--flare')) {
-  // The flare: slow, big, falls gently, stays up for seconds. What it does on landing (the burn zone, the afterburn, the light) is flare-system.js on
-  // the page and flare-authority.js on the server: no impact damage, the zone does it.
+  // The flare: slow, big, and it falls gently: still in the air well past the 1.8 s a normal shot lives, and it has
+  // dropped far less than a plain lob would have.
   const issues = vm.runInThisContext(`(() => {
     const issues = [];
     const f = WEAPONS.find(w => w.id === 'flare');
@@ -3468,11 +3468,62 @@ if (ok && process.argv.includes('--flare')) {
     if (!f || !(f.arcGravity > 0 && f.arcGravity < 0.6)) issues.push('the flare should fall slower than the usual arc');
     if (!f || !(f.flightMs >= 3500)) issues.push('the flare has to be allowed to stay up for a few seconds');
     if (!f || !(f.bulletSpeed <= 40)) issues.push('the flare should be slower than a rifle round');
-    if (!f || f.damage !== 0 || !f.flareBurn || !(f.flareBurn.zoneDps > 0)) issues.push('the flare does no impact damage and burns through flareBurn');
-    if (!window.PVP_FLARES || typeof window.PVP_FLARES.fly !== 'function') issues.push('flare-system.js is not loaded');
+    const keepWalls = wallColliders.slice(); wallColliders.length = 0;
+    const savedSound = playSoundEvent; playSoundEvent = () => {};
+    const savedFlares = burnZones.length;
+    try {
+      const flight = (spec) => {
+        localBullets.length = 0;
+        spawnLocalBullet(new THREE.Vector3(0, 1.65, 0), new THREE.Vector3(0, 0.15, -1), 'flare_test', true, spec.bulletSpeed, spec.bulletColor, spec.bulletSize || 0.05, spec.id);
+        let steps = 0, dist = 0;
+        while (localBullets.length && steps < 60 * 8) { const b = localBullets[0]; dist = -b.mesh.position.z; updateBullets(1 / 60); steps++; }
+        return { secs: steps / 60, dist };
+      };
+      const r = flight(f);
+      if (r.secs < 1.0) issues.push('the flare lands in ' + r.secs.toFixed(2) + ' s: too quick, it should hang in the air');
+      // the same shot on the ordinary arc and speed, for comparison
+      const keep = { g: f.arcGravity, s: f.bulletSpeed };
+      f.arcGravity = 1; f.bulletSpeed = 44;
+      let old; try { old = flight(f); } finally { f.arcGravity = keep.g; f.bulletSpeed = keep.s; }
+      if (!(r.secs > old.secs)) issues.push('the flare is not slower to land than a speed-44 lob would be');
+      if (burnZones.length <= savedFlares) issues.push('the landed flare did not leave a burn zone');
+    } finally {
+      wallColliders.push(...keepWalls); localBullets.length = 0; playSoundEvent = savedSound;
+      while (burnZones.length > savedFlares) { const z = burnZones.pop(); try { scene.remove(z.mesh); } catch (e) {} }
+    }
     return issues;
   })()`);
-  console.log('flare checks: slow, large, long-lived, gentle fall; burns through flareBurn');
+  // What it burns, on a clock of our own: in the flames ten times a second at any number of frames, then nine times in the six seconds after, 5 each time.
+  // The same for me in my own fire. Somebody else's fire is only seen. Water puts it out. A hit sets alight as well.
+  issues.push(...vm.runInThisContext(`(() => {
+    const issues = [], is = (ok, what) => { if (!ok) issues.push(what); }, f = WEAPONS.find(w => w.id === 'flare');
+    is(f.fire.radius === 4.2 && f.fire.tickMs === 100 && f.fire.damage === 5, 'the fire of the flare: ' + JSON.stringify(f.fire));
+    const keep = { now: Date.now, emit: emitHit, dot: damagePlayerDOT, sound: playSoundEvent, walls: wallColliders.slice(), pos: camera.position.clone(), match, inLobby, dead: isDead };
+    let clock = keep.now(); Date.now = () => clock; playSoundEvent = () => {}; wallColliders.length = 0; burnZones.length = 0; inLobby = false; isDead = false; match = { type: 'ffa', cfg: {}, over: false, ffaKills: {}, lives: {} };
+    const hits = [], mine = []; emitHit = (id, bullet, weapon, at, head, o) => hits.push([clock, id, weapon, o?.damageOverride ?? getClientWeaponDamage(weapon)]); damagePlayerDOT = (n, weapon, by) => mine.push([clock, n, weapon, by]);
+    const foe = 'flare_foe', body = new THREE.Group(); scene.add(body); remoteMeshes[foe] = body; players[foe] = { hp: 1000, team: 'enemy' };
+    const run = (secs, fps) => { for (let i = 0, n = Math.round(secs * fps); i < n; i++) { clock += 1000 / fps; updateBurnZones(1 / fps); updateDots(); } };
+    const land = own => { burnZones.length = 0; flareLands({ weaponId: 'flare', isOwn: own }, new THREE.Vector3(0, 0, 0)); };
+    try {
+      for (const fps of [30, 60, 144]) {
+        delete _dotTargets[foe]; _playerDot = null; hits.length = mine.length = 0; camera.position.set(200, 1.65, 0); body.position.set(3.9, 0, 0); land(true); run(2, fps);
+        const inside = hits.length; is(inside >= 19 && inside <= 21, fps + ' frames: ' + inside + ' burns in two seconds in the flames, twenty are right');
+        is(hits.every(h => h[2] === 'flare_burn' && h[3] === 5), 'a burn is not 5: ' + JSON.stringify(hits[0]));
+        body.position.set(60, 0, 0); hits.length = 0; run(5.95, fps); const early = hits.length; run(3, fps);
+        is(hits.length === 9 && early >= 8, fps + ' frames: ' + hits.length + ' burns after leaving, nine are right'); is(hits.every(h => h[3] === 5), 'a burn afterwards is not 5');
+      }
+      body.position.set(60, 0, 0); hits.length = 0; camera.position.set(3, 1.65, 0); land(true); run(1, 60); is(mine.length >= 9 && mine.length <= 11 && mine.every(m => m[1] === 5), 'my own fire burnt me ' + mine.length + ' times in a second');
+      mine.length = 0; camera.position.set(200, 1.65, 0); run(8, 60); is(mine.length === 9, 'out of my own fire: ' + mine.length + ' burns, nine are right');
+      camera.position.set(3, 1.65, 0); land(true); run(.5, 60); camera.position.set(200, 1.65, 0); dousePlayer(3000); mine.length = 0; run(8, 60); is(!mine.length, 'water does not put it out'); playerWetUntil = 0;
+      body.position.set(3, 0, 0); camera.position.set(3, 1.65, 0); mine.length = hits.length = 0; _playerDot = null; delete _dotTargets[foe]; land(false); run(2, 60); is(burnZones.length === 1 && !hits.length && !mine.length, 'the fire of another player is dealt here: ' + hits.length + ' and ' + mine.length);
+      burnZones.length = 0; body.position.set(60, 0, 0); applyDotOnHit('flare', foe); run(8, 60); is(hits.length === 9, 'hit by the flare itself: ' + hits.length + ' burns, nine are right');
+    } finally {
+      Date.now = keep.now; emitHit = keep.emit; damagePlayerDOT = keep.dot; playSoundEvent = keep.sound; wallColliders.push(...keep.walls); camera.position.copy(keep.pos); match = keep.match; inLobby = keep.inLobby; isDead = keep.dead;
+      scene.remove(body); delete remoteMeshes[foe]; delete players[foe]; delete _dotTargets[foe]; _playerDot = null; burnZones.length = 0;
+    }
+    return issues;
+  })()`));
+  console.log('flare checks: slow, large, long-lived, gentle fall; ten burns a second in its fire, nine after it');
   if (issues.length) { ok = false; console.log(issues.join('\n')); }
 }
 
