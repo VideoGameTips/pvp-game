@@ -48,13 +48,13 @@ const ADMIN_CHEAT_LABELS = {
   fly: 'Fly mode', killAura: 'Kill aura', infiniteAmmo: 'Infinite ammo', unlimitedTime: 'Unlimited time', godMode: 'God mode',
   aimbot: 'Aimbot', speed: 'Speed boost', freezeBots: 'Freeze bots', explosive: 'Explosive bullets', octoMode: 'Octo mode',
 };
-const ADMIN_COMMAND_HELP = ';fly ;god ;ammo ;untime ;aura ;aimbot ;speed ;freeze ;explosive ;octo ;panel ;heli ;hwacha ;nuke ;heal ;refill ;win ;builder ;flyspeed N ;flyforward N ;speedmult N ;hp N ;ring N';
+const ADMIN_COMMAND_HELP = ';fly ;god ;ammo ;untime ;aura ;aimbot ;speed ;freeze ;explosive ;octo ;panel ;heli ;hwacha ;nuke ;heal ;refill ;win ;builder ;domain ;flyspeed N ;flyforward N ;speedmult N ;hp N ;ring N';
 const ADMIN_NUMBER_COMMANDS = { flyspeed: 'flyUp', flyup: 'flyUp', flyforward: 'flyForward', speedmult: 'speed', hp: 'hp', health: 'hp', ring: 'ring' };
 const ADMIN_ACTION_COMMANDS = {
   panel: () => toggleAdminPanel(), admin: () => toggleAdminPanel(), hwacha: () => summonHwacha(),
   heli: () => adminAction('heli'), helicopter: () => adminAction('heli'),          // the panel's CALL HELICOPTER, for keyboards with no F2 (again to get out)
   nuke: () => adminAction('nuke'), heal: () => adminAction('heal'), refill: () => adminAction('ammo'), reload: () => adminAction('ammo'),
-  win: () => adminAction('endRound'), endround: () => adminAction('endRound'), builder: () => adminAction('mapBuilder'), mapbuilder: () => adminAction('mapBuilder'),
+  win: () => adminAction('endRound'), endround: () => adminAction('endRound'), builder: () => adminAction('mapBuilder'), mapbuilder: () => adminAction('mapBuilder'), domain: () => window.PVP_DOMAIN?.open(),
 };
 function setAdminCheat(key, next, source) {
   if (!Object.hasOwn(adminCheats, key)) return false;

@@ -7168,8 +7168,32 @@ function addClearBox(mapName, x, y, z, w, h, d, color, rotY = 0) {
   }
   return addMapBox(mapName, x, y, z, w, h, d, color, rotY);
 }
+function buildOilBarrel(){
+  const g=new THREE.Group();g.name='oil-barrel';
+  const paint=new THREE.MeshPhongMaterial({color:0x932f24,specular:0x757575,shininess:38});
+  const steel=new THREE.MeshPhongMaterial({color:0x3f454b,specular:0xb9c4cf,shininess:85});
+  const lid=new THREE.MeshPhongMaterial({color:0x677078,specular:0xaab2bc,shininess:65});
+  const part=(geo,mat,x,y,z)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;g.add(m);return m;};
+  part(new THREE.CylinderGeometry(.585,.585,1.32,12),paint,0,.69,0);
+  for(const y of [.065,.39,.99,1.335]){
+    const hoop=part(new THREE.TorusGeometry(.591,.034,4,12),steel,0,y,0);hoop.rotation.x=Math.PI/2;
+  }
+  part(new THREE.CylinderGeometry(.565,.565,.035,12),lid,0,1.365,0);
+  part(new THREE.CylinderGeometry(.078,.078,.038,6),steel,.23,1.399,.12);
+  part(new THREE.BoxGeometry(.09,.012,.014),lid,.23,1.422,.12);
+  part(new THREE.CylinderGeometry(.039,.039,.026,6),steel,-.25,1.393,-.16);
+  const cv=document.createElement('canvas');cv.width=cv.height=256;const c=cv.getContext('2d');
+  c.fillStyle='#ddd9c6';c.fillRect(0,0,256,256);c.fillStyle='#21262b';c.fillRect(8,8,240,240);c.fillStyle='#e9b83b';
+  c.beginPath();c.moveTo(128,20);c.lineTo(216,108);c.lineTo(128,196);c.lineTo(40,108);c.closePath();c.fill();
+  c.fillStyle='#21262b';c.beginPath();c.moveTo(128,48);c.bezierCurveTo(148,80,173,96,157,129);c.bezierCurveTo(145,157,109,158,98,132);c.bezierCurveTo(82,107,112,88,110,73);c.lineTo(128,96);c.closePath();c.fill();
+  c.fillStyle='#eee9da';c.font='bold 37px Arial';c.textAlign='center';c.fillText('OIL',128,236);
+  const texture=new THREE.CanvasTexture(cv);texture.colorSpace=THREE.SRGBColorSpace;
+  part(new THREE.CylinderGeometry(.598,.598,.65,8,1,true,-.56,1.12),new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide}),0,.72,0);
+  return g;
+}
 function addExplosiveBarrel(mapName, x, z, color = 0xb52b20, kind = 'barrel') {
-  const barrel = new THREE.Group();
+  const barrel = kind === 'oil' ? buildOilBarrel() : new THREE.Group();
+  if (kind !== 'oil') {
   const body = new THREE.Mesh(kind === 'crate' ? new THREE.BoxGeometry(1.4, 1.4, 1.4) : new THREE.CylinderGeometry(0.62, 0.62, 1.25, 14), new THREE.MeshLambertMaterial({ color }));
   body.position.y = 0.72;
   barrel.add(body);
@@ -7183,18 +7207,20 @@ function addExplosiveBarrel(mapName, x, z, color = 0xb52b20, kind = 'barrel') {
   const label = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.32, 0.025), bandMat);
   label.position.set(0, 0.74, kind === 'crate' ? 0.715 : 0.63);
   label.rotation.z = Math.PI / 4; barrel.add(label);
+  }
   barrel.position.set(x, 0, z);
   MAP_GROUPS[mapName].add(barrel);
   barrel.updateMatrixWorld(true);
   const collider=new THREE.Box3().setFromObject(barrel);
   collider.surfaceKind=kind==='crate'?'wood':'metal';
   MAP_COLLIDERS[mapName].push(collider);
-  mapDestructibles.push({
+  const dest = {
     mesh: barrel, hp: 60, maxHp: 60, type: 'explosive_barrel', mapName,
     propId: `${mapName}:${x}:${z}`, kind,
     colliderRef: MAP_COLLIDERS[mapName][MAP_COLLIDERS[mapName].length - 1],
     onDestroy: opts => detonateMapProp(mapName, new THREE.Vector3(x, 0.8, z), opts),
-  });
+  };
+  mapDestructibles.push(dest); return dest;
 }
 function detonateMapProp(mapName, origin, opts = {}) {
   if (mapName !== activeMapName) return;

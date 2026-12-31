@@ -418,7 +418,7 @@ function releasePointer() {
   if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
 }
 function requestPointerLockSafe() {
-  if (window.PVP_BATTLE_SIM?.active || liveLoadoutOpen()) return;
+  if (window.PVP_BATTLE_SIM?.active || window.PVP_DOMAIN?.editing || liveLoadoutOpen()) return;
   if (!renderer.domElement.requestPointerLock) return;
   try {
     const lock = renderer.domElement.requestPointerLock();
@@ -848,6 +848,7 @@ const _pendingDeathJobs = new Set();
 // Everything a finished match (or Lobby 13) leaves behind that the next start must not
 // inherit. Shared by the mode menu and the end-of-match buttons so they can't drift apart.
 function teardownMatchWorld() {
+  window.PVP_DOMAIN?.stop();
   resetFragWindup();
   discardLiveLoadout();
   { const mb=document.getElementById('match-loadout-btn'); if(mb)mb.hidden=true; }
@@ -922,7 +923,7 @@ function openModeMenu() {
 
 // Modes whose kit is built inside selectMode() (forced weapons / infinite ammo) replay
 // through it; every other mode keeps the loadout you just played with.
-const SELF_KIT_MODES = ['dday', 'range', 'aim_trainer', 'obby', 'parkour', 'wave_dash', 'lobby13', 'm4_tower', 'm4_tower_big', 'm4_tower_super'];
+const SELF_KIT_MODES = ['dday', 'range', 'domain', 'aim_trainer', 'obby', 'parkour', 'wave_dash', 'lobby13', 'm4_tower', 'm4_tower_big', 'm4_tower_super'];
 // The GAME_MODE_CONFIGS key being played (configs are shared objects: match by identity).
 function currentModeId() {
   if (selectedModeConfig?.of) return selectedModeConfig.of;            // the mode with other numbers in it (easy-start.js)

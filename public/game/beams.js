@@ -829,8 +829,10 @@ function fireHitscanShot(origin, dir, weaponId, wStats) {
   const range = wStats.hitscanRange || 70;
   if(window.PVP_SUPERNOVA?.rayShot(origin,dir,range,weaponId))return;
   const hit = _nearestAbilityRayHit(origin, dir, range, 0.6);
-  const end = beamEnd(hit, origin, dir, range);
+  const propHit = window.PVP_DOMAIN?.rayShot(origin, dir, hit ? origin.distanceTo(hit.pos) : range, weaponId);      // (an oil barrel in the Domain)
+  const end = propHit || beamEnd(hit, origin, dir, range);
   _spawnAbilityBeam(origin, end, wStats.bulletColor || 0xff3333, 0.016, 90);
+  if (propHit) { spawnHitParticle(propHit); return; }
   if (hit) {
     hurtFoe(hit.pid, hit.mesh, `hitscan_${myId}_${Date.now()}`, weaponId, hit.pos.clone(), undefined, undefined, hit);
     spawnHitParticle(hit.pos.clone());
@@ -925,14 +927,16 @@ function fireRailgunCharge() {
   if(window.PVP_SUPERNOVA?.rayShot(muzzleWorld,dir,90,'railgun')){crossbowChargeStart=0;return;}
   const range = 90;
   const hit = _nearestAbilityRayHit(muzzleWorld, dir, range, 0.65);
-  const end = beamEnd(hit, muzzleWorld, dir, range);
+  const propHit = window.PVP_DOMAIN?.rayShot(muzzleWorld, dir, hit ? muzzleWorld.distanceTo(hit.pos) : range, 'railgun');
+  const end = propHit || beamEnd(hit, muzzleWorld, dir, range);
   if (_modelSkinLook.railgun && _modelSkinLook.railgun.beam === 'void') _spawnVoidBeam(muzzleWorld, end, 0.025 + t * 0.05);
   else if (crimson) spawnCrimsonRailBeam(muzzleWorld, dir, muzzleWorld.distanceTo(end), t);
   else {
     _spawnAbilityBeam(muzzleWorld, end, 0x66ccff, 0.025 + t * 0.05, 160);
     _spawnAbilityBeam(muzzleWorld, end, 0xffffff, 0.010, 130);
   }
-  if (hit) {
+  if (propHit) spawnHitParticle(propHit);
+  else if (hit) {
     const finalDmg = (hit.headshot && INSTAKILL_HS_WEAPONS.has('railgun')) ? 999 : chargeDmg;
     hurtFoe(hit.pid, hit.mesh, `railgun_${myId}_${now}`, 'railgun', hit.pos.clone(), finalDmg, finalDmg, hit);
     spawnHitParticle(hit.pos.clone());

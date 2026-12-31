@@ -1161,7 +1161,7 @@ function updateRadiation(){
   for(const [id,state] of _radLocal){
     const dummy=TRAINING_DUMMIES.find(d=>d.id===id);
     const bot=resolveBot(id), mesh=remoteMeshes[id];
-    if(!mesh||(dummy?activeMapName!=='lobby13'||!dummy.infinite&&dummy.hp<=0:!bot||bot.dead||inLobby)){_radLocal.delete(id);continue;}
+    if(!mesh||(dummy?!(activeMapName==='lobby13'||dummy.domain&&activeMapName==='domain')||!dummy.infinite&&dummy.hp<=0:!bot||bot.dead||inLobby)){_radLocal.delete(id);continue;}
     const damage=window.PVP_RADIATION.tick(state,now);
     if(damage){
       if(dummy)handleDummyHit(dummy,mesh,{weaponId:'rad_pulse_dot',damage,periodic:true},mesh.position.clone());

@@ -642,6 +642,7 @@ const START_AT_ONCE = {
   },
   range() { keepOrDefaultKit(); resetRangeAmmo(); holdPrimary(); },      // each weapon's normal ammo
   aim_trainer() { START_AT_ONCE.range(); },
+  domain() { START_AT_ONCE.range(); },
   obby() { applyObbyKit(); },
   parkour() { keepOrDefaultKit(); holdPrimary(false); },      // (nothing but your hands: MODE_RULES.parkour)
   wave_dash() { keepOrDefaultKit(); holdPrimary(false); },
@@ -664,6 +665,7 @@ function holdPrimary(show = true) {
   updateAmmoHUD(); updateWeaponHUD(); updateWeaponSelector();
 }
 function selectMode(modeId) {
+  if (modeId === 'domain' && !currentUser?.isAdmin) return;      // (an admin's sandbox)
   const cfg = GAME_MODE_CONFIGS[modeId], itsMap = modeId === 'dday' ? 'battlefield' : cfg?.type === 'range' ? 'range' : modeId === 'obby' || modeId === 'parkour' || cfg?.fixedKit === 'm4_tower' ? cfg.forcedMap : null;
   if (itsMap && !mapIsReady(itsMap)) { withMap(itsMap, () => selectMode(modeId)); return; }      // (these begin at once, without a loadout)
   applyJumpTuning(modeId === 'obby');   // the obstacle course keeps its original, longer jump

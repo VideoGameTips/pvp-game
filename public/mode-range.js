@@ -167,6 +167,7 @@ function initRange() {
   rangeTargets = [];
   rangeStats = { shots: 0, hits: 0 };
   rangeSessionReset(); RANGE_DPS.state = 'idle';
+  if (selectedModeConfig?.domain) { window.PVP_DOMAIN.init(); return; }      // (an admin's sandbox: public/domain.js)
   spawnRangeTargets();
   updateRangeHUD();
   const hud = document.getElementById('range-hud');
@@ -181,7 +182,7 @@ function updateRangeHUD() {
   if (el && el.textContent !== text) el.textContent = text;
 }
 
-function rangeExitNearby(){return gameStarted && match?.type==='range' && !isDead && Math.hypot(camera.position.x+16,camera.position.z-41)<2.8;}
+function rangeExitNearby(){return gameStarted && match?.type==='range' && !match.cfg?.domain && !isDead && Math.hypot(camera.position.x+16,camera.position.z-41)<2.8;}
 function returnFromRange(){teardownMatchWorld();selectMode('lobby13');}
 
 MODE_RULES.range = {

@@ -1231,6 +1231,7 @@ function makeTrainingDummyMesh(dummy) {
 
 function spawnTrainingDummies() {
   TRAINING_DUMMIES.forEach(dummy => {
+    if (dummy.domain) return;                                   // (the Domain's own: public/domain.js)
     const mesh = dummy._mesh || (dummy._mesh = makeTrainingDummyMesh(dummy));
     if (activeMapName !== 'lobby13') {
       mesh.visible = false;
@@ -1249,7 +1250,7 @@ function spawnTrainingDummies() {
 spawnTrainingDummies(); // safe here — TRAINING_DUMMIES const is already initialised above
 
 function handleDummyHit(dummy, mesh, opts, hitPos) {
-  if (activeMapName !== 'lobby13' || !mesh?.visible) return;
+  if (!(activeMapName === 'lobby13' || dummy.domain && activeMapName === 'domain') || !mesh?.visible) return;
   if(opts.weaponId==='flamethrower'){
     if(!window.PVP_FLAMES?.contact(dummy.id))return;
     opts={...opts,damage:10,headshot:false,falloff:1};

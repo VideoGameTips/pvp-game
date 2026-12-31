@@ -1,11 +1,11 @@
 (()=>{
   'use strict';
   const LIMIT=100,HALF=100,state={active:false,mode:'place',type:'red',hp:300,snap:true,rotation:0};
-  const history=[],barrels=new Map(),cursor=new THREE.Vector2(),ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,1,0),0),point=new THREE.Vector3();
+  const history=[],barrels=new Map(),targets=new Map(),cursor=new THREE.Vector2(),ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,1,0),0),point=new THREE.Vector3();
   const shotRay=new THREE.Ray(),shotPoint=new THREE.Vector3();
   let host,ghost,epoch=0,serial=0;
   const $=id=>host.querySelector('#domain-'+id);
-  const items=()=>[...rangeTargets,...[...barrels.values()].filter(b=>b.hp>0)];
+  const items=()=>[...targets.values(),...[...barrels.values()].filter(b=>b.hp>0)];
   function build(){
     if(MAP_GROUPS.domain)return;
     registerMap('domain');setMapBounds('domain',HALF*2,HALF*2);
@@ -58,7 +58,7 @@
   }
   function dispose(mesh){if(!mesh)return;mesh.removeFromParent();const maps=new Set();mesh.traverse(o=>{if(o.material?.map)maps.add(o.material.map);});disposeBody(mesh);maps.forEach(t=>t.dispose());}
   function rebuildGhost(){
-    dispose(ghost);ghost=state.type==='barrel'?buildOilBarrel():buildRangeTargetMesh(state.type==='red'?'red':'white',false);ghost.name='domain-placement-preview';
+    dispose(ghost);ghost=state.type==='barrel'?buildOilBarrel():makeTrainingDummyMesh({color:colorOf(state.type,state.type==='dps'),infinite:state.type==='dps'});ghost.name='domain-placement-preview';
     ghost.traverse(o=>{if(o.material){o.material.transparent=true;o.material.opacity=.35;o.material.depthWrite=false;}});ghost.visible=false;scene.add(ghost);
   }
   function setMode(mode,lock=true){
@@ -75,8 +75,24 @@
     if(items().some(t=>Math.hypot(t.baseX-x,t.baseZ-z)<1.6))return null;
     return {x,z,y:0,kind:state.type==='barrel'?'barrel':undefined,style:state.type==='red'?'red':'white',infinite:state.type==='dps',hp:state.hp,rotation:state.rotation};
   }
+  // A dummy is a training dummy like the lobby's (hits.js): in TRAINING_DUMMIES, so every weapon already knows how to hurt it.
+  const colorOf=(type,infinite)=>infinite||type==='dps'?0x2255dd:type==='red'?0xdd4422:0xeeeeee;
+  function addTarget(def,id){
+    id=id||'domain_target_'+(++serial);
+    const infinite=!!def.infinite,hp=infinite?999:THREE.MathUtils.clamp(Number(def.hp)||300,50,100000),y=def.y||0;
+    const spec={id,label:infinite?'\u221e HP':hp+' HP',hp,maxHp:hp,infinite,x:def.x,z:def.z,color:colorOf(def.style,infinite),domain:true};
+    const mesh=makeTrainingDummyMesh(spec);mesh.position.set(def.x,y,def.z);mesh.rotation.y=def.rotation||0;mesh.userData.domainPropId=id;scene.add(mesh);
+    remoteMeshes[id]=mesh;players[id]={id,name:spec.label,hp,x:def.x,y,z:def.z,isDummy:true};TRAINING_DUMMIES.push(spec);
+    const rt={id,mesh,baseX:def.x,baseZ:def.z,y,style:def.style,dummy:infinite,spec,rotation:def.rotation||0};targets.set(id,rt);return rt;
+  }
+  function removeTarget(id){
+    const rt=targets.get(id);if(!rt)return false;
+    restoreDamageFlash(rt.mesh);dispose(rt.mesh);
+    const i=TRAINING_DUMMIES.indexOf(rt.spec);if(i>=0)TRAINING_DUMMIES.splice(i,1);
+    delete remoteMeshes[id];delete players[id];_radLocal.delete(id);_radVisual.delete(id);targets.delete(id);return true;
+  }
   function spawn(def,id){
-    if(def.kind!=='barrel')return addRangeTarget(def,id);
+    if(def.kind!=='barrel')return addTarget(def,id);
     const b=addExplosiveBarrel('domain',def.x,def.z,0x932f24,'oil');
     Object.assign(b,{id:id||'domain_barrel_'+(++serial),baseX:def.x,baseZ:def.z,y:0,rotation:def.rotation||0,hp:1,maxHp:1,propId:null});
     b.mesh.rotation.y=b.rotation;b.mesh.userData.domainPropId=b.id;b.mesh.updateMatrixWorld(true);b.colliderRef.setFromObject(b.mesh);
@@ -84,7 +100,7 @@
     wallColliders.push(b.colliderRef);barrels.set(b.id,b);return b;
   }
   function drop(id){
-    const b=barrels.get(id);if(!b)return removeRangeTarget(id);
+    const b=barrels.get(id);if(!b)return removeTarget(id);
     for(const list of [wallColliders,MAP_COLLIDERS.domain]){const i=list.indexOf(b.colliderRef);if(i>=0)list.splice(i,1);}
     const i=mapDestructibles.indexOf(b);if(i>=0)mapDestructibles.splice(i,1);
     dispose(b.mesh);barrels.delete(id);return true;
@@ -99,7 +115,7 @@
     const rt=items().find(t=>t.id===id);if(!live()||!rt)return false;
     history.push({kind:'remove',defs:[definition(rt)]});drop(id);refresh();return true;
   }
-  function clear(){if(!live()||!items().length)return;history.push({kind:'clear',defs:items().map(definition)});clearRangeTargets();for(const id of barrels.keys())drop(id);refresh();}
+  function clear(){if(!live()||!items().length)return;history.push({kind:'clear',defs:items().map(definition)});for(const id of [...targets.keys()])removeTarget(id);for(const id of barrels.keys())drop(id);refresh();}
   function undo(){
     if(!live())return;const action=history.pop();if(!action)return;
     if(action.kind==='place')drop(action.id);else for(const d of action.defs)spawn(d,d.id);
@@ -112,7 +128,7 @@
     if(e.button!==0)return;
     if(state.mode==='place')place();else{
       cast();const hits=ray.intersectObjects(items().map(t=>t.mesh||remoteMeshes[t.id]).filter(m=>m?.visible),true);
-      if(hits.length){let root=hits[0].object;while(root.parent&&!root.userData.rangeTarget&&!root.userData.domainPropId)root=root.parent;const rt=items().find(t=>(t.mesh||remoteMeshes[t.id])===root);if(rt)remove(rt.id);}
+      if(hits.length){let root=hits[0].object;while(root.parent&&!root.userData.domainPropId)root=root.parent;const rt=items().find(t=>(t.mesh||remoteMeshes[t.id])===root);if(rt)remove(rt.id);}
     }
   }
   function init(){
@@ -121,9 +137,9 @@
     camera.position.set(0,1.65,12);faceToward(0,0);euler.x=-.28;camera.quaternion.setFromEuler(euler);
     cursor.set(0,0);host.hidden=false;rebuildGhost();setMode('place');
   }
-  function open(){if(!currentUser?.isAdmin)return false;teardownMatchWorld();closeOtherDialogs();selectMode('domain');return true;}
+  function open(){if(!currentUser?.isAdmin)return false;teardownMatchWorld();closeOtherDialogs();withPack('oldMaps',()=>selectMode('domain'));return true;}      // (the barrel is built by the old maps' files)
   function exit(){teardownMatchWorld();selectMode('lobby13');}
-  function stop(){state.active=false;history.length=0;if(host)host.hidden=true;dispose(ghost);ghost=null;for(const id of barrels.keys())drop(id);}
+  function stop(){state.active=false;history.length=0;if(host)host.hidden=true;dispose(ghost);ghost=null;for(const id of barrels.keys())drop(id);for(const id of [...targets.keys()])removeTarget(id);}
   function rayShot(origin,dir,range,weapon){
     if(!live()||!barrels.size||!(getClientWeaponDamage(weapon)>0))return null;
     shotRay.set(origin,dir);let box=null,near=range,at=null;
@@ -136,6 +152,7 @@
     let removed=false;for(const [id,b]of barrels)if(b.hp<=0){drop(id);removed=true;}if(removed)refresh();
     if(ghost){const d=live()&&state.mode==='place'&&!blockedUI()?placement():null;ghost.visible=!!d;if(d){ghost.position.set(d.x,0,d.z);ghost.rotation.y=state.rotation;}}
   }
+  eachFrame('domain',step,'swap portals');
   document.addEventListener('pointerdown',click,true);
   document.addEventListener('mousedown',e=>{if(live()&&state.mode!=='test'&&e.target===renderer.domElement){e.preventDefault();e.stopImmediatePropagation();}},true);
   document.addEventListener('touchstart',e=>{if(live()&&state.mode!=='test'&&e.target===renderer.domElement){e.preventDefault();e.stopImmediatePropagation();}},{capture:true,passive:false});

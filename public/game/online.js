@@ -931,7 +931,7 @@ setInterval(() => {
 // ── Trashcan proximity check ──────────────────────────────────────────────
 function updateTrashcanProximity() {
   // The bins are in the Shooting Range: not in the lobby, and not in a match, so nobody can change weapons mid-game.
-  const show = !inLobby && match?.type === 'range';
+  const show = !inLobby && match?.type === 'range' && !match.cfg?.domain;
   for (const m of trashcanMeshes) if (m.visible !== show) m.visible = show;
   if (!gameStarted || isDead || !show) {
     if (nearTrashcan) { nearTrashcan = false; setInteractVisible(false); }

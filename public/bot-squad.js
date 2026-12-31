@@ -355,6 +355,7 @@ function spawnGameBots() {
   if (!armed) { tellOfBots(bots); makeBotGuns(); }
   inLobby = false;
   initMatch();
+  if (selectedModeConfig.domain) { match.roundActive = true; countdownActive = false; grantSpawnShield(0); return; }      // (the Domain has no round)
   if (armed) { tellOfBots(bots); makeBotGuns(); }
   arrivals.forEach((words, i) => inMatch(1200 + i * 700, () => showAnnouncement(...words)));
   holdForRoundStart();

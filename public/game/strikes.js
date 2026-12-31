@@ -62,6 +62,7 @@ function updateBowDraw() {
 
 let _shotStampAt = 0;
 function tryShoot() {
+  if (window.PVP_DOMAIN?.editing) return;
   if (inLobby) return;   // 🛋️ the lobby's fists cannot hit, shoot or throw anything
   if (window.PVP_LOBBY_CASE?.active) return;
   if (helpless()) return;
@@ -341,6 +342,7 @@ function tryShoot() {
 }
 
 function tryUseActive() {
+  if (window.PVP_DOMAIN?.editing) return;
   if(liveLoadoutOpen()||inLobby)return;
   if (activeSlot === 'melee') return tryMelee();
   if (activeSlot === 'support') return trySupport();

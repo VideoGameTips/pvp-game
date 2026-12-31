@@ -613,6 +613,7 @@ const GAME_MODE_CONFIGS = {
   'base_raid':  { type: 'race',       allies: 4, enemies: 16, killGoal: 16, timeLimit: 420,
     forcedMap: 'base_raid', botHp: 220, playerHp: 300 },
   'range':      { type: 'range',      allies: 0, enemies: 0 },
+  'domain':     { type: 'range',      allies: 0, enemies: 0, domain: true, forcedMap: 'domain', rangeTitle: 'DOMAIN', rangeSub: '' },      // an admin's sandbox: public/domain.js
   'aim_trainer':{ type: 'range',      allies: 0, enemies: 0, rangeTitle: 'AIM TRAINER', rangeSub: 'Moving targets · reload practice' },
   'obby':       { type: 'obby',       allies: 0, enemies: 0, forcedMap: 'obby', fixedKit: 'obby_doublejump', playerHp: 300 },
   'parkour':    { type: 'parkour',    allies: 0, enemies: 0, forcedMap: 'parkour', playerHp: 300 },
