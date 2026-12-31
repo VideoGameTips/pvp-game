@@ -497,6 +497,8 @@ const WEAPONS = [
     id: 'machine_pistol', killReload: 0.5, name: 'Machine Pistol', type: 'Secondary', slot: 'secondary',
     mag: 24, reserve: 96, damage: 20, fireRate: 70, reloadTime: 1500,   // 14 -> 20
     auto: true, pellets: 1, spread: 0.013, adsZoom: 50, bulletSpeed: 130, noReload: false,
+    // Barely kicks: about a quarter of what a gun like it gets by itself. The easy one to hold on somebody; its short range is the price.
+    recoil: { up: 0.0011, side: 0.0006, climb: 0.018, max: 1.3, recover: 10, adsMult: 0.52 },
     ability: { name: 'Akimbo', cd: 8000, desc: 'Dual-wield · 2 shots per trigger for 4 s', type: 'buff', duration: 4000, rateMult: 0.5, akimbo: true },
   },
   {
