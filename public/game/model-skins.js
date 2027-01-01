@@ -243,6 +243,21 @@ const MODEL_SKINS = [
   { id: 'srx_light50', weapon: 'srx', name: 'Light 50', rarity: 'rare',
     sw: ['#1e2023', '#010102'], build: () => buildLight50(),
     blurb: 'The .50 anti-materiel rifle: a two-port muzzle brake, a long fluted barrel, a slotted shroud, a big box magazine, a drilled bipod and a long scope.' },
+  { id:'ak20_polygon', weapon:'ak20', name:'Polygon', rarity:'rare', raw:true, stockHandling:true, stockShotOrigin:true,
+    sw:['#b88f68','#62637a','#383c46'], build: () => buildAK20Polygon(),
+    blurb:'The former default: angular tan furniture, slate hardware, a straight ribbed magazine and an orange-window optic.' },
+  { id:'burst_famas', weapon:'burst', name:'FAMAS', rarity:'rare', raw:true, stockHandling:true, stockShotOrigin:true,
+    sw:['#343b3c','#4a5354','#252b2c'], build: () => buildFAMAS(),
+    blurb:'Black bullpup furniture, open carry handle, rear box magazine, scalloped handguard and folded bipod.' },
+  { id:'rpd_classic', weapon:'rpd', name:'RPD Classic', rarity:'rare', raw:true, stockHandling:true, stockShotOrigin:true,
+    sw:['#98653e','#3a4141','#222a2b'], build: () => buildRPDClassic(),
+    blurb:'Curved wooden stock, hourglass handguard, pressed-steel drum and a folded bipod.' },
+  { id:'vector_v2', weapon:'vector', name:'V2', rarity:'rare', raw:true, stockHandling:true, stockShotOrigin:true,
+    sw:['#67717b','#262b30','#9da4ab'], build: () => buildVectorV2(),
+    blurb:'Graphite receiver, upright foregrip, tubular red dot and a cutout braced stock.' },
+  { id:'p90_tuna', weapon:'p90', name:'Tuna', rarity:'rare', raw:true, stockHandling:true, stockShotOrigin:true,
+    sw:['#333b3c','#262d30','#b7ad47'], build: () => buildP90Tuna(),
+    blurb:'Rounded black bullpup shell, two open grips, rear magazine, folded foregrip and a chunky tubular optic.' },
   { id: 'lever_remembrance', weapon: 'lever', name: 'Lest We Forget', rarity: 'rare',
     sw: ['#3b2515', '#d01c24'], ownInspect: true, build: () => buildRemembranceLever(),
     blurb: 'A Remembrance Day skin: dark wood, charcoal metal, a bronze band, and a red poppy on the receiver. LEST WE FORGET along the stock, 11 \u00b7 11 by the barrel. Inspect it and the poppy drops a few petals.' },
@@ -506,6 +521,7 @@ for (const ms of MODEL_SKINS) if (skinIsLive(ms.id)) (MODEL_SKINS_BY_WEAPON[ms.w
 // check below.
 const GEN1_GATED_MODEL_SKIN_IDS = new Set([
   'ak20_ak47_wood', 'burst_m4a1', 'flechette_bullpup', 'vector_mp5',
+  'ak20_polygon', 'burst_famas', 'rpd_classic', 'vector_v2', 'p90_tuna',
   'rpd_m249', 'lever_winchester94', 'pistol_m9', 'sg8_remington870',
   'srx_dragunov', 'revolver_python', 'grenade_launcher_mgl', 'flamethrower_m2',
   'ak20_aks74u', 'burst_scar_h', 'm4a1_arena_hk416', 'm1_garand_fal', 'srx_m24', 'srx_light50', 'ak20_aug', 'burst_g11',
@@ -641,9 +657,11 @@ function buildGunSkinViewModel(skin) {
   if (skin.finishOnly || skin.stockHandling) {
     const idx = WEAPONS.findIndex(w => w.id === skin.weapon);
     const stock = classicOf(skin.weapon) || _baseWeaponModels[idx] || weaponModels[idx];
-    m.position.copy(stock._hipPosition);
-    m._hipPosition.copy(stock._hipPosition);
-    m._homePos.copy(stock._hipPosition);
+    const rest = stock._hipPosition.clone();     // a skin goes where guns go: not where the default was nudged to for its own shape
+    if (stock.userData.hipOffset) rest.sub(new THREE.Vector3().fromArray(stock.userData.hipOffset));
+    m.position.copy(rest);
+    m._hipPosition.copy(rest);
+    m._homePos.copy(rest);
     if (skin.stockSight) m._adsSightPose = weaponSightPose(stock);
     if (skin.stockShotOrigin) m._stockShotOrigin = stock._flash.position.clone();
     if (skin.finishOnly) {

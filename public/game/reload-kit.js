@@ -855,18 +855,17 @@ const HAND_PLACES = {
   raptor:  { front: [-0.004, -0.044, -0.098], foregrip: true },     // the stubby angled foregrip
   bulldog: { front: [-0.004, -0.044, -0.140] },     // round the forend, well ahead of the grip
   mosquito: { front: [-0.004, -0.044, -0.104] },     // under the ribbed forend
-  ak20:         { rear: [0.004, -0.092, 0.112], front: [-0.004, -0.036, -0.190] },
   m4_commando:  { rear: [0.004, -0.090, 0.112], front: [-0.004, -0.040, -0.200] },
   cyroclasm:    { rear: [0.004, -0.058, 0.082], front: [-0.004, -0.030, -0.170] },
   storm_bloom:  { rear: [0.004, -0.064, 0.082], front: [-0.004, -0.058, -0.140] },
   energy_rifle: { rear: [0.004, -0.058, 0.082], front: [-0.004, -0.044, -0.170] },
   swap_gun:     { rear: [0.004, -0.048, 0.070], front: [-0.004, -0.062, -0.150] },
-  sg8:          { front: [-0.004, -0.040, -0.165] },     // round the pump
+  sg8:          { rear: [0.004, -0.038, 0.080], front: [-0.004, -0.028, -0.222] },   // the stock wrist and the ribbed pump
   srx:          { front: [-0.004, -0.028, -0.200] },     // the handguard, behind the bipod
   rpd:          { front: [-0.004, -0.032, -0.168] },     // the handguard, ahead of the drum
-  mp40:         { front: [-0.004, -0.034, -0.118] },     // the ribbed forend, ahead of the magazine
-  p90:          { rear: [0.004, -0.048, 0.000], front: [-0.004, -0.050, -0.122] },
-  vector:       { front: [-0.004, -0.056, -0.108], foregrip: true },     // the angled foregrip
+  mp40:         { rear: [0.004, -0.128, 0.028], front: [-0.004, -0.043, -0.173] },   // the brown grip and the magazine well
+  p90:          { rear: [0.004, -0.055, -0.110], front: [-0.004, -0.054, -0.199] },
+  vector:       { rear: [0.004, -0.087, 0.109], front: [-0.004, -0.060, -0.177] },   // the white Vector's grip and angled forend
   paintball:    { front: [-0.004, -0.036, -0.120] },     // under the frame
   burst:        { front: [-0.004, -0.016, -0.188] },
   twin_burst:   { front: [-0.034, -0.062, 0.048] },
@@ -885,7 +884,7 @@ const HAND_PLACES = {
   asmg9: { front: [-0.004, -0.028, -0.118] },
   cycler: { front: [-0.004, -0.028, -0.145] },
   gatecrasher: { front: [-0.004, -0.028, -0.150] },
-  crossbow: { front: [-0.004, -0.038, -0.110] },
+  crossbow:     { rear: [0.004, -0.043, 0.053], front: [-0.004, -0.036, -0.102] },
   harpoon_gun: { front: [-0.004, -0.060, -0.064] },
   flare: { front: [-0.034, -0.062, 0.048] },
   dart_gun: { front: [-0.034, -0.062, 0.048] },
@@ -919,7 +918,7 @@ const HAND_PLACES = {
   barrett:      { front: [-0.004, -0.040, -0.160] },     // the receiver, behind the bipod
   mg42:         { front: [-0.004, -0.028, -0.180] },     // the jacket
   five_seven:   { front: [-0.034, -0.062, 0.046] },      // a second hand cupped at the grip
-  machine_pistol: { front: [-0.036, -0.052, 0.048] },
+  machine_pistol: { rear: [0.004, -0.0648, 0.0188], front: [-0.036, -0.0728, -0.0100] },
   sawed_off:    { rear: [0.004, -0.046, 0.082], front: [-0.004, -0.036, -0.092] },     // the sawn grip and the splinter forend
   m4a1_arena:   { front: [-0.004, -0.022, -0.185] },     // round the handguard
   mmg:          { front: [-0.004, -0.024, -0.170] },     // the vented shroud

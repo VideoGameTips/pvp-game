@@ -1446,4 +1446,9 @@ I18N.add({
   "Space or the mouse: press to begin": "按空格或鼠标，开始", "Put a finger on the screen to begin": "手指按住屏幕，开始",
   "COMET": "彗星", "INFERNO": "烈火", "TOXIC": "毒液", "ROYAL": "皇家", "VOID": "虚空",
   "All ten in {t}: your best time": "十关用了 {t}，最快的一次！", "All ten in {t} · best {b}": "十关用了 {t} · 最快 {b}",
+  "The former default: angular tan furniture, slate hardware, a straight ribbed magazine and an orange-window optic.": "以前的默认外观：棱角分明的棕褐色护木、石板灰部件、带筋直弹匣和橙色镜片瞄具。",
+  "Black bullpup furniture, open carry handle, rear box magazine, scalloped handguard and folded bipod.": "黑色无托外壳、镂空提把、后置弹匣、波浪纹护木和折叠两脚架。",
+  "Curved wooden stock, hourglass handguard, pressed-steel drum and a folded bipod.": "弧形木枪托、沙漏形护木、冲压钢弹鼓和折叠两脚架。",
+  "Graphite receiver, upright foregrip, tubular red dot and a cutout braced stock.": "石墨色机匣、直立前握把、筒式红点和镂空支撑枪托。",
+  "Rounded black bullpup shell, two open grips, rear magazine, folded foregrip and a chunky tubular optic.": "圆润的黑色无托外壳、两个镂空握把、后置弹匣、折叠前握把和粗筒瞄具。",
 });
