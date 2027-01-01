@@ -1646,8 +1646,8 @@ function tick(dt) {
     if (v.i % 30 === look_ && v !== mine && v.box && !wallColliders.includes(v.box)) wallColliders.push(v.box);
     if (v.net) { glide(v, dt); moveBox(v); }
     const dist = Math.hypot(v.x - camera.position.x, v.z - camera.position.z) * zoom, far = v !== mine && dist > 600;
-    v.g.visible = !far;
-    if (!far) detail(v, v === mine || !!v.driver || !!v.tumble || dist < FULL_WITHIN);
+    v.g.visible = true;                                                  // (never hidden: far off it is the one simple shape)
+    detail(v, v === mine || dist < FULL_WITHIN || !far && (!!v.driver || !!v.tumble));
     if (!far && !v.parts && !v.shade !== !!(v === mine || v.driver || v.bot || v.tumble)) plainShadow(v, !v.shade);
     if (dist < 160) hurtLook(v, dt);
     if (!far) KINDS[v.kind].anim?.(v, dt, v === mine || !!v.driver || !!v.bot, v === mine);
