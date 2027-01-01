@@ -821,8 +821,9 @@ function ensureWeaponAimingSight(model, weaponId) {
 }
 function prepViewModel(m, weaponId, sightWeaponId = weaponId, stock = false) {
   if (!m) return m;
-  m.scale.setScalar(VM_GUN_SCALE);
+  m.scale.setScalar(VM_GUN_SCALE * (m.userData.viewModelScale || 1));
   fitRestDistance(m, stock);                   // before hands: attachViewHands captures _homePos
+  if (m.userData.hipOffset) m.position.add(new THREE.Vector3().fromArray(m.userData.hipOffset));
   m._hipPosition = m.position.clone();
   try { attachViewHands(m); } catch (e) { console.warn('[hands]', e); }
   if (m._throwable) holdThrowable(m, sightWeaponId);
@@ -877,7 +878,7 @@ const HAND_PLACES = {
   hellfire: { front: [-0.004, -0.030, -0.150] },
   omega_pistol: { front: [-0.034, -0.062, 0.048] },
   chrono_pistol: { front: [-0.034, -0.062, 0.048] },
-  air_rifle: { front: [-0.004, -0.050, -0.150] },
+  air_rifle: { rear: [0.004, -0.038720, 0.086280], front: [0.037, -0.065, -0.070] },
   twin_ar: { front: [-0.004, -0.028, -0.160] },
   swarm_rifle: { front: [-0.004, -0.028, -0.140] },
   m12: { front: [-0.004, -0.030, -0.182] },
@@ -894,7 +895,7 @@ const HAND_PLACES = {
   machine_revolver: { front: [-0.034, -0.062, 0.048] },
   m134:         { rear: [0.004, -0.030, 0.178], front: [-0.050, -0.030, -0.004] },
   chain_gun:    { rear: [0.004, -0.030, 0.178], front: [-0.050, -0.030, -0.004] },
-  minigun:      { rear: [0.004, -0.030, 0.178], front: [-0.050, -0.030, -0.004] },    // the spade grip, and under the left side of the housing (on the carry handle the arm lay across the whole gun)
+  minigun:      { rear: [0.004, 0.060, 0.166], front: [-0.009, -0.055, 0.050] },    // the raised rear grip, and under the side of the housing
   gau19:        { rear: [0.004, -0.030, 0.178], front: [-0.050, -0.030, -0.004] },
   amr:          { front: [-0.004, -0.036, -0.160] },
   railgun:      { front: [-0.004, -0.050, -0.238] },

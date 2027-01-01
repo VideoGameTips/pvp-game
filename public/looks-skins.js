@@ -4606,7 +4606,7 @@ function buildDonutVector() { return buildDonutClassicGun('smg', 'cosmic'); }
 function buildDonutGrenadeLauncher() { return buildDonutClassicGun('launcher', 'lemon'); }
 function buildDonutMinigun() {
   // 🍩 The rotary from a bakery: raspberry frosting, mint barrels, a box of dough underneath, sprinkles.
-  const g = buildMinigunDefault(), barrels = g._barrelCluster, box = new THREE.Box3(), mid = new THREE.Vector3();
+  const g = lpRotary({}), barrels = g._barrelCluster, box = new THREE.Box3(), mid = new THREE.Vector3();
   const paint = (color, rough = .34, metal = .30) => { const m = gpFinish(color, rough, metal, 'steel'); m.flatShading = true; return m; };
   const frost = paint(0xf0559c), cream = paint(0xffe3c4), choc = paint(0x5a3220, .55, .05), cocoa = paint(0x2c180e, .65, .05),
     dough = paint(0xe0a45c, .50, .10), mint = paint(0x74dcc0), icing = gpGlow(0xff9ac8);

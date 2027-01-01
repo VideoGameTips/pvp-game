@@ -2667,7 +2667,112 @@ function lpRotary({ barrels = 6, spread = 0.030, thick = 0.0100, length = 0.270,
   finish(0.004, -0.070 - length - 0.020, 0.008);
   return g;
 }
-function buildMinigunDefault() { return lpRotary({}); }
+// Photo-reference rotary default, also used by the legacy skin ID.
+function buildMinigunClassic() {
+  const {g,M,box,oct,rod,finish}=lpKit();
+  const steel=gpFinish(0x343a3b,.36,.78,'steel'), edge=gpFinish(0x596161,.33,.80,'steel');
+  const black=gpFinish(0x23292b,.58,.08,'polymer'), bore=gpFinish(0x151b1d,.69,.18,'steel');
+  const brass=gpFinish(0xa78d51,.31,.76,'brass'), copper=gpFinish(0x9d7050,.37,.73,'steel');
+  for(const m of [steel,edge,black,bore,brass,copper])m.flatShading=true;
+  const profile=(mat,width,points,holes=[],x=0)=>{
+    const shape=new THREE.Shape(points.map(p=>new THREE.Vector2(...p)));
+    for(const pts of holes)shape.holes.push(new THREE.Path(pts.map(p=>new THREE.Vector2(...p))));
+    const geo=new THREE.ExtrudeGeometry(shape,{depth:width,bevelEnabled:false,steps:1});
+    geo.rotateY(-Math.PI/2);geo.translate(x+width/2,0,0);
+    const m=new THREE.Mesh(geo,mat);m.castShadow=true;g.add(m);return m;
+  };
+  const cylinder=(mat,r,h,x,y,z,parent=g,open=false,sides=12)=>{
+    const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,sides,1,open),mat);
+    m.rotation.x=Math.PI/2;m.position.set(x,y,z);m.castShadow=true;parent.add(m);return m;
+  };
+  const beam=(mat,r,from,to)=>{
+    const a=new THREE.Vector3(...from),b=new THREE.Vector3(...to),d=b.clone().sub(a);
+    const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,d.length(),6),mat);
+    m.position.copy(a).add(b).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());g.add(m);return m;
+  };
+  cylinder(steel,.041,.154,0,.004,.044).name='minigun-classic-receiver';
+  cylinder(edge,.043,.014,0,.004,-.035);cylinder(steel,.043,.014,0,.004,.121);
+  cylinder(black,.038,.009,0,.004,.134);
+  // Fixed rear cage leaves the barrel roots visible; the cluster inside it uses the native spin-up animation.
+  for(let i=0;i<6;i++){
+    const a=i*Math.PI/3;
+    box(edge,.005,.007,.044,Math.cos(a)*.039,.004+Math.sin(a)*.039,-.064,0,0,a);
+  }
+  const cluster=new THREE.Group();cluster.name='minigun-classic-rotor';cluster.position.set(0,.004,-.045);g.add(cluster);
+  const circle=(r,cx=0,cy=0,n=12)=>Array.from({length:n},(_,i)=>new THREE.Vector2(cx+Math.cos(i*Math.PI*2/n)*r,cy+Math.sin(i*Math.PI*2/n)*r));
+  const barrels=Array.from({length:6},(_,i)=>{const a=i*Math.PI/3+Math.PI/6;return {x:Math.cos(a)*.027,y:Math.sin(a)*.027};});
+  const drilledPlate=(z,thick,r=.040)=>{
+    const shape=new THREE.Shape(circle(r));
+    for(const {x,y} of barrels)shape.holes.push(new THREE.Path(circle(.0093,x,y,8)));
+    shape.holes.push(new THREE.Path(circle(.007,0,0,8)));
+    const geo=new THREE.ExtrudeGeometry(shape,{depth:thick,bevelEnabled:false,steps:1});geo.translate(0,0,z-thick/2);
+    const m=new THREE.Mesh(geo,steel);m.name='minigun-classic-drilled-ring';cluster.add(m);return m;
+  };
+  const inner=bore.clone();inner.side=THREE.BackSide;
+  for(const {x,y} of barrels){
+    cylinder(steel,.0083,.300,x,y,-.150,cluster,true,8).name='minigun-classic-barrel';
+    cylinder(inner,.0059,.027,x,y,-.291,cluster,true,8);
+    const rimShape=new THREE.Shape(circle(.0094,0,0,8));rimShape.holes.push(new THREE.Path(circle(.0059,0,0,8)));
+    const rim=new THREE.Mesh(new THREE.ExtrudeGeometry(rimShape,{depth:.005,bevelEnabled:false,steps:1}),edge);
+    rim.position.set(x,y,-.305);rim.name='minigun-classic-open-muzzle';cluster.add(rim);
+  }
+  for(const z of [-.027,-.143,-.216,-.292])drilledPlate(z,z===-.292?.007:.010);
+  // Six open side slots in the short muzzle shroud, not dark decals on a solid drum.
+  for(let i=0;i<6;i++){
+    const wall=new THREE.Mesh(new THREE.CylinderGeometry(.0397,.0397,.025,4,1,true,i*Math.PI/3+.12,Math.PI/3-.24),steel);
+    wall.rotation.x=Math.PI/2;wall.position.z=-.2795;wall.name='minigun-classic-shroud-panel';cluster.add(wall);
+  }
+  const rearRim=new THREE.Mesh(new THREE.TorusGeometry(.039,.0025,4,12),edge);rearRim.position.z=-.267;cluster.add(rearRim);
+  g._barrelCluster=cluster;g._spinRate=8;
+  // Drive motor and delinker are offset cylinders, retaining the compact profile of the reference.
+  cylinder(steel,.024,.114,.052,-.033,.071).name='minigun-classic-drive';
+  cylinder(edge,.026,.009,.052,-.033,.010);cylinder(black,.0248,.011,.052,-.033,.131);
+  cylinder(steel,.026,.064,-.049,-.023,.037).name='minigun-classic-feed';
+  cylinder(edge,.028,.010,-.049,-.023,-.001);
+  cylinder(black,.020,.008,-.049,-.023,-.009);
+  box(steel,.031,.027,.043,-.045,-.040,.037);
+  for(const z of [.015,.102]){
+    box(edge,.078,.009,.010,.015,-.023,z);
+    for(const s of [-1,1])oct(edge,.003,.003,.003,s*.034,.026,z,0,Math.PI/2);
+  }
+  box(steel,.114,.009,.019,0,.050,-.047).name='minigun-classic-mounting-bar';
+  profile(steel,.012,[[-.052,.050],[-.052,.094],[-.044,.105],[.033,.105],[.044,.096],[.044,.050]],
+    [[[-.040,.063],[-.040,.092],[-.034,.095],[.026,.095],[.032,.090],[.032,.063]]]).name='minigun-classic-carry-handle';
+  box(steel,.084,.008,.017,0,.048,.047);
+  box(black,.015,.010,.058,0,.101,-.005);
+  // Raised rear control grip with a small trigger paddle, no invented rifle stock.
+  profile(black,.024,[[.143,.023],[.152,.051],[.160,.051],[.158,.058],[.164,.061],[.162,.068],
+    [.168,.071],[.166,.079],[.174,.102],[.188,.104],[.196,.093],[.178,.025]]).name='minigun-classic-rear-grip';
+  box(steel,.045,.008,.050,.008,.024,.156);box(edge,.017,.004,.013,0,.105,.180);
+  profile(edge,.005,[[.153,.050],[.162,.053],[.161,.063],[.156,.061]]);
+  const wire=[[.030,.028,.115],[.044,.024,.161],[.048,.002,.197],[.049,-.025,.207],[.055,-.049,.193],[.059,-.054,.155],[.055,-.040,.128]];
+  for(let i=1;i<wire.length;i++)beam(black,.0032,wire[i-1],wire[i]).name='minigun-classic-power-cable';
+  gpPart(g,'main',()=>{
+    box(steel,.032,.010,.047,-.049,-.002,.027);box(edge,.011,.005,.010,-.062,.005,.010);
+  },{x:-.049,y:-.002,z:.050}).name='minigun-classic-feed-cover';
+  // One authored assembly per cartridge lets the existing ammo synchronizer shorten the belt as ammunition is spent.
+  const path=new THREE.CatmullRomCurve3([new THREE.Vector3(-.049,-.047,.040),new THREE.Vector3(-.056,-.102,.041),
+    new THREE.Vector3(-.091,-.132,.043),new THREE.Vector3(-.175,-.112,.044)]);
+  for(let i=0;i<14;i++){
+    const p=path.getPointAt(i/13),previous=i?path.getPointAt((i-1)/13):p.clone().add(new THREE.Vector3(0,.011,0));
+    gpPart(g,'ammo',()=>{
+      cylinder(brass,.0044,.026,p.x,p.y,p.z,g,false,8).name='minigun-classic-belt-case';
+      const tip=new THREE.Mesh(new THREE.ConeGeometry(.0043,.010,8),copper);tip.rotation.x=-Math.PI/2;tip.position.set(p.x,p.y,p.z-.018);g.add(tip);
+      cylinder(steel,.0054,.005,p.x,p.y,p.z+.004,g,false,8);
+      beam(steel,.0017,[p.x,p.y,p.z+.004],[previous.x,previous.y,previous.z+.004]).name='minigun-classic-belt-link';
+    });
+  }
+  g._parts.ammo.name='minigun-classic-ammo-belt';
+  g._anchorOverride={breech:{x:-.049,y:-.002,z:.027},mag:{x:-.049,y:-.065,z:.040}};
+  g.userData.hands={rear:[.004,.060,.166],front:[.030,.102,-.005]};
+  g.userData.hipOffset=[.09,.04,.06];   // nearer and further right than most, so the whole rotary shows past the left arm
+  g._equipmentHands=true;
+  g._sightLine={space:g,rear:new THREE.Vector3(0,.124,.182),front:new THREE.Vector3(0,.124,-.300)};
+  // There are no iron sights: the aimed stance braces the rotary beside the reticle instead of behind both fists.
+  g._adsSightPose={position:new THREE.Vector3(.070,-.200,-.420),rotation:new THREE.Euler(0,.12,0)};
+  return finish(.004,-.360,.008);
+}
+function buildMinigunDefault() { return buildMinigunClassic(); }
 function buildGAU19Default() { return lpRotary({ barrels: 3, spread: 0.030, thick: 0.0140, length: 0.250, body: 0x5c6644, accent: 0xff5a3a, rate: 10 }); }
 
 function buildAMRDefault() {
@@ -3238,7 +3343,94 @@ function lpRifle({ nose = -0.200, muzzle = -0.300, body = 0x42464c, panel = 0xc9
   finish(0.008, muzzle - 0.022, 0.010);
   return { ...kit, g, bits, light };
 }
-function buildAirRifleDefault() { const r = lpRifle({ nose: -0.220, muzzle: -0.360, body: 0x8c5a30, panel: 0xd0a040, accent: 0x39bdff, mag: 'box', scope: true, shroud: 'bars' }); r.oct(r.M.mid, 0.018, 0.018, 0.150, 0, -0.030, -0.150); r.g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; }); return r.g; }
+// Photo-reference chassis air rifle, with open vents and an adjustable skeleton stock.
+function buildAirRifleDefault() {
+  const {g,box,oct,rod,finish}=lpKit();
+  const steel=gpFinish(0x41474b,.36,.73,'steel'), chassis=gpFinish(0x505255,.44,.35,'steel');
+  const black=gpFinish(0x252b2f,.61,.05,'polymer'), inset=gpFinish(0x161d20,.65,.10,'steel'), edge=gpFinish(0x63696c,.33,.74,'steel');
+  for(const mat of [steel,chassis,black,inset,edge])mat.flatShading=true;
+  const Z=px=>-.378+(px-20)*.000365,Y=py=>.008+(256-py)*.000365;
+  const profile=(mat,width,pts,holes=[],x=0)=>{
+    const shape=new THREE.Shape(pts.map(([px,py])=>new THREE.Vector2(Z(px),Y(py))));
+    for(const pts of holes)shape.holes.push(new THREE.Path(pts.map(([px,py])=>new THREE.Vector2(Z(px),Y(py)))));
+    const geo=new THREE.ExtrudeGeometry(shape,{depth:width,bevelEnabled:false,steps:1});geo.rotateY(-Math.PI/2);geo.translate(x+width/2,0,0);
+    const m=new THREE.Mesh(geo,mat);m.castShadow=true;g.add(m);return m;
+  };
+  const block=(mat,width,x0,y0,x1,y1,x=0)=>box(mat,width,Math.abs(y1-y0)*.000365,Math.abs(x1-x0)*.000365,x,Y((y0+y1)/2),Z((x0+x1)/2));
+  const slot=(x0,y0,x1,y1)=>[[x0+4,y0],[x1-4,y0],[x1,y0+4],[x1,y1-4],[x1-4,y1],[x0+4,y1],[x0,y1-4],[x0,y0+4]];
+  const beam=(mat,r,a,b)=>{
+    const from=new THREE.Vector3(...a),to=new THREE.Vector3(...b),d=to.clone().sub(from);
+    const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,d.length(),8),mat);m.position.copy(from).add(to).multiplyScalar(.5);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());g.add(m);return m;
+  };
+  const disc=(mat,r,px,py,x)=>oct(mat,r,r,.0018,x,Y(py),Z(px),0,Math.PI/2);
+  const barrelLength=Z(902)-Z(112),barrel=new THREE.Mesh(new THREE.CylinderGeometry(.0039,.0039,barrelLength,8,1,true),steel);
+  barrel.rotation.x=Math.PI/2;barrel.position.set(0,.008,(Z(112)+Z(902))/2);barrel.name='air-photo-slim-barrel';g.add(barrel);
+  const boreMat=inset.clone();boreMat.side=THREE.BackSide;
+  const bore=new THREE.Mesh(new THREE.CylinderGeometry(.0028,.0028,barrelLength,8,1,true),boreMat);bore.rotation.x=Math.PI/2;bore.position.copy(barrel.position);g.add(bore);
+  const collar=new THREE.Mesh(new THREE.CylinderGeometry(.0047,.0047,Z(133)-Z(112),8,1,true),edge);
+  collar.rotation.x=Math.PI/2;collar.position.set(0,.008,(Z(112)+Z(133))/2);g.add(collar);
+  // Annular baffles and upper/lower ribs make three actual side ports, not painted black slots.
+  for(const px of [23,52,81,110]){
+    const shape=new THREE.Shape(),hole=new THREE.Path();
+    for(let i=0;i<8;i++){const t=i*Math.PI/4,x=Math.cos(t)*.0064,y=Math.sin(t)*.0064;i?shape.lineTo(x,y):shape.moveTo(x,y);}
+    for(let i=0;i<8;i++){const t=-i*Math.PI/4,x=Math.cos(t)*.0028,y=Math.sin(t)*.0028;i?hole.lineTo(x,y):hole.moveTo(x,y);}shape.holes.push(hole);
+    const m=new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth:.0018,bevelEnabled:false,steps:1}),steel);
+    m.position.set(0,.008,Z(px));m.name='air-photo-brake-baffle';g.add(m);
+  }
+  for(const s of [-1,1])beam(steel,.0014,[0,.008+s*.0052,Z(24)],[0,.008+s*.0052,Z(112)]);
+  const vents=[];for(let i=0;i<5;i++)vents.push(slot(626+i*52,254,666+i*52,268));
+  for(let i=0;i<4;i++)vents.push(slot(654+i*52,276,692+i*52,286));
+  for(const s of [-1,1])profile(chassis,.0028,[[615,245],[865,244],[915,259],[886,289],[623,290],[603,276]],vents,s*.015).name='air-photo-vented-handguard';
+  block(steel,.031,620,244,892,251);block(black,.024,630,287,877,293);
+  const sling=new THREE.Mesh(new THREE.TorusGeometry(.0025,.0008,4,8),steel);sling.rotation.y=Math.PI/2;sling.position.set(0,Y(299),Z(659));g.add(sling);
+  profile(chassis,.034,[[844,256],[913,262],[968,295],[1116,298],[1122,341],[983,335],[936,318],[878,279]]).name='air-photo-chassis';
+  profile(steel,.031,[[868,237],[938,227],[1169,232],[1197,246],[1199,281],[1178,295],[1106,291],[1068,272],[911,268]],
+    [slot(985,236,1120,256)]).name='air-photo-action';
+  rod(inset,.0060,Z(962),Z(1178),.008);
+  profile(steel,.026,[[622,232],[883,229],[914,216],[1154,216],[1165,231],[927,232],[895,240],[620,242]]);
+  for(let i=0;i<15;i++)block(black,.027,638+i*14,215,644+i*14,223);
+  for(let i=0;i<16;i++)block(black,.027,943+i*13,204,949+i*13,215);
+  gpPart(g,'magazine',()=>{
+    profile(black,.026,[[979,330],[1110,337],[1109,395],[978,386]]).name='air-photo-box-magazine';
+    for(const s of [-1,1]){
+      profile(steel,.001,[[987,342],[1100,347],[1099,385],[987,378]],[],s*.014);
+      for(const px of [1020,1069])block(inset,.0012,px,348,px+5,380,s*.015);
+    }
+    profile(inset,.028,[[978,380],[1110,389],[1110,398],[976,389]]);
+  },{x:0,y:Y(333),z:Z(1044)});
+  profile(black,.009,[[1117,305],[1229,308],[1245,326],[1230,371],[1174,373],[1134,348]],
+    [[[1137,319],[1217,319],[1229,330],[1218,357],[1175,356],[1147,340]]]).name='air-photo-open-trigger-guard';
+  profile(steel,.004,[[1181,316],[1194,318],[1191,344],[1183,353],[1177,351],[1184,338]]);
+  profile(black,.027,[[1247,321],[1293,320],[1286,340],[1290,368],[1360,447],[1342,463],[1285,469],[1268,445],[1237,367],[1232,343]]).name='air-photo-pistol-grip';
+  for(const s of [-1,1]){
+    profile(chassis,.001,[[1254,340],[1273,337],[1272,367],[1338,445],[1326,451],[1294,446],[1283,421],[1251,365]],[],s*.0145);
+    disc(inset,.0024,1272,360,s*.0155);
+    for(let i=0;i<5;i++)block(black,.001,1289+i*5,397+i*9,1310+i*5,400+i*9,s*.0156);
+  }
+  rod(steel,.0062,Z(1190),Z(1381),Y(286));rod(edge,.0073,Z(1338),Z(1361),Y(286));
+  profile(black,.029,[[1362,282],[1381,265],[1569,263],[1591,272],[1606,285],[1590,420],[1577,439],[1538,401],[1487,374],[1401,365],[1366,345]],
+    [slot(1400,302,1502,322),[[1545,324],[1582,316],[1571,397],[1541,371]],[[1428,336],[1495,330],[1510,354],[1492,360],[1434,352]]]).name='air-photo-adjustable-stock';
+  profile(black,.034,[[1391,269],[1551,261],[1575,265],[1566,281],[1488,293],[1410,292]]).name='air-photo-cheek-rest';
+  profile(inset,.035,[[1590,273],[1612,285],[1596,424],[1580,442],[1569,432],[1585,330]]).name='air-photo-butt-pad';
+  for(const s of [-1,1]){
+    profile(chassis,.0016,[[1510,310],[1520,307],[1555,399],[1543,390]],[],s*.016);
+    disc(edge,.0047,1534,322,s*.017);disc(inset,.0021,1534,322,s*.018);
+    disc(edge,.0023,1380,327,s*.016);disc(edge,.0023,1506,347,s*.016);
+  }
+  for(let i=0;i<5;i++)block(steel,.036,1597-i*3,300+i*24,1604-i*3,306+i*24);
+  gpPart(g,'main',()=>{
+    rod(edge,.0048,Z(990),Z(1178),.008);
+    beam(steel,.0022,[-.016,Y(273),Z(1186)],[-.025,Y(310),Z(1198)]);
+    const knob=new THREE.Mesh(new THREE.IcosahedronGeometry(.0048,0),edge);knob.position.set(-.025,Y(314),Z(1198));knob.name='air-photo-bolt-knob';g.add(knob);
+  },{x:0,y:.008,z:Z(1178)}).userData.chargingHandle=true;
+  g._anchorOverride={breech:{x:-.016,y:.010,z:Z(1040)},mag:{x:0,y:Y(333),z:Z(1044)}};
+  g.userData.hands={rear:[.004,Y(384),Z(1292)],front:[-.004,Y(297),Z(737)]};
+  g.userData.viewModelScale=1.20;
+  g.userData.hipOffset=[.08,.03,.07];    // nearer and further right than most: it is slim, and the left arm hid it
+  g._sightLine={space:g,rear:new THREE.Vector3(0,.045,Z(1175)),front:new THREE.Vector3(0,.045,Z(640))};
+  return finish(.008,-.382,.010);
+}
 function buildTwinARDefault() { return lpRifle({ nose: -0.215, muzzle: -0.320, body: 0x34363c, panel: 0xc9cacc, accent: 0xff5a3a, barrels: 2, mag: 'drum', fat: 0.008, stock: 'frame' }).g; }
 function buildSwarmDefault() { const r = lpRifle({ nose: -0.180, muzzle: -0.250, body: 0x3d4a3a, panel: 0x9ad04a, accent: 0xb6ff4a, mag: 'drum', shroud: 'rings' }); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; r.light.rod(0.0034, -0.262, -0.250, 0.008 + Math.sin(a) * 0.022); r.g.children.slice(-2).forEach(m => { m.position.x = Math.cos(a) * 0.022; }); } r.g.traverse(o => { if (o.isMesh) o.userData.noSmooth = true; }); return r.g; }
 // 🔫 M12 MACHINE SHOTGUN, the default model: a low-poly auto shotgun off Andy's two pictures. One long straight black body
